@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { signIn } from '@/lib/auth/utils'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
+import { createClient } from '@/lib/supabase/server'
 
 export async function POST(request: NextRequest) {
   try {
@@ -8,15 +8,43 @@ export async function POST(request: NextRequest) {
     const { email, password } = body
 
     // Validate input
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
       return NextResponse.json(
         { error: 'Email and password are required' },
         { status: 400 }
       )
     }
 
-    // Sign in user with Supabase Auth
-    const authData = await signIn(email, password)
+    const supabase = await createClient()
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    })
+
+    if (authError) {
+      if (authError.code === 'invalid_credentials') {
+        return NextResponse.json(
+          { error: 'Invalid credentials' },
+          { status: 401 }
+        )
+      }
+
+      if (authError.status === 429) {
+        return NextResponse.json(
+          { error: 'Too many sign-in attempts. Please try again later.' },
+          { status: 429 }
+        )
+      }
+
+      console.error('Authentication service failed:', {
+        code: authError.code,
+        status: authError.status,
+      })
+      return NextResponse.json(
+        { error: 'Unable to sign in right now' },
+        { status: 503 }
+      )
+    }
 
     if (!authData.user) {
       return NextResponse.json(

@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test:farmer-workflow": "node --test scripts/farmer-workflow.test.mjs",
     "test:marketplace": "node --test scripts/live-marketplace.test.mjs",
+    "test:auth-login": "node --test scripts/auth-login.test.mjs",
     "test:order-sql": "node --test scripts/atomic-order-migration.test.mjs",
     "test:order-lifecycle": "node --test scripts/order-lifecycle.test.mjs",
     "test:logistics": "node --test scripts/logistics.test.mjs",

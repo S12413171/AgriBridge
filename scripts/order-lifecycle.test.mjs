@@ -11,6 +11,10 @@ const routeSnapshotMigration = await readFile(
   new URL('../supabase/migrations/014_dispatch_route_snapshots.sql', import.meta.url),
   'utf8',
 )
+const secureRouteHistoryMigration = await readFile(
+  new URL('../supabase/migrations/017_secure_dispatch_route_history.sql', import.meta.url),
+  'utf8',
+)
 const routeSource = await readFile(new URL('../src/lib/logistics/route.ts', import.meta.url), 'utf8')
 const routeApi = await readFile(new URL('../src/app/api/ai/route-optimization/route.ts', import.meta.url), 'utf8')
 const routeServer = await readFile(new URL('../src/lib/logistics/server.ts', import.meta.url), 'utf8')
@@ -144,12 +148,27 @@ test('persists immutable dispatch snapshots atomically using the existing route 
 
 test('loads saved completed-order route history without recalculating it', () => {
   assert.match(routeApi, /export async function GET/)
-  assert.match(routeApi, /dispatch_snapshot', true/)
+  assert.match(routeApi, /supabase\.rpc\(\s*'get_marketplace_dispatch_route_snapshot'/)
+  assert.doesNotMatch(routeApi, /\.from\(['"]logistics_routes['"]\)/)
   assert.match(routeApi, /historical_unavailable: true/)
   assert.match(routeComponent, /loadedOrder\.status === 'shipped' \|\| loadedOrder\.status === 'delivered'/)
   assert.match(routeComponent, /\/api\/ai\/route-optimization\?order_id=/)
   assert.match(routeComponent, /Completed orders can only display their saved dispatch route/)
   assert.match(routeComponent, /Historical route details are unavailable/)
+})
+
+test('exposes dispatch snapshots only through an authenticated buyer/admin SECURITY DEFINER function', () => {
+  assert.match(secureRouteHistoryMigration, /^\s*BEGIN;/i)
+  assert.match(secureRouteHistoryMigration.trimEnd(), /COMMIT;$/i)
+  assert.match(secureRouteHistoryMigration, /RETURNS JSONB[\s\S]*?STABLE[\s\S]*?SECURITY DEFINER/i)
+  assert.match(secureRouteHistoryMigration, /SET search_path = pg_catalog, public, auth, pg_temp/i)
+  assert.match(secureRouteHistoryMigration, /v_role IS DISTINCT FROM 'buyer' AND v_role IS DISTINCT FROM 'admin'/i)
+  assert.match(secureRouteHistoryMigration, /v_role = 'admin'[\s\S]*?b\.user_id = v_user_id/i)
+  assert.match(secureRouteHistoryMigration, /v_order_status NOT IN \('shipped', 'delivered'\)/i)
+  assert.match(secureRouteHistoryMigration, /FROM public\.logistics_routes AS lr[\s\S]*?lr\.dispatch_snapshot IS TRUE/i)
+  assert.match(secureRouteHistoryMigration, /REVOKE ALL ON FUNCTION public\.get_marketplace_dispatch_route_snapshot\(UUID\)[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/i)
+  assert.match(secureRouteHistoryMigration, /GRANT EXECUTE ON FUNCTION public\.get_marketplace_dispatch_route_snapshot\(UUID\)\s+TO authenticated/i)
+  assert.doesNotMatch(secureRouteHistoryMigration, /GRANT SELECT ON TABLE public\.logistics_routes/i)
 })
 
 test('backfills unique dated order references and generates them with an atomic per-day counter', () => {

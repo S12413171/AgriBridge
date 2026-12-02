@@ -51,12 +51,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'This order does not have a completed dispatch route yet.' }, { status: 409 })
   }
 
-  const { data: savedRoute, error: routeError } = await supabase
-    .from('logistics_routes')
-    .select('route_data,dispatch_confirmed_at,vehicle_capacity_kg')
-    .eq('order_id', orderId)
-    .eq('dispatch_snapshot', true)
-    .maybeSingle()
+  const { data: savedRoute, error: routeError } = await supabase.rpc(
+    'get_marketplace_dispatch_route_snapshot',
+    { p_order_id: orderId },
+  )
   if (routeError) {
     console.error('Historical route lookup failed:', { code: routeError.code, message: routeError.message })
     return NextResponse.json({ error: 'Unable to load the saved dispatch route right now.' }, { status: 500 })
