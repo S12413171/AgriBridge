@@ -306,7 +306,7 @@ export async function POST(request: NextRequest) {
     if (owned.image_url) {
       const path = getProductImageStoragePath(owned.image_url)
       if (path) {
-        const { error: storageError } = await supabase.storage.from('agribridge-products').remove([path])
+        const { error: storageError } = await admin.storage.from('agribridge-products').remove([path])
         if (storageError) {
           console.error('Unable to remove deleted product image:', { message: storageError.message })
           return NextResponse.json({
@@ -427,7 +427,7 @@ export async function POST(request: NextRequest) {
   })
   if (error) {
     if (imagePath) {
-      const { error: cleanupError } = await supabase.storage.from('agribridge-products').remove([imagePath])
+      const { error: cleanupError } = await getSupabaseAdmin().storage.from('agribridge-products').remove([imagePath])
       if (cleanupError) console.error('Unable to remove failed product image upload:', { message: cleanupError.message })
     }
     const mapped = inventoryRpcError(error)

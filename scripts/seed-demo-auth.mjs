@@ -37,6 +37,14 @@ async function main() {
   })
 
   for (const account of demoAccounts) {
+    const userMetadata = {
+      display_name: account.email.split('@')[0],
+      ...(account.role === 'admin' ? {} : { role: account.role }),
+    }
+    const appMetadata = {
+      agribridge_provisioner: 'seed-demo-auth',
+      marketplace_role: account.role,
+    }
     const { data: publicUser, error: profileError } = await supabase
       .from('users')
       .select('id,role')
@@ -54,7 +62,8 @@ async function main() {
         email: account.email,
         password: demoPassword,
         email_confirm: true,
-        user_metadata: { display_name: account.email.split('@')[0] },
+        user_metadata: userMetadata,
+        app_metadata: appMetadata,
       })
       if (error) throw error
       authUser = data.user
@@ -66,6 +75,7 @@ async function main() {
 
       const { data, error } = await supabase.auth.admin.updateUserById(authUser.id, {
         password: demoPassword,
+        app_metadata: appMetadata,
       })
       if (error) throw error
       authUser = data.user

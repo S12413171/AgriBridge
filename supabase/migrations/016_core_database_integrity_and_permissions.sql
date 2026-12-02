@@ -46,6 +46,11 @@ GRANT INSERT (image_url, image_sha256)
 GRANT UPDATE (image_url, image_sha256)
   ON TABLE public.products TO service_role;
 
+-- Listing objects are append-only for farmers. Snapshots retain the original
+-- object path, so farmer updates/deletes would destroy historical evidence.
+DROP POLICY IF EXISTS "Farmers replace own product images" ON storage.objects;
+DROP POLICY IF EXISTS "Farmers delete own product images" ON storage.objects;
+
 -- Dispatch preparation reads exactly these immutable verification fields.
 GRANT SELECT (
   id,
@@ -922,7 +927,8 @@ GRANT EXECUTE ON FUNCTION public.update_current_buyer_profile(
 ) TO authenticated;
 
 -- New Auth users are provisioned in the same PostgreSQL transaction as the
--- Auth insert; public registration cannot create administrator profiles.
+-- Auth insert; only the service-role Auth Admin API can set the app-metadata
+-- marker used for administrator provisioning.
 CREATE OR REPLACE FUNCTION public.provision_marketplace_auth_user()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -930,22 +936,56 @@ SECURITY DEFINER
 SET search_path = pg_catalog, public, auth
 AS $function$
 DECLARE
-  v_role TEXT := NEW.raw_user_meta_data->>'role';
-  v_name TEXT := NULLIF(BTRIM(NEW.raw_user_meta_data->>'name'), '');
+  v_is_trusted_provisioner BOOLEAN := COALESCE(
+    NEW.raw_app_meta_data->>'agribridge_provisioner' = 'seed-demo-auth',
+    FALSE
+  );
+  v_role TEXT;
+  v_existing_user_id UUID;
+  v_existing_role TEXT;
+  v_name TEXT := COALESCE(
+    NULLIF(BTRIM(NEW.raw_user_meta_data->>'name'), ''),
+    NULLIF(BTRIM(NEW.raw_user_meta_data->>'display_name'), '')
+  );
   v_phone TEXT := NULLIF(BTRIM(NEW.raw_user_meta_data->>'phone'), '');
 BEGIN
-  IF v_role IS NULL OR v_role NOT IN ('farmer', 'buyer') OR NEW.email IS NULL THEN
+  v_role := CASE
+    WHEN v_is_trusted_provisioner
+      THEN NEW.raw_app_meta_data->>'marketplace_role'
+    ELSE NEW.raw_user_meta_data->>'role'
+  END;
+
+  IF v_role IS NULL
+     OR v_role NOT IN ('farmer', 'buyer', 'admin')
+     OR NEW.email IS NULL
+     OR (v_role = 'admin' AND v_is_trusted_provisioner IS NOT TRUE) THEN
     RAISE EXCEPTION 'REGISTRATION_INPUT_INVALID';
   END IF;
+
+  SELECT u.id, u.role
+  INTO v_existing_user_id, v_existing_role
+  FROM public.users AS u
+  WHERE LOWER(u.email) = LOWER(NEW.email)
+  FOR UPDATE;
+  IF FOUND THEN
+    IF v_existing_role IS DISTINCT FROM v_role THEN
+      RAISE EXCEPTION 'REGISTRATION_EMAIL_ALREADY_PROVISIONED';
+    END IF;
+    IF v_existing_user_id = NEW.id OR v_is_trusted_provisioner THEN
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'REGISTRATION_EMAIL_ALREADY_PROVISIONED';
+  END IF;
+
   v_name := COALESCE(v_name, SPLIT_PART(NEW.email, '@', 1));
 
   INSERT INTO public.users (id, email, phone, password_hash, role, is_verified)
-  VALUES (NEW.id, NEW.email, v_phone, '', v_role, FALSE);
+  VALUES (NEW.id, NEW.email, v_phone, '', v_role, v_role = 'admin');
 
   IF v_role = 'farmer' THEN
     INSERT INTO public.farmers (user_id, name, type, verification_status)
     VALUES (NEW.id, v_name, 'individual', 'pending');
-  ELSE
+  ELSIF v_role = 'buyer' THEN
     INSERT INTO public.buyers (user_id, name, type)
     VALUES (NEW.id, v_name, 'individual');
   END IF;
