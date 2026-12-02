@@ -1,0 +1,56 @@
+export type BoundedFormDataResult =
+  | { formData: FormData; status: null; error: null }
+  | { formData: null; status: 400 | 413; error: string }
+
+export async function readBoundedFormData(
+  request: Request,
+  maximumBytes: number,
+  overheadBytes = 64 * 1024,
+): Promise<BoundedFormDataResult> {
+  const contentLength = request.headers.get('content-length')
+  if (contentLength !== null) {
+    const declaredLength = Number(contentLength)
+    if (!Number.isSafeInteger(declaredLength) || declaredLength < 0) {
+      return { formData: null, status: 400, error: 'Invalid request content length' }
+    }
+    if (declaredLength > maximumBytes + overheadBytes) {
+      return { formData: null, status: 413, error: 'Image upload exceeds the 10 MB limit' }
+    }
+  }
+
+  const reader = request.body?.getReader()
+  if (!reader) return { formData: null, status: 400, error: 'A valid multipart image upload is required' }
+  const chunks: Uint8Array[] = []
+  let totalBytes = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      totalBytes += value.byteLength
+      if (totalBytes > maximumBytes + overheadBytes) {
+        await reader.cancel()
+        return { formData: null, status: 413, error: 'Image upload exceeds the 10 MB limit' }
+      }
+      chunks.push(value)
+    }
+  } catch {
+    return { formData: null, status: 400, error: 'A valid multipart image upload is required' }
+  }
+
+  const bytes = new Uint8Array(totalBytes)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  try {
+    const boundedRequest = new Request(request.url, {
+      method: 'POST',
+      headers: request.headers,
+      body: bytes,
+    })
+    return { formData: await boundedRequest.formData(), status: null, error: null }
+  } catch {
+    return { formData: null, status: 400, error: 'Invalid product form data' }
+  }
+}

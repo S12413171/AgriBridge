@@ -1,0 +1,276 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+import ts from 'typescript'
+
+const routeSource = await readFile(new URL('../src/lib/logistics/route.ts', import.meta.url), 'utf8')
+const verificationMigration = await readFile(
+  new URL('../supabase/migrations/015_physical_consignment_verification.sql', import.meta.url),
+  'utf8',
+)
+const dispatchMigration = await readFile(
+  new URL('../supabase/migrations/014_dispatch_route_snapshots.sql', import.meta.url),
+  'utf8',
+)
+const routeApi = await readFile(new URL('../src/app/api/ai/route-optimization/route.ts', import.meta.url), 'utf8')
+const dispatchApi = await readFile(new URL('../src/app/api/orders/dispatch/route.ts', import.meta.url), 'utf8')
+const routeMapSource = await readFile(new URL('../src/components/logistics/route-map.tsx', import.meta.url), 'utf8')
+const logisticsServerSource = await readFile(new URL('../src/lib/logistics/server.ts', import.meta.url), 'utf8')
+const verificationComponentSource = await readFile(
+  new URL('../src/components/logistics/consignment-verification.tsx', import.meta.url),
+  'utf8',
+)
+const { outputText } = ts.transpileModule(routeSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+})
+const route = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+const evidenceSource = await readFile(
+  new URL('../src/lib/logistics/verification-evidence.ts', import.meta.url),
+  'utf8',
+)
+const { outputText: evidenceOutput } = ts.transpileModule(evidenceSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+})
+const evidence = await import(`data:text/javascript;base64,${Buffer.from(evidenceOutput).toString('base64')}`)
+const historySource = await readFile(
+  new URL('../src/lib/logistics/verification-history.ts', import.meta.url),
+  'utf8',
+)
+const { outputText: historyOutput } = ts.transpileModule(historySource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+})
+const history = await import(`data:text/javascript;base64,${Buffer.from(historyOutput).toString('base64')}`)
+const tileConfigSource = await readFile(
+  new URL('../src/lib/logistics/map-tiles.ts', import.meta.url),
+  'utf8',
+)
+const { outputText: tileConfigOutput } = ts.transpileModule(tileConfigSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+})
+const tileConfig = await import(`data:text/javascript;base64,${Buffer.from(tileConfigOutput).toString('base64')}`)
+
+function routeFor(supplierCount = 1) {
+  const suppliers = Array.from({ length: supplierCount }, (_, index) => ({
+    farmer_id: `10000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+    farmer_name: `Supplier ${index + 1}`,
+    lat: 19 + index * 0.1,
+    lng: 73 + index * 0.1,
+    allocations: [{ product_name: 'Tomato', quantity: 20, unit: 'kg' }],
+  }))
+  return route.calculateOrderRoute({
+    order_id: '40000000-0000-4000-8000-000000000001',
+    order_reference: 'AGB-20261201-0001',
+    suppliers,
+    delivery: { buyer_id: '20000000-0000-4000-8000-000000000001', buyer_name: 'Buyer', lat: 19.5, lng: 73.5 },
+  })
+}
+
+test('multi-supplier route insertion selects the lowest-cost verification point and reports added time', () => {
+  const base = routeFor(2)
+  const selected = route.selectVerificationPoint(base.stops, [
+    { id: 'far', name: 'Far point', address: 'Far address', location_lat: 28, location_lng: 80 },
+    { id: 'near', name: 'Near point', address: 'Near address', location_lat: 19.1, location_lng: 73.1 },
+  ])
+  assert.equal(selected?.id, 'near')
+  assert.equal(selected?.insertion_after_sequence, 1)
+  assert.ok(selected.additional_duration_minutes >= 0)
+  assert.match(selected.selection_methodology, /Haversine route insertion cost/)
+  assert.equal(route.selectVerificationPoint(base.stops, []), null)
+  assert.equal(base.inspection_time_minutes, 20)
+})
+
+test('uses road geometry and provider distance/duration when OSRM responds', async () => {
+  const originalFetch = globalThis.fetch
+  const base = routeFor()
+  globalThis.fetch = async (input) => {
+    assert.match(String(input), /\/route\/v1\/driving\//)
+    return new Response(JSON.stringify({
+      code: 'Ok',
+      routes: [{
+        distance: 1250,
+        duration: 420,
+        geometry: { coordinates: [[73, 19], [73.1, 19.1], [73.2, 19.2]] },
+      }],
+    }), { status: 200 })
+  }
+  try {
+    const road = await route.addRoadRouteEstimate(base)
+    assert.equal(road.routing_method, 'road')
+    assert.equal(road.total_distance_km, 1.25)
+    assert.equal(road.estimated_duration_minutes, 7)
+    assert.equal(road.route_geometry?.length, 3)
+    assert.match(road.distance_methodology, /OSRM/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('labels Haversine fallback when OSRM is unavailable and never claims road geometry', async () => {
+  const originalFetch = globalThis.fetch
+  const originalWarn = console.warn
+  globalThis.fetch = async () => { throw new Error('simulated routing outage') }
+  console.warn = () => {}
+  try {
+    const fallback = await route.addRoadRouteEstimate(routeFor())
+    assert.equal(fallback.routing_method, 'haversine_fallback')
+    assert.equal(fallback.route_geometry, null)
+    assert.match(fallback.distance_methodology, /not road distance/i)
+  } finally {
+    globalThis.fetch = originalFetch
+    console.warn = originalWarn
+  }
+})
+
+test('requires admin-only capacity and database-verified immutable evidence before dispatch', () => {
+  assert.match(routeApi, /identity\.role !== 'admin' && capacity !== null/)
+  assert.match(dispatchApi, /PGRST202/)
+  assert.match(dispatchApi, /DISPATCH_REQUIRES_VERIFIED_CONSIGNMENTS/)
+  assert.match(verificationMigration, /^\s*BEGIN;/i)
+  assert.match(verificationMigration.trimEnd(), /COMMIT;$/i)
+  assert.match(verificationMigration, /CREATE TRIGGER orders_require_verified_consignments/i)
+  assert.match(verificationMigration, /DISPATCH_REQUIRES_VERIFIED_CONSIGNMENTS/i)
+  assert.match(verificationMigration, /DISPATCH_REQUIRES_VERIFICATION_SNAPSHOT/i)
+  assert.match(verificationMigration, /consignment_verifications_are_immutable/i)
+  assert.match(verificationMigration, /BEFORE INSERT OR UPDATE OR DELETE ON public\.route_stops/i)
+  assert.match(verificationMigration, /PERFORM public\.refresh_marketplace_order_status\(p_order_id\)/i)
+  assert.match(verificationMigration, /VERIFICATION_AI_ASSESSMENT_REQUIRED/i)
+  assert.match(verificationMigration, /agribridge-consignments[\s\S]*FALSE/i)
+})
+
+test('allows verification stops in migration 014 and validates an insertion stop count', () => {
+  assert.match(dispatchMigration, /CHECK \(type IN \('pickup', 'delivery', 'verification'\)\)/i)
+  assert.doesNotMatch(dispatchMigration, /stop->>'type' NOT IN \('pickup', 'delivery'\)/i)
+  assert.match(dispatchMigration, /stop->>'type' NOT IN \('pickup', 'delivery', 'verification'\)/i)
+  assert.match(dispatchMigration, /v_expected_stop_count := v_supplier_count \+ 1/i)
+  assert.match(dispatchMigration, /verification_point_id UUID/i)
+  assert.match(dispatchMigration, /DISPATCH_VERIFICATION_POINT_INVALID/i)
+})
+
+test('includes configurable proximity validation and order-time evidence snapshots', () => {
+  assert.match(verificationMigration, /max_device_distance_km/i)
+  assert.match(verificationMigration, /VERIFICATION_DEVICE_LOCATION_TOO_FAR/i)
+  assert.match(verificationMigration, /6371 \* 2 \* ASIN/i)
+  assert.match(verificationMigration, /order_quality_evidence_snapshots/i)
+  assert.match(verificationMigration, /snapshot_source TEXT NOT NULL/i)
+  assert.match(verificationMigration, /legacy_migration/i)
+  assert.match(verificationMigration, /captured_at/i)
+})
+
+test('allows rejected allocation re-verification without dispatching and locks resolution', () => {
+  assert.match(verificationMigration, /v_order\.status NOT IN \('ready_for_pickup', 'rejected'\)/i)
+  assert.match(verificationMigration, /VERIFICATION_RESOLUTION_DISPATCH_LOCKED/i)
+  assert.match(verificationMigration, /FOR UPDATE;/i)
+  assert.match(verificationMigration, /dispatch_confirmed_at IS NOT NULL/i)
+})
+
+test('generates authoritative verification snapshot contents and protects both route stop references', () => {
+  assert.match(verificationMigration, /SELECT DISTINCT ON \(cv\.order_item_id\) cv\.\*/i)
+  assert.match(verificationMigration, /v_snapshot->'verification_snapshot' IS DISTINCT FROM v_authoritative_snapshot/i)
+  assert.match(verificationMigration, /OLD\.route_id IS DISTINCT FROM NEW\.route_id/i)
+  assert.match(verificationMigration, /old_lr\.dispatch_snapshot IS TRUE/i)
+  assert.match(verificationMigration, /new_lr\.dispatch_snapshot IS TRUE/i)
+})
+
+test('parses complete original order-time quality assessment evidence', () => {
+  const parsed = evidence.parseHistoricalQualityAssessment({
+    product_id: '30000000-0000-4000-8000-000000000001',
+    image_sha256: 'a'.repeat(64),
+    detected_count: 7,
+    fresh_count: 5,
+    defective_count: 2,
+    visible_freshness_percentage: 71.4,
+    detections: [],
+    model_version: 'yolo-v1',
+    assessed_at: '2026-11-30T12:00:00Z',
+  })
+
+  assert.deepEqual(parsed, {
+    state: 'complete',
+    modelVersion: 'yolo-v1',
+    freshCount: 5,
+    defectiveCount: 2,
+    freshnessPercentage: 71.4,
+    imageSha256: 'a'.repeat(64),
+  })
+})
+
+test('recognizes legacy unavailable and null original quality evidence', () => {
+  assert.deepEqual(evidence.parseHistoricalQualityAssessment({
+    status: 'unavailable',
+    snapshot_source: 'legacy_migration',
+    captured_at: '2026-12-01T00:00:00Z',
+  }), { state: 'unavailable' })
+  assert.deepEqual(evidence.parseHistoricalQualityAssessment(null), { state: 'none' })
+  assert.deepEqual(evidence.parseHistoricalQualityAssessment(undefined), { state: 'none' })
+})
+
+test('omits missing hashes and invalid fields from partial assessment evidence', () => {
+  const missingHash = evidence.parseHistoricalQualityAssessment({
+    model_version: 'yolo-v1',
+    fresh_count: 0,
+    defective_count: 2,
+    visible_freshness_percentage: 0,
+  })
+  assert.deepEqual(missingHash, {
+    state: 'partial',
+    modelVersion: 'yolo-v1',
+    freshCount: 0,
+    defectiveCount: 2,
+    freshnessPercentage: 0,
+  })
+
+  const incomplete = evidence.parseHistoricalQualityAssessment({
+    model_version: '',
+    fresh_count: '5',
+    defective_count: -1,
+    visible_freshness_percentage: 101,
+    image_sha256: 'not-a-hash',
+  })
+  assert.deepEqual(incomplete, { state: 'partial' })
+  assert.deepEqual(evidence.parseHistoricalQualityAssessment({}), { state: 'partial' })
+})
+
+test('distinguishes empty verification history from failed history retrieval', () => {
+  assert.deepEqual(history.normalizeVerificationHistory([], null), {
+    status: 'pending',
+    rows: [],
+  })
+
+  const failed = history.normalizeVerificationHistory(null, {
+    code: '42501',
+    message: 'permission denied for relation consignment_verifications',
+  })
+  assert.deepEqual(failed, {
+    status: 'failed',
+    rows: [],
+    code: '42501',
+    message: 'permission denied for relation consignment_verifications',
+  })
+  assert.equal(history.normalizeVerificationHistory(null, null).status, 'failed')
+  assert.match(logisticsServerSource, /normalizeVerificationHistory\(verificationSnapshot, verificationError\)/)
+  assert.match(logisticsServerSource, /code: history\.code,[\s\S]*message: history\.message/)
+  assert.match(logisticsServerSource, /\.from\('consignment_verifications'\)/)
+  assert.match(logisticsServerSource, /supabaseAdmin[\s\S]*\.from\('consignment_verifications'\)/)
+  assert.doesNotMatch(logisticsServerSource, /Apply migration 015 before final dispatch/)
+  assert.match(verificationComponentSource, /Physical verification pending:/)
+})
+
+test('configures OpenStreetMap-compatible route-map tiles with attribution', () => {
+  const defaults = tileConfig.getMapTileConfiguration('', '')
+  assert.equal(defaults.url, 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png')
+  assert.match(defaults.attribution, /openstreetmap\.org\/copyright/)
+
+  const configured = tileConfig.getMapTileConfiguration(
+    'https://tiles.example.test/{z}/{x}/{y}.png',
+    '&copy; Example tiles',
+  )
+  assert.deepEqual(configured, {
+    url: 'https://tiles.example.test/{z}/{x}/{y}.png',
+    attribution: '&copy; Example tiles',
+  })
+  assert.doesNotMatch(routeMapSource, /cartocdn/i)
+  assert.match(routeMapSource, /tileerror/)
+  assert.match(routeMapSource, /zoomControl/)
+  assert.match(routeMapSource, /fitBounds/)
+  assert.match(routeMapSource, /stop\.type === 'verification'/)
+})
