@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { LayoutDashboard, Sparkles, Store, Package, User, Globe, Sun, Moon } from 'lucide-react'
 import { PortalHeader } from '@/components/shared/portal-header'
@@ -12,9 +12,19 @@ import { useTheme } from '@/contexts/ThemeContext'
 export default function BuyerLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const pathname = usePathname()
-  const { user } = useAuth()
+  const router = useRouter()
+  const { user, loading } = useAuth()
   const { language, setLanguage, t } = useLanguage()
   const { theme, toggleTheme } = useTheme()
+
+  useEffect(() => {
+    if (loading) return
+    if (!user) router.replace('/login')
+    else if (user.role !== 'buyer') router.replace(user.role === 'admin' ? '/admin/dashboard' : '/farmer/dashboard')
+  }, [loading, router, user])
+
+  if (loading) return <main className="min-h-screen bg-background p-8 text-foreground">Loading buyer account...</main>
+  if (!user || user.role !== 'buyer') return null
 
   const navigation = [
     { name: t('portal.dashboard'), href: '/buyer/dashboard', icon: LayoutDashboard },
@@ -101,7 +111,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
               </div>
               <div className="flex-1 min-w-0 overflow-hidden">
                 <p className="text-xs font-semibold text-foreground truncate">
-                  {user?.email || 'buyer1@demo.com'}
+                  {user.email}
                 </p>
                 <p className="text-[10px] text-neutral-500 font-medium font-mono-data">{t('portal.buyer_account')}</p>
               </div>

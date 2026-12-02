@@ -18,6 +18,10 @@ export async function readBoundedFormData(
     }
   }
 
+  if (!request.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data;')) {
+    return { formData: null, status: 400, error: 'A valid multipart image upload is required' }
+  }
+
   const reader = request.body?.getReader()
   if (!reader) return { formData: null, status: 400, error: 'A valid multipart image upload is required' }
   const chunks: Uint8Array[] = []
@@ -35,6 +39,8 @@ export async function readBoundedFormData(
     }
   } catch {
     return { formData: null, status: 400, error: 'A valid multipart image upload is required' }
+  } finally {
+    reader.releaseLock()
   }
 
   const bytes = new Uint8Array(totalBytes)
@@ -44,9 +50,11 @@ export async function readBoundedFormData(
     offset += chunk.byteLength
   }
   try {
+    const headers = new Headers(request.headers)
+    headers.delete('content-length')
     const boundedRequest = new Request(request.url, {
       method: 'POST',
-      headers: request.headers,
+      headers,
       body: bytes,
     })
     return { formData: await boundedRequest.formData(), status: null, error: null }

@@ -224,7 +224,7 @@ export interface DemandForecastResponse {
   current_demand: number
   predicted_demand: number[]
   trend: 'increasing' | 'decreasing' | 'stable'
-  confidence_level: number
+  confidence_level: number | null
   recommendations: string[]
   forecast_dates: string[]
 }

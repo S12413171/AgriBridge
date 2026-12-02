@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedIdentity } from '@/lib/auth/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 
 export async function GET() {
@@ -9,11 +9,11 @@ export async function GET() {
   if (identity.role !== 'admin') return NextResponse.json({ error: 'Admin role required' }, { status: 403 })
 
   const [usersResult, farmersResult] = await Promise.all([
-    supabaseAdmin
+    getSupabaseAdmin()
       .from('users')
       .select('id,email,role,is_verified,created_at')
       .order('created_at', { ascending: false }),
-    supabaseAdmin
+    getSupabaseAdmin()
       .from('farmers')
       .select('id,user_id,name,type,verification_status,total_earnings,rating,total_orders,created_at')
       .order('created_at', { ascending: false }),

@@ -15,7 +15,7 @@ export interface DemandForecastResult {
   current_demand: number
   predicted_demand: number[]
   trend: 'stable' | 'increasing' | 'decreasing' | string
-  confidence_level: number
+  confidence_level: number | null
   recommendations: string[]
   forecast_dates: string[]
   model_info?: {
@@ -73,7 +73,7 @@ export function DemandForecast() {
     }
   }, [productName, region, forecastDays])
 
-  const availableProducts = ['Tomatoes', 'Onions', 'Potatoes', 'Carrots', 'Wheat', 'Ragi']
+  const availableProducts = ['Tomatoes', 'Onions', 'Potatoes', 'Carrots', 'Cabbage']
   const regions = [
     { value: 'all', label: t('forecast.region_all') || 'All Regions (Default)' },
     { value: 'Maharashtra', label: t('forecast.region_maharashtra') || 'Maharashtra (Nashik / Pune Corridor)' },
@@ -230,11 +230,11 @@ export function DemandForecast() {
               {t('forecast.model_confidence')}
             </CardDescription>
             <CardTitle className="text-2xl font-bold font-mono text-foreground mt-0.5">
-              {result?.confidence_level ? `${result.confidence_level}%` : '—'}
+              {result?.confidence_level == null ? 'Not available' : `${result.confidence_level}%`}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <span className="text-xs text-neutral-500 font-mono">{t('forecast.demo_heuristic')}</span>
+            <span className="text-xs text-neutral-500 font-mono">Confidence is unavailable unless estimated by a validated model.</span>
           </CardContent>
         </Card>
       </div>
@@ -306,7 +306,7 @@ export function DemandForecast() {
                       fill="url(#forecastArea)" 
                     />
 
-                    {/* Actual baseline indicator */}
+                    {/* Illustrative baseline indicator */}
                     <line 
                       x1={chart.padding.left} 
                       x2={chart.width - chart.padding.right} 
@@ -345,13 +345,13 @@ export function DemandForecast() {
 
                     {/* X-axis date labels */}
                     <text x={chart.padding.left} y={chart.height - 8} fill="currentColor" fillOpacity="0.6" fontSize="10" fontFamily="monospace">
-                      Day 1 (16 Sep)
+                      Day 1 ({new Date(`${result.forecast_dates[0]}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })})
                     </text>
                     <text x={chart.width / 2} y={chart.height - 8} textAnchor="middle" fill="currentColor" fillOpacity="0.6" fontSize="10" fontFamily="monospace">
-                      Day 7 (22 Sep)
+                      Day {Math.ceil(result.forecast_dates.length / 2)} ({new Date(`${result.forecast_dates[Math.floor((result.forecast_dates.length - 1) / 2)]}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })})
                     </text>
                     <text x={chart.width - chart.padding.right} y={chart.height - 8} textAnchor="end" fill="currentColor" fillOpacity="0.6" fontSize="10" fontFamily="monospace">
-                      Day 14 (30 Sep)
+                      Day {result.forecast_dates.length} ({new Date(`${result.forecast_dates[result.forecast_dates.length - 1]}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })})
                     </text>
                   </svg>
                 </div>
@@ -360,14 +360,21 @@ export function DemandForecast() {
               {/* Actionable Insights Banner */}
               {result && (
                 <div className="mt-4 p-4 rounded-xl bg-neutral-50/80 dark:bg-card-bg/60 border border-border text-xs space-y-2">
+                  {result.model_info?.demo_mode && (
+                    <p className="font-semibold text-amber-700 dark:text-amber-400">
+                      Illustrative demo only — not actual market data or a production forecast.
+                    </p>
+                  )}
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-foreground flex items-center gap-1.5">
                       <TrendingUp className="w-4 h-4 text-primary dark:text-[#8FBF2E]" />
                       {t('forecast.demand_trajectory')}: <span className="capitalize text-primary dark:text-[#8FBF2E]">{result.trend}</span>
                     </span>
-                    <Badge variant="success" size="sm" className="font-mono">
-                      {result.confidence_level}% {t('forecast.confidence')}
-                    </Badge>
+                    {result.confidence_level === null
+                      ? <span className="text-neutral-500">Confidence not estimated</span>
+                      : <Badge variant="success" size="sm" className="font-mono">
+                        {result.confidence_level}% {t('forecast.confidence')}
+                      </Badge>}
                   </div>
                   <ul className="space-y-1 text-neutral-600 dark:text-neutral-400 pl-4 list-disc">
                     {result.recommendations.map((rec: string, idx: number) => (

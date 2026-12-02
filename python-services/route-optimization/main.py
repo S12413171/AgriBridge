@@ -1,6 +1,10 @@
-from fastapi import FastAPI, HTTPException
+import hmac
+import os
+from typing import Literal
+
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timedelta
 import math
@@ -10,34 +14,62 @@ app = FastAPI(title="Route Optimization Service", version="1.0.0")
 # Enable CORS for Next.js integration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[
+        origin.strip()
+        for origin in os.getenv("AGRIBRIDGE_CORS_ORIGINS", "http://localhost:3000").split(",")
+        if origin.strip()
+    ],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-Service-Token"],
 )
+
+
+def require_service_token(x_service_token: Optional[str] = Header(default=None)):
+    expected_token = os.getenv("ROUTE_OPTIMIZATION_SERVICE_TOKEN", "")
+    if len(expected_token) < 32:
+        raise HTTPException(status_code=503, detail="Route service authentication is not configured.")
+    if not x_service_token or not hmac.compare_digest(x_service_token, expected_token):
+        raise HTTPException(status_code=401, detail="Invalid service token.")
+
+
+def require_demo_routes_enabled():
+    if os.getenv("AGRIBRIDGE_ENVIRONMENT", "production").lower() == "production":
+        raise HTTPException(status_code=503, detail="A production routing provider is not configured.")
+    if os.getenv("AGRIBRIDGE_ENABLE_DEMO_SERVICES") != "true":
+        raise HTTPException(status_code=503, detail="Illustrative route calculations are disabled.")
+
 
 # Pydantic models
 class Location(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
-    address: Optional[str] = None
+    address: Optional[str] = Field(default=None, max_length=500)
 
 class PickupLocation(BaseModel):
-    farmer_id: str
-    farmer_name: str
+    model_config = ConfigDict(extra="forbid")
+
+    farmer_id: str = Field(min_length=1, max_length=100)
+    farmer_name: str = Field(min_length=1, max_length=200)
     location: Location
-    quantity: float = Field(gt=0)
+    quantity: float = Field(gt=0, le=10_000_000)
 
 class DeliveryLocation(BaseModel):
-    buyer_id: str
-    buyer_name: str
+    model_config = ConfigDict(extra="forbid")
+
+    buyer_id: str = Field(min_length=1, max_length=100)
+    buyer_name: str = Field(min_length=1, max_length=200)
     location: Location
 
 class RouteOptimizationRequest(BaseModel):
-    pickup_locations: List[PickupLocation]
+    model_config = ConfigDict(extra="forbid")
+
+    pickup_locations: List[PickupLocation] = Field(min_length=1, max_length=100)
     delivery_location: DeliveryLocation
-    vehicle_capacity: Optional[float] = Field(default=1000, gt=0)
-    optimization_level: Optional[str] = "balanced"  # "fast", "balanced", "optimal"
+    vehicle_capacity: Optional[float] = Field(default=1000, gt=0, le=10_000_000)
+    optimization_level: Optional[Literal["fast", "balanced", "optimal"]] = "balanced"
 
 class RouteStop(BaseModel):
     order: int
@@ -204,7 +236,7 @@ def calculate_direct_route(pickups: List[PickupLocation], delivery: DeliveryLoca
     total_distance = 0
     current_location = pickups[0].location  # Assume starting from first pickup
     
-    for pickup in pickups:
+    for pickup_index, pickup in enumerate(pickups):
         # Go to pickup
         distance_to_pickup = haversine_distance(
             current_location.lat,
@@ -245,15 +277,15 @@ def calculate_direct_route(pickups: List[PickupLocation], delivery: DeliveryLoca
         ))
         
         # Return to next pickup (or stay at delivery)
-        if pickups.index(pickup) < len(pickups) - 1:
+        if pickup_index < len(pickups) - 1:
             distance_back = haversine_distance(
                 delivery.location.lat,
                 delivery.location.lng,
-                pickups[pickups.index(pickup) + 1].location.lat,
-                pickups[pickups.index(pickup) + 1].location.lng
+                pickups[pickup_index + 1].location.lat,
+                pickups[pickup_index + 1].location.lng
             )
             total_distance += distance_back
-            current_location = pickups[pickups.index(pickup) + 1].location
+            current_location = pickups[pickup_index + 1].location
         else:
             current_location = delivery.location
     
@@ -279,7 +311,11 @@ async def root():
 async def health_check():
     return {"status": "healthy"}
 
-@app.post("/optimize", response_model=RouteOptimizationResponse)
+@app.post(
+    "/optimize",
+    response_model=RouteOptimizationResponse,
+    dependencies=[Depends(require_service_token), Depends(require_demo_routes_enabled)],
+)
 async def optimize_route(request: RouteOptimizationRequest):
     """
     Optimize delivery route for multiple pickups and one delivery.
@@ -299,6 +335,8 @@ async def optimize_route(request: RouteOptimizationRequest):
         
         # Calculate total quantity
         total_quantity = sum(pickup.quantity for pickup in request.pickup_locations)
+        if request.vehicle_capacity is not None and total_quantity > request.vehicle_capacity:
+            raise HTTPException(status_code=400, detail="Total pickup quantity exceeds vehicle capacity")
         
         # Generate optimized route using nearest neighbor algorithm
         optimized_stops = nearest_neighbor_algorithm(request.pickup_locations, request.delivery_location)
@@ -347,17 +385,22 @@ async def optimize_route(request: RouteOptimizationRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/compare")
+@app.post(
+    "/compare",
+    dependencies=[Depends(require_service_token), Depends(require_demo_routes_enabled)],
+)
 async def compare_routes(request: RouteOptimizationRequest):
     """
     Compare optimized route vs direct route.
     """
     try:
+        total_quantity = sum(pickup.quantity for pickup in request.pickup_locations)
+        if request.vehicle_capacity is not None and total_quantity > request.vehicle_capacity:
+            raise HTTPException(status_code=400, detail="Total pickup quantity exceeds vehicle capacity")
         # Get optimized route
         optimized_stops = nearest_neighbor_algorithm(request.pickup_locations, request.delivery_location)
         optimized_distance = calculate_route_distance(optimized_stops)
         optimized_duration = estimate_travel_time(optimized_distance)
-        total_quantity = sum(pickup.quantity for pickup in request.pickup_locations)
         optimized_cost = calculate_cost(optimized_distance, total_quantity)
         
         # Get direct route
@@ -386,6 +429,8 @@ async def compare_routes(request: RouteOptimizationRequest):
                 "percentage": round(((direct_cost - optimized_cost) / direct_cost) * 100, 2) if direct_cost > 0 else 0
             }
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

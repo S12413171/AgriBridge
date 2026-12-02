@@ -13,6 +13,7 @@
     "test:order-lifecycle": "node --test scripts/order-lifecycle.test.mjs",
     "test:logistics": "node --test scripts/logistics.test.mjs",
     "test:supplier-matching": "node --test scripts/supplier-matching.test.mjs",
+    "test:upload-validation": "node --test scripts/upload-validation.test.mjs",
     "test:db:atomic-order": "node scripts/run-sql-test.mjs atomic-order",
     "test:db:order-concurrency": "node scripts/test-atomic-order-concurrency.mjs",
     "test:security:concurrency": "node scripts/test-order-concurrency.mjs",

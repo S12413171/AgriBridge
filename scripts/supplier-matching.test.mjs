@@ -70,6 +70,26 @@ test('matches actual cabbage listing identifiers, stock, price and grade', () =>
   assert.equal(result.matches[0].quality_grade, 'A')
 })
 
+test('matches normalized product and unit casing', () => {
+  const result = scoring.findMatchingSuppliers(
+    [cabbageCandidate({ product_name: '  CABBAGE ', unit: 'KG' })],
+    { product_name: 'cabbage', unit: 'kg', required_quantity: 30 },
+  )
+
+  assert.equal(result.matches.length, 1)
+  assert.equal(result.total_quantity, 30)
+})
+
+test('reports unmet quantity when eligible suppliers cannot cover the request', () => {
+  const result = scoring.findMatchingSuppliers(
+    [cabbageCandidate({ available_quantity: 15 })],
+    { product_name: 'Cabbage', unit: 'kg', required_quantity: 30 },
+  )
+
+  assert.equal(result.total_quantity, 15)
+  assert.match(result.recommendations.join(' '), /cover 15 of 30.*15 remain unfilled/i)
+})
+
 test('keeps suppliers without coordinates when no distance filter is requested', () => {
   const result = scoring.findMatchingSuppliers(
     [cabbageCandidate({ location_lat: null, location_lng: null })],

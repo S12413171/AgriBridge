@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { normalizeVerificationHistory } from './verification-history'
 import {
   calculateOrderRoute,
@@ -274,7 +274,7 @@ export async function prepareOrderRoute(
       if (!verifierUserId) {
         throw new RoutePreparationError('An authenticated administrator is required to retrieve verification history.', 403)
       }
-      const { data: verificationSnapshot, error: verificationError } = await supabaseAdmin
+      const { data: verificationSnapshot, error: verificationError } = await getSupabaseAdmin()
         .from('consignment_verifications')
         .select(
           'id,order_item_id,farmer_id,verifier_user_id,verification_point_id,location_type,location_name,location_address,location_lat,location_lng,device_lat,device_lng,verified_at,decision,declared_product_name,observed_product_name,identity_matches,declared_quantity,measured_quantity,quantity_unit,manual_quality_notes,remarks,original_quality_assessment,new_quality_assessment,evidence_sha256,blockchain_event',

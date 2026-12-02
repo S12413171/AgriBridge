@@ -1,12 +1,11 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, Input, Button, Alert, Badge } from '@/components/ui'
 import { User, MapPin, Landmark, Check, Info } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { useFarmerProfile } from '@/hooks/useCurrentUser'
+import { FARMER_PROFILE_UPDATED_EVENT, useFarmerProfile } from '@/hooks/useCurrentUser'
 import { Reveal } from '@/components/motion'
-import { useStoredJson } from '@/hooks/useStoredJson'
 
 interface FarmerProfile {
   name: string
@@ -24,43 +23,40 @@ interface FarmerProfile {
 export default function FarmerProfilePage() {
   const { t } = useLanguage()
   const farmerProfile = useFarmerProfile()
-  const storageKey = `farmer_profile_${farmerProfile.id || 'farmer1'}`
-  const storedProfile = useStoredJson<FarmerProfile>(storageKey)
   const defaultProfile = useMemo<FarmerProfile>(() => ({
     name: farmerProfile.name,
     email: farmerProfile.email,
     type: farmerProfile.type,
-    fpo_name: farmerProfile.type === 'fpo' ? 'Nashik Farmers Cooperative' : '',
-    location_lat: '',
-    location_lng: '',
-    address: '',
-    district: '',
-    state: '',
-    pincode: '',
-  }), [farmerProfile])
+    fpo_name: farmerProfile.fpo_name,
+    location_lat: farmerProfile.location_lat == null ? '' : String(farmerProfile.location_lat),
+    location_lng: farmerProfile.location_lng == null ? '' : String(farmerProfile.location_lng),
+    address: farmerProfile.address,
+    district: farmerProfile.district,
+    state: farmerProfile.state,
+    pincode: farmerProfile.pincode,
+  }), [
+    farmerProfile.name,
+    farmerProfile.email,
+    farmerProfile.type,
+    farmerProfile.fpo_name,
+    farmerProfile.location_lat,
+    farmerProfile.location_lng,
+    farmerProfile.address,
+    farmerProfile.district,
+    farmerProfile.state,
+    farmerProfile.pincode,
+  ])
 
   const [saving, setSaving] = useState(false)
   const [locating, setLocating] = useState(false)
-  const [locationLoading, setLocationLoading] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [profileDraft, setProfileDraft] = useState<FarmerProfile | null>(null)
-  const [serverLocation, setServerLocation] = useState<Partial<FarmerProfile> | null>(null)
   const profile = useMemo(
-    () => ({
-      ...defaultProfile,
-      ...storedProfile,
-      location_lat: '',
-      location_lng: '',
-      address: '',
-      district: '',
-      state: '',
-      pincode: '',
-      ...serverLocation,
-      ...profileDraft,
-    }),
-    [defaultProfile, storedProfile, serverLocation, profileDraft]
+    () => ({ ...defaultProfile, ...profileDraft }),
+    [defaultProfile, profileDraft]
   )
+  const locationLoading = farmerProfile.loading
   const setProfile = useCallback((nextProfile: FarmerProfile) => {
     setProfileDraft(nextProfile)
   }, [])
@@ -93,34 +89,6 @@ export default function FarmerProfilePage() {
     )
   }
 
-  useEffect(() => {
-    let active = true
-    const loadLocation = async () => {
-      try {
-        const response = await fetch('/api/profile/location', { cache: 'no-store' })
-        const data = await response.json().catch(() => ({}))
-        if (!response.ok) throw new Error(data.error || 'Unable to load saved pickup location.')
-        if (!active) return
-        setServerLocation({
-          location_lat: data.latitude == null ? '' : String(data.latitude),
-          location_lng: data.longitude == null ? '' : String(data.longitude),
-          address: typeof data.address === 'string' ? data.address : '',
-          district: typeof data.district === 'string' ? data.district : '',
-          state: typeof data.state === 'string' ? data.state : '',
-          pincode: typeof data.pincode === 'string' ? data.pincode : '',
-        })
-      } catch (loadError) {
-        if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load saved pickup location.')
-      } finally {
-        if (active) setLocationLoading(false)
-      }
-    }
-    void loadLocation()
-    return () => {
-      active = false
-    }
-  }, [])
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
@@ -135,29 +103,36 @@ export default function FarmerProfilePage() {
         throw new Error('Enter a valid latitude and longitude pair, or leave both blank.')
       }
 
-      const response = await fetch('/api/profile/location', {
+      const response = await fetch('/api/profile/farmer', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          latitude,
-          longitude,
+          name: profile.name,
+          type: profile.type,
+          fpo_name: profile.fpo_name,
+          location_lat: latitude,
+          location_lng: longitude,
           address: profile.address,
           district: profile.district,
           state: profile.state,
           pincode: profile.pincode,
         }),
       })
-      const location = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(location.error || 'Unable to save pickup location.')
-      setServerLocation({
-        location_lat: location.latitude == null ? '' : String(location.latitude),
-        location_lng: location.longitude == null ? '' : String(location.longitude),
-        address: typeof location.address === 'string' ? location.address : '',
-        district: typeof location.district === 'string' ? location.district : '',
-        state: typeof location.state === 'string' ? location.state : '',
-        pincode: typeof location.pincode === 'string' ? location.pincode : '',
+      const savedProfile = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(savedProfile.error || 'Unable to save farmer profile.')
+      setProfileDraft({
+        name: savedProfile.name,
+        email: farmerProfile.email,
+        type: savedProfile.type,
+        fpo_name: savedProfile.fpo_name ?? '',
+        location_lat: savedProfile.location_lat == null ? '' : String(savedProfile.location_lat),
+        location_lng: savedProfile.location_lng == null ? '' : String(savedProfile.location_lng),
+        address: savedProfile.address ?? '',
+        district: savedProfile.district ?? '',
+        state: savedProfile.state ?? '',
+        pincode: savedProfile.pincode ?? '',
       })
-      localStorage.setItem(storageKey, JSON.stringify(profile))
+      window.dispatchEvent(new Event(FARMER_PROFILE_UPDATED_EVENT))
       setSuccess(t('profile.update_success'))
       setTimeout(() => setSuccess(''), 3500)
     } catch (err: unknown) {
@@ -185,9 +160,9 @@ export default function FarmerProfilePage() {
         </div>
       </Reveal>
 
-      {error && (
+      {(error || farmerProfile.error) && (
         <Alert type="error" onClose={() => setError('')}>
-          {error}
+          {error || farmerProfile.error}
         </Alert>
       )}
 
@@ -212,8 +187,10 @@ export default function FarmerProfilePage() {
                     Verified producer credentials for market allocation
                   </CardDescription>
                 </div>
-                <Badge variant="success" size="sm">
-                  {t('farmer.profile.status_verified')}
+                <Badge variant={farmerProfile.verification_status === 'verified' ? 'success' : 'warning'} size="sm">
+                  {farmerProfile.verification_status === 'verified'
+                    ? t('farmer.profile.status_verified')
+                    : farmerProfile.verification_status === 'rejected' ? 'Verification rejected' : 'Verification pending'}
                 </Badge>
               </div>
             </CardHeader>
@@ -371,7 +348,7 @@ export default function FarmerProfilePage() {
                 </div>
                 <div>
                   <span className="text-muted-foreground text-[10px] block">Producer Node Identifier:</span>
-                  <strong className="text-primary dark:text-[#8FBF2E]">PROD-NSK-{farmerProfile.id.toUpperCase()}</strong>
+                  <strong className="text-primary dark:text-[#8FBF2E]">PROD-{farmerProfile.id.slice(0, 8).toUpperCase()}</strong>
                 </div>
               </div>
             </CardContent>

@@ -1,103 +1,60 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { z } from 'zod'
+import { createClient } from '@/lib/supabase/server'
+
+const registrationSchema = z.object({
+  email: z.string().trim().email().max(255),
+  password: z.string().min(6).max(128),
+  role: z.enum(['farmer', 'buyer']),
+  phone: z.string().trim().max(20).nullable().optional(),
+}).strict()
 
 export async function POST(request: NextRequest) {
+  let body: unknown
   try {
-    const body = await request.json()
-    const { email, password, role, phone } = body
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ error: 'Invalid registration request.' }, { status: 400 })
+  }
 
-    // Validate input
-    if (!email || !password || !role) {
-      return NextResponse.json(
-        { error: 'Email, password, and role are required' },
-        { status: 400 }
-      )
-    }
+  const parsed = registrationSchema.safeParse(body)
+  if (!parsed.success) {
+    return NextResponse.json({
+      error: parsed.error.issues[0]?.message ?? 'Provide a valid email, password, and farmer or buyer role.',
+    }, { status: 400 })
+  }
 
-    if (!['farmer', 'buyer'].includes(role)) {
-      return NextResponse.json(
-        { error: 'Invalid role' },
-        { status: 400 }
-      )
-    }
-
-    const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: { phone: phone || null },
+  try {
+    const supabase = await createClient()
+    const { data, error } = await supabase.auth.signUp({
+      email: parsed.data.email.toLowerCase(),
+      password: parsed.data.password,
+      options: {
+        data: {
+          role: parsed.data.role,
+          phone: parsed.data.phone || null,
+        },
+      },
     })
 
-    if (authError || !authData.user) {
-      return NextResponse.json(
-        { error: authError?.message || 'Failed to create user' },
-        { status: 500 }
-      )
-    }
-
-    // Create user record in our users table
-    const { error: userError } = await supabaseAdmin
-      .from('users')
-      .insert({
-        id: authData.user.id,
-        email: authData.user.email,
-        phone: phone || null,
-        password_hash: '', // Supabase Auth handles password hashing
-        role: role as 'farmer' | 'buyer',
-        is_verified: false,
-      })
-
-    if (userError) {
-      // Rollback auth user if database insert fails
-      await supabaseAdmin.auth.admin.deleteUser(authData.user.id)
-      return NextResponse.json(
-        { error: 'Failed to create user profile' },
-        { status: 500 }
-      )
-    }
-
-    if (role === 'farmer') {
-      const { error: farmerError } = await supabaseAdmin
-        .from('farmers')
-        .insert({
-          user_id: authData.user.id,
-          name: email.split('@')[0],
-          type: 'individual',
-          verification_status: 'pending',
-        })
-      if (farmerError) {
-        await supabaseAdmin.from('users').delete().eq('id', authData.user.id)
-        await supabaseAdmin.auth.admin.deleteUser(authData.user.id)
-        return NextResponse.json({ error: 'Failed to create farmer profile' }, { status: 500 })
+    if (error || !data.user) {
+      if (error?.code === 'user_already_exists' || error?.code === 'email_exists') {
+        return NextResponse.json({
+          message: 'If registration is available for this address, check your email. Existing accounts can sign in.',
+        }, { status: 201 })
       }
-    } else {
-      const { error: buyerError } = await supabaseAdmin
-        .from('buyers')
-        .insert({
-          user_id: authData.user.id,
-          name: email.split('@')[0],
-          type: 'individual',
-        })
-      if (buyerError) {
-        await supabaseAdmin.from('users').delete().eq('id', authData.user.id)
-        await supabaseAdmin.auth.admin.deleteUser(authData.user.id)
-        return NextResponse.json({ error: 'Failed to create buyer profile' }, { status: 500 })
-      }
+      console.error('Registration failed:', { code: error?.code, message: error?.message })
+      return NextResponse.json({ error: 'Unable to create the account. Please try again later.' }, { status: 503 })
     }
 
     return NextResponse.json({
-      message: 'User created successfully',
-      user: {
-        id: authData.user.id,
-        email: authData.user.email,
-        role,
-      },
-    })
+      message: 'If registration is available for this address, check your email. Existing accounts can sign in.',
+    }, { status: 201 })
   } catch (error: unknown) {
-    console.error('Registration error:', error)
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Registration failed' },
-      { status: 500 }
-    )
+    console.error('Registration service unavailable:', error)
+    if (error instanceof Error && error.message.startsWith('Supabase server configuration is incomplete')) {
+      return NextResponse.json({ error: 'Account registration is temporarily unavailable.' }, { status: 503 })
+    }
+    return NextResponse.json({ error: 'Unable to create the account. Please try again later.' }, { status: 503 })
   }
 }

@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase/client'
+import { getSupabaseBrowserClient } from '@/lib/supabase/client'
 
 export async function signUp(email: string, password: string, role: 'farmer' | 'buyer', phone?: string) {
   const response = await fetch('/api/auth/register', {
@@ -12,7 +12,7 @@ export async function signUp(email: string, password: string, role: 'farmer' | '
 }
 
 export async function signIn(email: string, password: string) {
-  const { data, error } = await supabase.auth.signInWithPassword({
+  const { data, error } = await getSupabaseBrowserClient().auth.signInWithPassword({
     email,
     password,
   })
@@ -22,18 +22,18 @@ export async function signIn(email: string, password: string) {
 }
 
 export async function signOut() {
-  const { error } = await supabase.auth.signOut()
+  const { error } = await getSupabaseBrowserClient().auth.signOut()
   if (error) throw error
 }
 
 export async function getCurrentUser() {
-  const { data: { user }, error } = await supabase.auth.getUser()
+  const { data: { user }, error } = await getSupabaseBrowserClient().auth.getUser()
   if (error) throw error
   return user
 }
 
 export async function getUserRole(userId: string) {
-  const { data, error } = await supabase
+  const { data, error } = await getSupabaseBrowserClient()
     .from('users')
     .select('role')
     .eq('id', userId)

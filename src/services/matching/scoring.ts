@@ -290,8 +290,9 @@ export function findMatchingSuppliers(
 ): MatchingResult {
   const otherwiseEligibleSuppliers = suppliers.filter(supplier => {
     const nameMatch =
-      supplier.product_name.toLowerCase() === criteria.product_name.toLowerCase() &&
-      supplier.unit === criteria.unit
+      supplier.product_name.trim().normalize('NFKC').toLocaleLowerCase() ===
+        criteria.product_name.trim().normalize('NFKC').toLocaleLowerCase() &&
+      supplier.unit.trim().toLocaleLowerCase() === criteria.unit.trim().toLocaleLowerCase()
     const available = supplier.is_available
     const quantityMatch =
       supplier.available_quantity >= supplier.min_order_quantity &&
@@ -299,7 +300,7 @@ export function findMatchingSuppliers(
     
     // Filter by max price if specified
     let priceMatch = true
-    if (criteria.max_price) {
+    if (criteria.max_price !== undefined) {
       priceMatch = supplier.price_per_unit <= criteria.max_price
     }
 
@@ -393,6 +394,10 @@ export function findMatchingSuppliers(
   
   if (matches.length === 0) {
     recommendations.push('No matching suppliers found. Try adjusting your criteria.')
+  } else if (totalQuantity < criteria.required_quantity) {
+    recommendations.push(
+      `Available suppliers can cover ${totalQuantity} of ${criteria.required_quantity} ${matches[0]?.unit || 'units'}; ${criteria.required_quantity - totalQuantity} remain unfilled.`,
+    )
   } else if (optimalCombination.length === 1) {
     recommendations.push(`Best match: ${optimalCombination[0].farmer_name} with score ${optimalCombination[0].match_score}/100`)
   } else {

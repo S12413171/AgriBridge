@@ -54,15 +54,17 @@ export function AnimatedTopDock({
     drop,
   })
 
-  configRef.current = {
-    ...ANIMATED_TOP_DOCK_DEFAULTS,
-    proximity,
-    spring,
-    damping,
-    widthGrowth,
-    heightGrowth,
-    drop,
-  }
+  useEffect(() => {
+    configRef.current = {
+      ...ANIMATED_TOP_DOCK_DEFAULTS,
+      proximity,
+      spring,
+      damping,
+      widthGrowth,
+      heightGrowth,
+      drop,
+    }
+  }, [proximity, spring, damping, widthGrowth, heightGrowth, drop])
 
   useEffect(() => {
     const el = navRef.current

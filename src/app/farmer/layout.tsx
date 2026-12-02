@@ -1,20 +1,40 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { LayoutDashboard, Wheat, Package, User, Globe, Sun, Moon, ScanSearch } from 'lucide-react'
 import { PortalHeader } from '@/components/shared/portal-header'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useTheme } from '@/contexts/ThemeContext'
 import { useFarmerProfile } from '@/hooks/useCurrentUser'
+import { useAuth } from '@/hooks/useAuth'
 
 export default function FarmerLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const pathname = usePathname()
+  const router = useRouter()
+  const { user, loading: authLoading } = useAuth()
   const farmerProfile = useFarmerProfile()
   const { language, setLanguage, t } = useLanguage()
   const { theme, toggleTheme } = useTheme()
+
+  useEffect(() => {
+    if (authLoading) return
+    if (!user) {
+      router.replace('/login')
+    } else if (user.role !== 'farmer') {
+      router.replace(user.role === 'admin' ? '/admin/dashboard' : '/buyer/dashboard')
+    }
+  }, [authLoading, router, user])
+
+  if (authLoading || farmerProfile.loading) {
+    return <main className="min-h-screen bg-background p-8 text-foreground">Loading farmer profile...</main>
+  }
+  if (!user || user.role !== 'farmer') return null
+  if (farmerProfile.error) {
+    return <main className="min-h-screen bg-background p-8 text-foreground" role="alert">{farmerProfile.error}</main>
+  }
 
   const navigation = [
     { name: t('portal.dashboard'), href: '/farmer/dashboard', icon: LayoutDashboard },

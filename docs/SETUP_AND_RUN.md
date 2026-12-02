@@ -49,14 +49,23 @@ Set these in `.env.local`:
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only key used by admin auth/profile APIs. Never expose this as a `NEXT_PUBLIC_` variable. |
 | `NEXT_PUBLIC_APP_URL` | Optional local application URL placeholder; current TypeScript source does not read it. |
 | `NEXT_PUBLIC_APP_NAME` | Optional compatibility placeholder; current TypeScript source does not read it. `.env.example` uses `AgriBridge`. |
-| `DEMAND_FORECASTING_SERVICE_URL` | Optional forecast service URL; default is `http://localhost:8001`. |
-| `ROUTE_OPTIMIZATION_SERVICE_URL` | Optional route service URL; default is `http://localhost:8002`. |
+| `NEXT_PUBLIC_AGRIBRIDGE_ENABLE_DEMOS` | Set to `true` only for isolated non-production demo tools and credentials; defaults to disabled. |
+| `DEMAND_FORECASTING_SERVICE_URL` | Forecast service URL; required for forecasting. No local or synthetic fallback is used. |
+| `DEMAND_FORECASTING_SERVICE_TOKEN` | Private server-to-server token; must match the demand service and contain at least 32 characters. |
+| `ROUTE_OPTIMIZATION_SERVICE_URL` | Optional route service URL; the application currently computes persisted-order routes through its own logistics API. |
+| `ROUTE_OPTIMIZATION_SERVICE_TOKEN` | Private token required by the standalone route-optimization service. |
+| `AGRIBRIDGE_CORS_ORIGINS` | Comma-separated browser origins allowed by the Python services; defaults to `http://localhost:3000`. |
+| `AGRIBRIDGE_ENVIRONMENT` | Python service deployment mode; defaults to `production`. |
+| `AGRIBRIDGE_ENABLE_DEMO_FORECASTS` | Must explicitly be `true` in a non-production Python process to enable illustrative demand values. |
+| `AGRIBRIDGE_ENABLE_DEMO_SERVICES` | Must explicitly be `true` in a non-production Python process to enable heuristic route calculations. |
 | `QUALITY_SERVICE_URL` | YOLO quality service URL; default is `http://127.0.0.1:8003`. |
 | `QUALITY_SERVICE_TOKEN` | Shared server-to-server token used by the YOLO service and server-signed image assessment proofs. Keep it private and at least 32 characters. |
 | `OSRM_ROUTING_URL` | Optional OSRM-compatible road-routing base URL; defaults to `https://router.project-osrm.org`. Use a managed or self-hosted provider for production volume. |
 
 `NODE_ENV` is set by Next.js for normal development/build/start commands; it generally does not need to be added manually.
-Road routing and map tiles make external requests. OSRM route/table responses are cached for one hour. The public OSRM project endpoint is best-effort and intended only for low-volume demonstrations; it has no SLA or live traffic data. OpenStreetMap/CARTO attribution is shown on the map. Do not bulk-download tiles or assume vehicle tracking.
+Python demo services require a configured service token, explicit demo enablement, and a non-production environment. Their outputs are illustrative, not live demand, route distance, or cost evidence. Road routing and map tiles make external requests. OSRM route/table responses are cached for one hour. The public OSRM project endpoint is best-effort and intended only for low-volume demonstrations; it has no SLA or live traffic data. OpenStreetMap/CARTO attribution is shown on the map. Do not bulk-download tiles or assume vehicle tracking.
+
+Enable Supabase email confirmations and configure a working confirmation-email provider before accepting registrations. The registration API uses Supabase Auth sign-up so Supabase sends the confirmation email; it does not auto-confirm email addresses.
 
 ## Supabase setup and migration caution
 

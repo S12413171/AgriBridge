@@ -13,7 +13,7 @@ import {
   Alert,
   LoadingSpinner,
 } from '@/components/ui'
-import { User as AdminUser, Farmer as AdminFarmer } from '@/lib/demo/admin'
+import type { User as AdminUser, Farmer as AdminFarmer } from '@/lib/demo/admin'
 import { Order, formatOrderStatus } from '@/types/orders'
 import {
   ShieldCheck,
@@ -69,6 +69,8 @@ interface ActivityEvent {
 
 export default function AdminDashboardPage() {
   const { t } = useLanguage()
+  const demoToolsEnabled = process.env.NODE_ENV !== 'production'
+    && process.env.NEXT_PUBLIC_AGRIBRIDGE_ENABLE_DEMOS === 'true'
 
   // Dynamic application state
   const [orders, setOrders] = useState<Order[]>([])
@@ -111,43 +113,42 @@ export default function AdminDashboardPage() {
       if (Array.isArray(invRes)) {
         setInventory(invRes)
       }
-      setUsers(verificationRes.users)
-      setFarmers(verificationRes.farmers)
+      const loadedUsers: AdminUser[] = Array.isArray(verificationRes.users) ? verificationRes.users : []
+      const loadedFarmers: AdminFarmer[] = Array.isArray(verificationRes.farmers) ? verificationRes.farmers : []
+      setUsers(loadedUsers)
+      setFarmers(loadedFarmers)
 
-      // Generate activity log from actual orders and demo state
+      // Build the activity feed only from persisted records returned by the API.
       const events: ActivityEvent[] = []
       if (Array.isArray(ordersRes)) {
         ordersRes.forEach(o => {
+          if (typeof o.created_at !== 'string') return
           events.push({
             id: `act-order-${o.id}`,
             type: 'order',
-            message: `Procurement order ${o.order_reference || 'Reference unavailable'} (${o.items?.length || 1} lots) placed by ${o.buyer_name || 'Institutional Buyer'} for ₹${o.total_amount.toLocaleString()}`,
-            timestamp: o.created_at || new Date().toISOString()
+            message: `Procurement order ${o.order_reference || 'Reference unavailable'} (${o.items?.length || 1} lots) placed by ${o.buyer_name || 'Unknown buyer'} for ₹${Number(o.total_amount || 0).toLocaleString()}`,
+            timestamp: o.created_at,
           })
         })
       }
-      // Add genuine baseline verification events
-      events.push(
-        {
-          id: 'act-verif-3',
-          type: 'verification',
-          message: 'Priya Singh submitted producer enrollment for Niphad Vegetable Cluster',
-          timestamp: '2026-09-13T14:20:00.000Z'
-        },
-        {
-          id: 'act-user-4',
+      loadedUsers.forEach(user => {
+        if (typeof user.created_at !== 'string') return
+        events.push({
+          id: `act-user-${user.id}`,
           type: 'user',
-          message: 'Restaurant Green institutional procurement account onboarded',
-          timestamp: '2026-09-13T11:00:00.000Z'
-        },
-        {
-          id: 'act-sys-init',
-          type: 'system',
-          message: 'Direct Farmgate Consolidation Engine platform instance initialized',
-          timestamp: '2026-09-01T08:00:00.000Z'
-        }
-      )
-      // Sort chronologically descending
+          message: `Account ${user.email} registered as ${user.role}.`,
+          timestamp: user.created_at,
+        })
+      })
+      loadedFarmers.forEach(farmer => {
+        if (typeof farmer.created_at !== 'string') return
+        events.push({
+          id: `act-verification-${farmer.id}`,
+          type: 'verification',
+          message: `Farmer profile ${farmer.name} is ${farmer.verification_status}.`,
+          timestamp: farmer.created_at,
+        })
+      })
       events.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
       setActivities(events)
     } catch (err: unknown) {
@@ -265,17 +266,6 @@ export default function AdminDashboardPage() {
     }
   }
 
-  // User moderation action
-  const handleBanUser = (userId: string) => {
-    if (!confirm('Are you sure you want to suspend this user account?')) return
-    setUsers(prev => prev.filter(u => u.id !== userId))
-    setFeedback({
-      message: `User ${userId} suspended from platform access.`,
-      type: 'success'
-    })
-    setTimeout(() => setFeedback(null), 4000)
-  }
-
   // Setup SIH 800kg Tomato Demo Scenario (Real working endpoint)
   const handleSetupSIHDemo = async () => {
     try {
@@ -380,27 +370,31 @@ export default function AdminDashboardPage() {
                   Dispatch operations
                 </Button>
               </Link>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleSetupSIHDemo}
-                disabled={actionLoading}
-                className="border border-secondary/40 text-secondary hover:bg-secondary/10 dark:border-secondary/50 text-xs h-9 px-3.5"
-              >
-                <Play className="w-3.5 h-3.5 mr-1.5 text-secondary fill-secondary/20" />
-                {t('admin.btn_sih_demo')}
-              </Button>
+              {demoToolsEnabled && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSetupSIHDemo}
+                    disabled={actionLoading}
+                    className="border border-secondary/40 text-secondary hover:bg-secondary/10 dark:border-secondary/50 text-xs h-9 px-3.5"
+                  >
+                    <Play className="w-3.5 h-3.5 mr-1.5 text-secondary fill-secondary/20" />
+                    {t('admin.btn_sih_demo')}
+                  </Button>
 
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={() => setIsResetModalOpen(true)}
-                disabled={actionLoading}
-                className="text-xs h-9 px-3.5"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${actionLoading ? 'animate-spin' : ''}`} />
-                {t('admin.btn_reset')}
-              </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => setIsResetModalOpen(true)}
+                    disabled={actionLoading}
+                    className="text-xs h-9 px-3.5"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${actionLoading ? 'animate-spin' : ''}`} />
+                    {t('admin.btn_reset')}
+                  </Button>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -659,7 +653,7 @@ export default function AdminDashboardPage() {
           </Card>
 
           {/* Demonstrated SIH 2026 Project Calculation Card (Strictly labeled per Constraint #9) */}
-          <Card className="border border-border bg-linear-to-br from-card-bg via-card-bg to-neutral-50/50 dark:to-neutral-900/30 shadow-xs">
+          {demoToolsEnabled && <Card className="border border-border bg-linear-to-br from-card-bg via-card-bg to-neutral-50/50 dark:to-neutral-900/30 shadow-xs">
             <CardHeader className="p-5 border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-secondary" />
@@ -706,7 +700,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             </CardContent>
-          </Card>
+          </Card>}
         </div>
       )}
 
@@ -805,7 +799,7 @@ export default function AdminDashboardPage() {
 
                           {/* Buyer */}
                           <td className="py-3.5 px-4 text-muted-foreground font-medium">
-                            {order.buyer_name || 'Demo Buyer'}
+                            {order.buyer_name || 'Unknown buyer'}
                           </td>
 
                           {/* Fulfilling Producers */}
@@ -879,7 +873,6 @@ export default function AdminDashboardPage() {
                       <th className="py-3 px-4 font-mono">{t('admin.col_rating')}</th>
                       <th className="py-3 px-4 font-mono">{t('admin.col_orders')}</th>
                       <th className="py-3 px-4">{t('admin.col_verification')}</th>
-                      <th className="py-3 px-4 text-right">{t('admin.col_actions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -995,18 +988,6 @@ export default function AdminDashboardPage() {
                         </td>
                         <td className="py-3.5 px-4 font-mono text-muted-foreground">
                           {new Date(user.created_at).toLocaleDateString()}
-                        </td>
-                        <td className="py-3.5 px-4 text-right">
-                          {user.role !== 'admin' && (
-                            <Button
-                              variant="danger"
-                              size="sm"
-                              onClick={() => handleBanUser(user.id)}
-                              className="text-[11px] h-7 px-2.5"
-                            >
-                              {t('admin.ban')}
-                            </Button>
-                          )}
                         </td>
                       </tr>
                     ))}
@@ -1141,7 +1122,7 @@ export default function AdminDashboardPage() {
 
       {/* Accessible Bilingual Confirmation Dialog for Demo Reset */}
       <AnimatePresence>
-        {isResetModalOpen && (
+        {demoToolsEnabled && isResetModalOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle, Input, Button, Alert } from '
 import { useAuth } from '@/hooks/useAuth'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Reveal } from '@/components/motion'
-import { useStoredJson } from '@/hooks/useStoredJson'
 import { MapPin } from 'lucide-react'
 
 interface BuyerProfile {
@@ -23,12 +22,10 @@ interface BuyerProfile {
 export default function BuyerProfilePage() {
   const { t } = useLanguage()
   const { user } = useAuth()
-  const storageKey = `buyer_profile_${user?.id || 'buyer1'}`
-  const storedProfile = useStoredJson<BuyerProfile>(storageKey)
   const defaultProfile = useMemo<BuyerProfile>(() => ({
-    name: 'Amit Sharma',
-    type: 'wholesaler',
-    business_name: 'Sharma Traders',
+    name: '',
+    type: 'individual',
+    business_name: '',
     location_lat: '',
     location_lng: '',
     address: '',
@@ -43,21 +40,9 @@ export default function BuyerProfilePage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [profileDraft, setProfileDraft] = useState<BuyerProfile | null>(null)
-  const [serverLocation, setServerLocation] = useState<Partial<BuyerProfile> | null>(null)
   const profile = useMemo(
-    () => ({
-      ...defaultProfile,
-      ...storedProfile,
-      location_lat: '',
-      location_lng: '',
-      address: '',
-      district: '',
-      state: '',
-      pincode: '',
-      ...serverLocation,
-      ...profileDraft,
-    }),
-    [defaultProfile, storedProfile, serverLocation, profileDraft]
+    () => ({ ...defaultProfile, ...profileDraft }),
+    [defaultProfile, profileDraft]
   )
   const setProfile = useCallback((nextProfile: BuyerProfile) => {
     setProfileDraft(nextProfile)
@@ -95,13 +80,18 @@ export default function BuyerProfilePage() {
     let active = true
     const loadLocation = async () => {
       try {
-        const response = await fetch('/api/profile/location', { cache: 'no-store' })
+        const response = await fetch('/api/profile/buyer', { cache: 'no-store' })
         const data = await response.json().catch(() => ({}))
-        if (!response.ok) throw new Error(data.error || 'Unable to load saved delivery location.')
+        if (!response.ok) throw new Error(data.error || 'Unable to load buyer profile.')
         if (!active) return
-        setServerLocation({
-          location_lat: data.latitude == null ? '' : String(data.latitude),
-          location_lng: data.longitude == null ? '' : String(data.longitude),
+        setProfileDraft({
+          name: typeof data.name === 'string' ? data.name : '',
+          type: data.type === 'retailer' || data.type === 'wholesaler' || data.type === 'institution'
+            ? data.type
+            : 'individual',
+          business_name: typeof data.business_name === 'string' ? data.business_name : '',
+          location_lat: data.location_lat == null ? '' : String(data.location_lat),
+          location_lng: data.location_lng == null ? '' : String(data.location_lng),
           address: typeof data.address === 'string' ? data.address : '',
           district: typeof data.district === 'string' ? data.district : '',
           state: typeof data.state === 'string' ? data.state : '',
@@ -133,29 +123,34 @@ export default function BuyerProfilePage() {
         throw new Error('Enter a valid latitude and longitude pair, or leave both blank.')
       }
 
-      const response = await fetch('/api/profile/location', {
+      const response = await fetch('/api/profile/buyer', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          latitude,
-          longitude,
+          name: profile.name,
+          type: profile.type,
+          business_name: profile.business_name,
+          location_lat: latitude,
+          location_lng: longitude,
           address: profile.address,
           district: profile.district,
           state: profile.state,
           pincode: profile.pincode,
         }),
       })
-      const location = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(location.error || 'Unable to save delivery location.')
-      setServerLocation({
-        location_lat: location.latitude == null ? '' : String(location.latitude),
-        location_lng: location.longitude == null ? '' : String(location.longitude),
-        address: typeof location.address === 'string' ? location.address : '',
-        district: typeof location.district === 'string' ? location.district : '',
-        state: typeof location.state === 'string' ? location.state : '',
-        pincode: typeof location.pincode === 'string' ? location.pincode : '',
+      const savedProfile = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(savedProfile.error || 'Unable to save buyer profile.')
+      setProfileDraft({
+        name: savedProfile.name,
+        type: savedProfile.type,
+        business_name: savedProfile.business_name ?? '',
+        location_lat: savedProfile.location_lat == null ? '' : String(savedProfile.location_lat),
+        location_lng: savedProfile.location_lng == null ? '' : String(savedProfile.location_lng),
+        address: savedProfile.address ?? '',
+        district: savedProfile.district ?? '',
+        state: savedProfile.state ?? '',
+        pincode: savedProfile.pincode ?? '',
       })
-      localStorage.setItem(storageKey, JSON.stringify(profile))
       setSuccess(t('profile.update_success'))
       setTimeout(() => setSuccess(''), 3000)
     } catch (err: unknown) {
@@ -312,15 +307,11 @@ export default function BuyerProfilePage() {
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-foreground/80 mb-1">{t('profile.email')}</label>
-                <p className="text-foreground font-medium">{user?.email || 'buyer1@demo.com'}</p>
+                <p className="text-foreground font-medium">{user?.email || 'Not available'}</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-foreground/80 mb-1">{t('profile.account_type')}</label>
                 <p className="text-foreground font-medium">{t('profile.role_buyer')}</p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-foreground/80 mb-1">{t('profile.member_since')}</label>
-                <p className="text-foreground font-medium">{t('profile.member_date')}</p>
               </div>
             </div>
           </CardContent>

@@ -250,7 +250,7 @@ test('distinguishes empty verification history from failed history retrieval', (
   assert.match(logisticsServerSource, /normalizeVerificationHistory\(verificationSnapshot, verificationError\)/)
   assert.match(logisticsServerSource, /code: history\.code,[\s\S]*message: history\.message/)
   assert.match(logisticsServerSource, /\.from\('consignment_verifications'\)/)
-  assert.match(logisticsServerSource, /supabaseAdmin[\s\S]*\.from\('consignment_verifications'\)/)
+  assert.match(logisticsServerSource, /getSupabaseAdmin\(\)[\s\S]*\.from\('consignment_verifications'\)/)
   assert.doesNotMatch(logisticsServerSource, /Apply migration 015 before final dispatch/)
   assert.match(verificationComponentSource, /Physical verification pending:/)
 })

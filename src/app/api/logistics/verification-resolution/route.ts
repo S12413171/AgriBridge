@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedIdentity } from '@/lib/auth/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { getSupabaseAdmin } from '@/lib/supabase/admin'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     || typeof body.notes !== 'string' || !body.notes.trim()) {
     return NextResponse.json({ error: 'A rejected allocation, resolution and remarks are required.' }, { status: 400 })
   }
-  const { data, error } = await supabaseAdmin.rpc('record_marketplace_consignment_resolution', {
+  const { data, error } = await getSupabaseAdmin().rpc('record_marketplace_consignment_resolution', {
     p_actor_id: identity.userId,
     p_order_id: body.order_id,
     p_order_item_id: body.order_item_id,

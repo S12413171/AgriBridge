@@ -1,6 +1,11 @@
 'use client'
 
+'use client'
+
+import { useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { PortalHeader } from '@/components/shared/portal-header'
+import { useAuth } from '@/hooks/useAuth'
 import { useLanguage } from '@/contexts/LanguageContext'
 
 export default function AdminLayout({
@@ -9,6 +14,17 @@ export default function AdminLayout({
   children: React.ReactNode
 }) {
   const { t } = useLanguage()
+  const router = useRouter()
+  const { user, loading } = useAuth()
+
+  useEffect(() => {
+    if (loading) return
+    if (!user) router.replace('/login')
+    else if (user.role !== 'admin') router.replace(user.role === 'farmer' ? '/farmer/dashboard' : '/buyer/dashboard')
+  }, [loading, router, user])
+
+  if (loading) return <main className="min-h-screen bg-background p-8 text-foreground">Loading administrator account...</main>
+  if (!user || user.role !== 'admin') return null
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col transition-colors">

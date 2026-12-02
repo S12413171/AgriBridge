@@ -27,7 +27,14 @@ NEXT_PUBLIC_APP_NAME=AgriMarketplace
 
 # AI Services Configuration
 DEMAND_FORECASTING_SERVICE_URL=http://localhost:8001
+DEMAND_FORECASTING_SERVICE_TOKEN=replace-with-a-random-32-byte-token
 ROUTE_OPTIMIZATION_SERVICE_URL=http://localhost:8002
+ROUTE_OPTIMIZATION_SERVICE_TOKEN=replace-with-a-random-32-byte-token
+AGRIBRIDGE_CORS_ORIGINS=http://localhost:3000
+# Python demo services are disabled unless explicitly enabled outside production.
+AGRIBRIDGE_ENVIRONMENT=development
+AGRIBRIDGE_ENABLE_DEMO_FORECASTS=false
+AGRIBRIDGE_ENABLE_DEMO_SERVICES=false
 
 # Node Environment
 NODE_ENV=development

@@ -11,6 +11,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "**/.venv/**",
     "next-env.d.ts",
     // Keep the ad hoc Node verification scripts available without treating them as app source.
     "scratch/**",

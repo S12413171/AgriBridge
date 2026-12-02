@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedIdentity } from '@/lib/auth/server'
 import { createClient } from '@/lib/supabase/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { getSupabaseAdmin } from '@/lib/supabase/admin'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
     || (body.id !== undefined && (typeof body.id !== 'string' || !uuidPattern.test(body.id)))) {
     return NextResponse.json({ error: 'Provide a name, address, valid coordinates, and authorized administrator.' }, { status: 400 })
   }
-  const { data: verifier, error: verifierError } = await supabaseAdmin
+  const { data: verifier, error: verifierError } = await getSupabaseAdmin()
     .from('users')
     .select('role')
     .eq('id', verifierId)

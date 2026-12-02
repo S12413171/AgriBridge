@@ -2,52 +2,57 @@ import { NextRequest, NextResponse } from 'next/server'
 import { MatchingEngine } from '@/services/matching'
 import { MatchingCriteria } from '@/services/matching/scoring'
 import { createClient } from '@/lib/supabase/server'
+import { mapDetectedVegetableToCrop, normalizeCropName } from '@/lib/crops'
+import { z } from 'zod'
+
+function isValidIsoDate(value: string) {
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
+const criteriaSchema = z.object({
+  product_name: z.string().trim().min(1).max(100),
+  unit: z.enum(['kg', 'quintal', 'tonne', 'pieces', 'dozen']),
+  required_quantity: z.number().int().positive().max(10_000_000),
+  max_price: z.number().positive().max(1_000_000).optional(),
+  buyer_location: z.object({
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+  }).strict().optional(),
+  availability_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidIsoDate).optional(),
+  quality_preference: z.enum(['A', 'B', 'C', 'any']).optional(),
+  max_distance: z.number().min(0).max(20_000).optional(),
+}).strict().refine(
+  (criteria) => criteria.max_distance === undefined || criteria.buyer_location !== undefined,
+  { message: 'Provide buyer coordinates to filter by distance.' },
+)
 
 export async function POST(request: NextRequest) {
   try {
-    const criteria: MatchingCriteria = await request.json()
-
-    // Validate required fields
-    if (
-      typeof criteria.product_name !== 'string' ||
-      !criteria.product_name.trim() ||
-      typeof criteria.unit !== 'string' ||
-      !criteria.unit.trim() ||
-      !Number.isFinite(criteria.required_quantity)
-    ) {
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return NextResponse.json({ error: 'A valid JSON matching request is required.' }, { status: 400 })
+    }
+    const parsedCriteria = criteriaSchema.safeParse(body)
+    if (!parsedCriteria.success) {
       return NextResponse.json(
-        { error: 'Missing required fields: product_name, unit, required_quantity' },
-        { status: 400 }
+        { error: parsedCriteria.error.issues[0]?.message ?? 'Matching criteria are invalid.' },
+        { status: 400 },
       )
     }
-
-    if (criteria.buyer_location && (
-      !Number.isFinite(criteria.buyer_location.lat) ||
-      !Number.isFinite(criteria.buyer_location.lng) ||
-      criteria.buyer_location.lat < -90 ||
-      criteria.buyer_location.lat > 90 ||
-      criteria.buyer_location.lng < -180 ||
-      criteria.buyer_location.lng > 180
-    )) {
+    let productName: string
+    try {
+      productName = mapDetectedVegetableToCrop(parsedCriteria.data.product_name)
+        ?? normalizeCropName(parsedCriteria.data.product_name)
+    } catch (error) {
       return NextResponse.json(
-        { error: 'Invalid buyer_location: lat and lng are required' },
-        { status: 400 }
+        { error: error instanceof Error ? error.message : 'Product name is invalid.' },
+        { status: 400 },
       )
     }
-    if (criteria.max_distance !== undefined && !criteria.buyer_location) {
-      return NextResponse.json(
-        { error: 'Provide buyer coordinates to filter by distance.' },
-        { status: 400 }
-      )
-    }
-
-    // Validate quantity
-    if (!Number.isSafeInteger(criteria.required_quantity) || criteria.required_quantity <= 0) {
-      return NextResponse.json(
-        { error: 'required_quantity must be greater than 0' },
-        { status: 400 }
-      )
-    }
+    const criteria: MatchingCriteria = { ...parsedCriteria.data, product_name: productName }
 
     try {
       const supabase = await createClient()

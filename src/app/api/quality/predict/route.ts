@@ -1,65 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAssessmentProof } from '@/lib/quality/proof'
 import { qualityAssessmentResultSchema } from '@/types/quality'
+import { getUploadedImageExtension } from '@/lib/inventory/images'
 import {
+  UploadBodyTooLargeError,
   callQualityService,
   getVerifiedFarmerIdentity,
-  isDeclaredRequestTooLarge,
   isQualityUploadTooLarge,
+  readBoundedMultipartFormData,
 } from '@/lib/quality/server'
 
 export const runtime = 'nodejs'
-const MAX_MULTIPART_BODY_BYTES = 10 * 1024 * 1024 + 64 * 1024
 
 export async function POST(request: NextRequest) {
   const { identity, response: denied } = await getVerifiedFarmerIdentity()
   if (denied) return denied
   if (!identity) return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
 
-  if (isDeclaredRequestTooLarge(request.headers.get('content-length'))) {
-    return NextResponse.json({ error: 'Image upload exceeds the 10 MB limit' }, { status: 413 })
-  }
-
-  const reader = request.body?.getReader()
-  if (!reader) {
-    return NextResponse.json({ error: 'A valid multipart image upload is required' }, { status: 400 })
-  }
-  const chunks: Uint8Array[] = []
-  let totalBytes = 0
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      totalBytes += value.byteLength
-      if (totalBytes > MAX_MULTIPART_BODY_BYTES) {
-        await reader.cancel()
-        return NextResponse.json({ error: 'Image upload exceeds the 10 MB limit' }, { status: 413 })
-      }
-      chunks.push(value)
-    }
-  } catch {
-    return NextResponse.json({ error: 'A valid multipart image upload is required' }, { status: 400 })
-  }
-  const body = new Uint8Array(totalBytes)
-  let offset = 0
-  for (const chunk of chunks) {
-    body.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  const boundedRequest = new Request(request.url, {
-    method: 'POST',
-    headers: request.headers,
-    body,
-  })
-
   let formData: FormData
   try {
-    formData = await boundedRequest.formData()
-  } catch {
+    formData = await readBoundedMultipartFormData(request)
+  } catch (error) {
+    if (error instanceof UploadBodyTooLargeError) {
+      return NextResponse.json({ error: 'Image upload exceeds the 10 MB limit' }, { status: 413 })
+    }
     return NextResponse.json({ error: 'A valid multipart image upload is required' }, { status: 400 })
   }
 
-  const image = formData.get('file')
+  const files = formData.getAll('file')
+  const image = files.length === 1 ? files[0] : null
   if (!(image instanceof File)) {
     return NextResponse.json({ error: 'An image file is required' }, { status: 400 })
   }
@@ -69,13 +38,16 @@ export async function POST(request: NextRequest) {
   if (isQualityUploadTooLarge(image.size)) {
     return NextResponse.json({ error: 'Image upload exceeds the 10 MB limit' }, { status: 413 })
   }
+  const imageBytes = new Uint8Array(await image.arrayBuffer())
+  if (!getUploadedImageExtension(image.type, imageBytes)) {
+    return NextResponse.json({ error: 'Choose a valid JPEG, PNG, or WebP image.' }, { status: 415 })
+  }
 
   const upstreamForm = new FormData()
   upstreamForm.append('file', image, image.name || 'upload')
   const confidence = formData.get('confidence')
   if (typeof confidence === 'string') upstreamForm.append('confidence', confidence)
 
-  const imageBytes = new Uint8Array(await image.arrayBuffer())
   return callQualityService(
     '/api/quality/predict',
     { method: 'POST', body: upstreamForm },

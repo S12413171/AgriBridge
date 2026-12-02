@@ -1,8 +1,8 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { supabase } from '@/lib/supabase/client'
-import { User } from '@supabase/supabase-js'
+import { getSupabaseBrowserClient } from '@/lib/supabase/client'
+import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js'
 
 interface AuthUser {
   id: string
@@ -18,7 +18,7 @@ export function useAuth() {
 
   const fetchUserRole = useCallback(async (userId: string, emailStr?: string) => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await getSupabaseBrowserClient()
         .from('users')
         .select('role, is_verified')
         .eq('id', userId)
@@ -55,6 +55,7 @@ export function useAuth() {
     // Get initial session
     const initSession = async () => {
       try {
+        const supabase = getSupabaseBrowserClient()
         const { data: { session }, error } = await supabase.auth.getSession()
         if (error) throw error
         
@@ -75,24 +76,28 @@ export function useAuth() {
     initSession()
 
     // Listen for auth changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        setSupabaseUser(session.user)
-        fetchUserRole(session.user.id, session.user.email)
-      } else {
-        setSupabaseUser(null)
-        setUser(null)
-        setLoading(false)
-      }
-    })
+    let subscription: { unsubscribe: () => void } | null = null
+    try {
+      const supabase = getSupabaseBrowserClient()
+      subscription = supabase.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
+        if (session?.user) {
+          setSupabaseUser(session.user)
+          fetchUserRole(session.user.id, session.user.email)
+        } else {
+          setSupabaseUser(null)
+          setUser(null)
+          setLoading(false)
+        }
+      }).data.subscription
+    } catch (error) {
+      console.error('Supabase authentication is not configured:', error)
+    }
 
-    return () => subscription.unsubscribe()
+    return () => subscription?.unsubscribe()
   }, [fetchUserRole])
 
   const signIn = async (email: string, password: string) => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    const { data, error } = await getSupabaseBrowserClient().auth.signInWithPassword({ email, password })
     if (error) throw error
     return data
   }
@@ -109,7 +114,7 @@ export function useAuth() {
   }
 
   const signOut = async () => {
-    const { error } = await supabase.auth.signOut()
+    const { error } = await getSupabaseBrowserClient().auth.signOut()
     if (error) throw error
     setUser(null)
   }

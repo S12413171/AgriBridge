@@ -1,87 +1,117 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from './useAuth'
 
-/**
- * Get the current user ID for API calls
- * Falls back to demo IDs if authentication is not configured
- */
+interface FarmerProfileData {
+  id: string
+  name: string
+  type: 'individual' | 'fpo'
+  fpo_name: string
+  verification_status: 'pending' | 'verified' | 'rejected'
+  location_lat: number | null
+  location_lng: number | null
+  address: string
+  district: string
+  state: string
+  pincode: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export const FARMER_PROFILE_UPDATED_EVENT = 'agribridge:farmer-profile-updated'
+
 export function useCurrentUser() {
   const { user } = useAuth()
-  
-  // If user is authenticated, use their ID
-  if (user?.id) {
-    return {
-      userId: user.id,
-      email: user.email,
-      role: user.role,
-      isAuthenticated: true,
-    }
-  }
-  
-  // For demo mode, return demo IDs based on role
-  // This is a fallback for when Supabase is not configured
-  // We default to buyer for general pages, but specific pages can override
+
   return {
-    userId: 'buyer1', // Default to buyer for demo
-    email: 'buyer1@demo.com',
-    role: 'buyer',
-    isAuthenticated: false,
-    isDemoMode: true,
+    userId: user?.id ?? null,
+    email: user?.email ?? null,
+    role: user?.role ?? null,
+    isAuthenticated: Boolean(user),
   }
 }
 
-/**
- * Get farmer ID for the current user
- * Maps user IDs to farmer IDs for demo mode
- */
 export function useFarmerId() {
   const { user } = useAuth()
-  
-  if (user?.id && user.role === 'farmer') {
-    // In production, would fetch farmer profile
-    return user.id
-  }
-  
-  // Demo mode mapping: default to Ramesh Kumar (farmer1)
-  return 'farmer1'
+  return user?.role === 'farmer' ? user.id : null
 }
 
-/**
- * Get verified producer identity profile for the current user in farmer portal
- * Strictly guarantees farmer identity (never leaking buyer1@demo.com in producer screens)
- */
 export function useFarmerProfile() {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
+  const [profile, setProfile] = useState<FarmerProfileData | null>(null)
+  const [profileLoading, setProfileLoading] = useState(true)
+  const [error, setError] = useState('')
 
-  if (user?.id && user.role === 'farmer') {
-    return {
-      id: user.id,
-      name: user.email === 'farmer2@demo.com' ? 'Suresh FPO' : 'Ramesh Kumar',
-      email: user.email,
-      role: 'farmer' as const,
-      type: user.email === 'farmer2@demo.com' ? ('fpo' as const) : ('individual' as const),
-      district: '',
-      state: '',
-      address: '',
-      pincode: '',
-      location_lat: null,
-      location_lng: null,
-      isDemo: true,
+  const refresh = useCallback(async () => {
+    if (!user || user.role !== 'farmer') {
+      setProfile(null)
+      setProfileLoading(false)
+      return
     }
-  }
 
-  // Default demo farmer profile (Ramesh Kumar - farmer1)
+    setProfileLoading(true)
+    try {
+      const response = await fetch('/api/profile/farmer', { cache: 'no-store' })
+      const body: unknown = await response.json().catch(() => null)
+      if (!response.ok) {
+        const message = isRecord(body) && typeof body.error === 'string'
+          ? body.error
+          : 'Unable to load your farmer profile.'
+        throw new Error(message)
+      }
+      if (!isRecord(body) || typeof body.id !== 'string' || typeof body.name !== 'string'
+        || (body.type !== 'individual' && body.type !== 'fpo')) {
+        throw new Error('Farmer profile response was invalid.')
+      }
+      setProfile({
+        id: body.id,
+        name: body.name,
+        type: body.type,
+        fpo_name: typeof body.fpo_name === 'string' ? body.fpo_name : '',
+        verification_status: body.verification_status === 'verified' || body.verification_status === 'rejected'
+          ? body.verification_status
+          : 'pending',
+        location_lat: typeof body.location_lat === 'number' ? body.location_lat : null,
+        location_lng: typeof body.location_lng === 'number' ? body.location_lng : null,
+        address: typeof body.address === 'string' ? body.address : '',
+        district: typeof body.district === 'string' ? body.district : '',
+        state: typeof body.state === 'string' ? body.state : '',
+        pincode: typeof body.pincode === 'string' ? body.pincode : '',
+      })
+      setError('')
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load your farmer profile.')
+    } finally {
+      setProfileLoading(false)
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (authLoading) return
+    void Promise.resolve().then(refresh)
+    window.addEventListener(FARMER_PROFILE_UPDATED_EVENT, refresh)
+    return () => window.removeEventListener(FARMER_PROFILE_UPDATED_EVENT, refresh)
+  }, [authLoading, refresh])
+
   return {
-    id: 'farmer1',
-    name: 'Ramesh Kumar',
-    email: 'farmer1@demo.com',
+    id: profile?.id ?? '',
+    name: profile?.name ?? '',
+    email: user?.email ?? '',
     role: 'farmer' as const,
-    type: 'individual' as const,
-    district: '',
-    state: '',
-    address: '',
-    pincode: '',
-    location_lat: null,
-    location_lng: null,
-    isDemo: true,
+    type: profile?.type ?? 'individual',
+    fpo_name: profile?.fpo_name ?? '',
+    verification_status: profile?.verification_status ?? 'pending',
+    location_lat: profile?.location_lat ?? null,
+    location_lng: profile?.location_lng ?? null,
+    address: profile?.address ?? '',
+    district: profile?.district ?? '',
+    state: profile?.state ?? '',
+    pincode: profile?.pincode ?? '',
+    loading: authLoading || profileLoading,
+    error,
+    refresh,
   }
 }

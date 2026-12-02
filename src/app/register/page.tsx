@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Button, Input, Select, Alert } from '@/components/ui'
@@ -18,12 +17,13 @@ export default function RegisterPage() {
     phone: '',
   })
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
   const [isLoading, setIsLoading] = useState(false)
-  const router = useRouter()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    setSuccess('')
 
     if (formData.password !== formData.confirmPassword) {
       setError(t('auth.passwords_mismatch'))
@@ -50,7 +50,7 @@ export default function RegisterPage() {
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || 'Registration failed')
-      router.push('/login?registered=true')
+      setSuccess(data.message || 'Account created. Check your email to confirm the address before signing in.')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Registration failed. Please try again.')
     } finally {
@@ -80,6 +80,11 @@ export default function RegisterPage() {
           {error && (
             <Alert type="error" onClose={() => setError('')} className="mb-4">
               {error}
+            </Alert>
+          )}
+          {success && (
+            <Alert type="success" className="mb-4">
+              {success}
             </Alert>
           )}
 

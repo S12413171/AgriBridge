@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { getAuthenticatedIdentity } from '@/lib/auth/server'
 import { canManageFarmerInventory } from '@/lib/auth/authorization'
 import { normalizeCropName } from '@/lib/crops'
@@ -14,6 +14,7 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 const productInputSchema = z.object({
   action: z.enum(['add', 'update', 'update_availability', 'delete']),
   product_id: z.string().uuid().optional(),
+  expected_updated_at: z.string().datetime({ offset: true }).optional(),
   item: z.record(z.string(), z.unknown()).optional(),
   name: z.string().optional(),
   product_name: z.string().optional(),
@@ -51,6 +52,25 @@ function isValidProductQuantity(value: number, allowZero: boolean): boolean {
   return Number.isFinite(value) &&
     (allowZero ? value >= 0 : value > 0) &&
     Math.round(value * 100) / 100 === value
+}
+
+function isValidDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
+function inventoryRpcError(error: { code?: string; message: string }) {
+  const message = error.message || ''
+  if (message.includes('PRODUCT_NOT_FOUND')) return { status: 404, message: 'Product not found or not owned by this farmer.' }
+  if (message.includes('PRODUCT_CONCURRENT_UPDATE')) return { status: 409, message: 'This listing changed while you were editing it. Reload and try again.' }
+  if (message.includes('VERIFIED_FARMER_REQUIRED')) return { status: 403, message: 'Verified farmer access is required to manage inventory.' }
+  if (message.includes('PRODUCT_INPUT_INVALID') || message.includes('ASSESSMENT_INPUT_INVALID')
+    || message.includes('PRODUCT_IMAGE_PATH_INVALID') || message.includes('PRODUCT_IMAGE_DIGEST_INVALID')) {
+    return { status: 400, message: 'The product details or image evidence are invalid.' }
+  }
+  console.error('Inventory database operation failed:', { code: error.code, message })
+  return { status: 500, message: 'Unable to save the product listing.' }
 }
 
 function assessmentRow(
@@ -243,32 +263,22 @@ export async function POST(request: NextRequest) {
     if (!input.product_id || typeof input.is_available !== 'boolean') {
       return NextResponse.json({ error: 'product_id and is_available are required' }, { status: 400 })
     }
-    const { data: owned, error: ownershipError } = await supabaseAdmin
-      .from('products')
-      .select('id,quantity,availability_manually_disabled')
-      .eq('id', input.product_id)
-      .eq('farmer_id', farmerId)
-      .maybeSingle()
-    if (ownershipError) return NextResponse.json({ error: 'Unable to verify product ownership' }, { status: 500 })
-    if (!owned) return NextResponse.json({ error: 'Product not found or not owned by this farmer' }, { status: 404 })
-
-    const { data, error } = await supabaseAdmin
-      .from('products')
-      .update({
-        is_available: input.is_available && Number(owned.quantity) > 0,
-        availability_manually_disabled: !input.is_available,
-      })
-      .eq('id', input.product_id)
-      .eq('farmer_id', farmerId)
-      .select()
-      .single()
-    if (error) return NextResponse.json({ error: 'Failed to update product availability' }, { status: 500 })
+    const { data, error } = await getSupabaseAdmin().rpc('set_farmer_product_availability', {
+      p_actor_user_id: identity.userId,
+      p_product_id: input.product_id,
+      p_is_available: input.is_available,
+    })
+    if (error) {
+      const mapped = inventoryRpcError(error)
+      return NextResponse.json({ error: mapped.message }, { status: mapped.status })
+    }
     return NextResponse.json({ success: true, item: data })
   }
 
   if (input.action === 'delete') {
     if (!input.product_id) return NextResponse.json({ error: 'product_id is required' }, { status: 400 })
-    const { data: owned, error: ownershipError } = await supabaseAdmin
+    const admin = getSupabaseAdmin()
+    const { data: owned, error: ownershipError } = await admin
       .from('products')
       .select('id,image_url')
       .eq('id', input.product_id)
@@ -276,7 +286,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle()
     if (ownershipError) return NextResponse.json({ error: 'Unable to verify product ownership' }, { status: 500 })
     if (!owned) return NextResponse.json({ error: 'Product not found or not owned by this farmer' }, { status: 404 })
-    const { count, error: allocationError } = await supabaseAdmin
+    const { count, error: allocationError } = await admin
       .from('order_items')
       .select('id', { count: 'exact', head: true })
       .eq('product_id', input.product_id)
@@ -284,7 +294,7 @@ export async function POST(request: NextRequest) {
     if ((count ?? 0) > 0) {
       return NextResponse.json({ error: 'This product has order history and cannot be deleted. Hold the listing instead.' }, { status: 409 })
     }
-    const { error } = await supabaseAdmin
+    const { error } = await admin
       .from('products')
       .delete()
       .eq('id', input.product_id)
@@ -297,7 +307,14 @@ export async function POST(request: NextRequest) {
       const path = getProductImageStoragePath(owned.image_url)
       if (path) {
         const { error: storageError } = await supabase.storage.from('agribridge-products').remove([path])
-        if (storageError) console.error('Unable to remove deleted product image:', { message: storageError.message })
+        if (storageError) {
+          console.error('Unable to remove deleted product image:', { message: storageError.message })
+          return NextResponse.json({
+            success: true,
+            product_id: input.product_id,
+            warning: 'The listing was deleted, but its stored image could not be removed.',
+          })
+        }
       }
     }
     return NextResponse.json({ success: true, product_id: input.product_id })
@@ -314,163 +331,137 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Crop name is invalid' }, { status: 400 })
   }
 
-  const quantity = Number(input.available_quantity ?? input.quantity)
+  const quantityInput = input.available_quantity ?? input.quantity
+  const quantity = Number(quantityInput)
   const price = Number(input.price_per_unit)
   const minOrder = Number(input.min_order_quantity ?? 1)
   if (input.action === 'add' && !isValidProductQuantity(quantity, false)) {
     return NextResponse.json({ error: 'Quantity must be positive and no more than two decimal places' }, { status: 400 })
   }
-  if (input.action === 'add' && (!Number.isFinite(price) || price <= 0)) {
+  if ((input.action === 'add' || input.price_per_unit !== undefined) && (!Number.isFinite(price) || price <= 0)) {
     return NextResponse.json({ error: 'Price must be positive' }, { status: 400 })
   }
-  if (input.action === 'add' && (!Number.isFinite(minOrder) || minOrder <= 0)) {
+  if ((input.action === 'add' || input.min_order_quantity !== undefined) && (!Number.isFinite(minOrder) || minOrder <= 0)) {
     return NextResponse.json({ error: 'Minimum order quantity must be positive' }, { status: 400 })
+  }
+  if (input.action === 'update' && quantityInput !== undefined && !isValidProductQuantity(quantity, true)) {
+    return NextResponse.json({ error: 'Quantity must be non-negative and no more than two decimal places' }, { status: 400 })
+  }
+  if (input.harvest_date && !isValidDate(input.harvest_date)) {
+    return NextResponse.json({ error: 'Harvest date must be a valid calendar date' }, { status: 400 })
+  }
+  if (input.availability_date && !isValidDate(input.availability_date)) {
+    return NextResponse.json({ error: 'Availability date must be a valid calendar date' }, { status: 400 })
   }
 
   const itemId = input.product_id ?? randomUUID()
   let existingImageUrl: string | null = null
-  let existingManuallyDisabled = false
+  let existingUpdatedAt: string | null = null
   if (input.action === 'update') {
     if (!input.product_id) return NextResponse.json({ error: 'product_id is required' }, { status: 400 })
-    const { data: owned, error } = await supabaseAdmin
+    if (!input.expected_updated_at) {
+      return NextResponse.json({ error: 'expected_updated_at is required when updating a listing' }, { status: 400 })
+    }
+    const { data: owned, error } = await getSupabaseAdmin()
       .from('products')
-      .select('id,image_url,quantity,availability_manually_disabled')
+      .select('id,image_url,updated_at')
       .eq('id', input.product_id)
       .eq('farmer_id', farmerId)
       .maybeSingle()
     if (error) return NextResponse.json({ error: 'Unable to verify product ownership' }, { status: 500 })
     if (!owned) return NextResponse.json({ error: 'Product not found or not owned by this farmer' }, { status: 404 })
     existingImageUrl = owned.image_url
-    existingManuallyDisabled = owned.availability_manually_disabled
+    existingUpdatedAt = owned.updated_at
+    if (owned.updated_at !== input.expected_updated_at) {
+      return NextResponse.json({ error: 'This listing changed while you were editing it. Reload and try again.' }, { status: 409 })
+    }
   }
 
-  let imageUrl = existingImageUrl
   let imagePath: string | null = null
+  let imageUrl: string | null = null
+  let imageSha256: string | null = null
   if (file && imageBytes && extension) {
     imagePath = `${farmerId}/${itemId}/${randomUUID()}.${extension}`
     const { error } = await supabase.storage.from('agribridge-products').upload(imagePath, imageBytes, {
       contentType: file.type,
-      upsert: true,
+      upsert: false,
     })
     if (error) {
       console.error('Product image upload failed:', { message: error.message })
       return NextResponse.json({ error: 'Unable to save product image. Check storage setup and retry.' }, { status: 500 })
     }
     imageUrl = supabase.storage.from('agribridge-products').getPublicUrl(imagePath).data.publicUrl
+    imageSha256 = createHash('sha256').update(imageBytes).digest('hex')
   }
 
-  if (input.action === 'update' && file) {
-    const { error: assessmentDeleteError } = await supabaseAdmin
-      .from('product_quality_assessments')
-      .delete()
-      .eq('product_id', itemId)
-      .eq('farmer_id', farmerId)
-    if (assessmentDeleteError) {
-      if (imagePath) await supabase.storage.from('agribridge-products').remove([imagePath])
-      return NextResponse.json({ error: 'Unable to replace the existing assessment safely' }, { status: 500 })
-    }
+  const changes: Record<string, unknown> = { name }
+  if (input.action === 'add' || input.category !== undefined) changes.category = input.category?.trim() || null
+  if (input.action === 'add' || input.product_variety !== undefined || input.variety !== undefined) {
+    changes.variety = input.product_variety?.trim() || input.variety?.trim() || null
   }
-
-  if (input.action === 'add') {
-    const { data, error } = await supabaseAdmin
-      .from('products')
-      .insert({
-        id: itemId,
-        farmer_id: farmerId,
-        name,
-        category: input.category?.trim() || null,
-        variety: input.product_variety?.trim() || input.variety?.trim() || null,
-        quantity,
-        unit: input.unit ?? 'kg',
-        price_per_unit: price,
-        harvest_date: input.harvest_date ?? null,
-        availability_date: input.availability_date || new Date().toISOString().slice(0, 10),
-        is_available: quantity > 0,
-        quality_grade: input.quality_grade ?? null,
-        description: input.description ?? null,
-        min_order_quantity: minOrder,
-        availability_manually_disabled: false,
-        image_url: imageUrl,
-      })
-      .select()
-      .single()
-    if (error) {
-      if (imagePath) await supabase.storage.from('agribridge-products').remove([imagePath])
-      console.error('Product insert failed:', { code: error.code, message: error.message })
-      return NextResponse.json({ error: 'Failed to create product listing' }, { status: 400 })
-    }
-
-    if (verifiedAssessment && imageBytes) {
-      const { error: assessmentError } = await supabaseAdmin
-        .from('product_quality_assessments')
-        .insert(assessmentRow(itemId, farmerId, verifiedAssessment.imageSha256, verifiedAssessment.assessedAt, verifiedAssessment.result))
-      if (assessmentError) {
-        await supabaseAdmin.from('products').delete().eq('id', itemId).eq('farmer_id', farmerId)
-        if (imagePath) await supabase.storage.from('agribridge-products').remove([imagePath])
-        console.error('Product assessment save failed:', { code: assessmentError.code, message: assessmentError.message })
-        return NextResponse.json({ error: 'Unable to save the verified assessment; the product was not listed.' }, { status: 500 })
-      }
-    }
-    const qualityAssessment = verifiedAssessment
-      ? {
-          detected_count: verifiedAssessment.result.total_detected_objects,
-          fresh_count: verifiedAssessment.result.fresh_count,
-          defective_count: verifiedAssessment.result.defective_count,
-          visible_freshness_percentage: verifiedAssessment.result.visible_freshness_percentage,
-          detections: verifiedAssessment.result.detections,
-          model_version: verifiedAssessment.result.model_version,
-          assessed_at: verifiedAssessment.assessedAt,
-        }
-      : null
-    return NextResponse.json({ success: true, item: { ...data, quality_assessment: qualityAssessment } })
+  if (input.action === 'add' || quantityInput !== undefined) changes.quantity = quantity
+  if (input.action === 'add' || input.unit !== undefined) changes.unit = input.unit ?? 'kg'
+  if (input.action === 'add' || input.price_per_unit !== undefined) changes.price_per_unit = price
+  if (input.action === 'add' || input.harvest_date !== undefined) changes.harvest_date = input.harvest_date ?? null
+  if (input.action === 'add' || input.availability_date !== undefined) {
+    changes.availability_date = input.availability_date || new Date().toISOString().slice(0, 10)
   }
+  if (input.action === 'add' || input.quality_grade !== undefined) changes.quality_grade = input.quality_grade ?? null
+  if (input.action === 'add' || input.description !== undefined) changes.description = input.description ?? null
+  if (input.action === 'add' || input.min_order_quantity !== undefined) changes.min_order_quantity = minOrder
+  if (file) changes.image_url = true
 
-  const updates: Record<string, unknown> = {}
-  updates.name = name
-  if (input.category !== undefined) updates.category = input.category.trim() || null
-  if (input.product_variety !== undefined || input.variety !== undefined) updates.variety = input.product_variety?.trim() || input.variety?.trim() || null
-  if (input.unit !== undefined) updates.unit = input.unit
-  if (input.quality_grade !== undefined) updates.quality_grade = input.quality_grade
-  if (input.harvest_date !== undefined) updates.harvest_date = input.harvest_date
-  if (input.availability_date !== undefined) updates.availability_date = input.availability_date
-  if (input.description !== undefined) updates.description = input.description
-  if (imageUrl !== existingImageUrl) updates.image_url = imageUrl
-  if (input.available_quantity !== undefined || input.quantity !== undefined) {
-    if (!isValidProductQuantity(quantity, true)) {
-      return NextResponse.json({ error: 'Quantity must be non-negative and no more than two decimal places' }, { status: 400 })
-    }
-    updates.quantity = quantity
-    updates.is_available = quantity > 0 && !existingManuallyDisabled
-  }
-  if (input.price_per_unit !== undefined) {
-    if (!Number.isFinite(price) || price <= 0) return NextResponse.json({ error: 'Price must be positive' }, { status: 400 })
-    updates.price_per_unit = price
-  }
-
-  const { data, error } = await supabaseAdmin
-    .from('products')
-    .update(updates)
-    .eq('id', itemId)
-    .eq('farmer_id', farmerId)
-    .select()
-    .single()
+  const assessment = verifiedAssessment && imageBytes
+    ? assessmentRow(itemId, farmerId, verifiedAssessment.imageSha256, verifiedAssessment.assessedAt, verifiedAssessment.result)
+    : null
+  const { data, error } = await getSupabaseAdmin().rpc('save_farmer_product', {
+    p_actor_user_id: identity.userId,
+    p_action: input.action,
+    p_product_id: itemId,
+    p_product: changes,
+    p_image_url: imageUrl,
+    p_image_sha256: imageSha256,
+    p_expected_updated_at: input.action === 'update' ? existingUpdatedAt : null,
+    p_assessment: assessment,
+    p_clear_assessment: input.action === 'update' && Boolean(file && !assessment),
+  })
   if (error) {
-    console.error('Product update failed:', { code: error.code, message: error.message })
-    return NextResponse.json({ error: 'Failed to update product' }, { status: 500 })
+    if (imagePath) {
+      const { error: cleanupError } = await supabase.storage.from('agribridge-products').remove([imagePath])
+      if (cleanupError) console.error('Unable to remove failed product image upload:', { message: cleanupError.message })
+    }
+    const mapped = inventoryRpcError(error)
+    return NextResponse.json({ error: mapped.message }, { status: mapped.status })
   }
 
-  if (verifiedAssessment && imageBytes) {
-    const { error: assessmentError } = await supabaseAdmin
-      .from('product_quality_assessments')
-      .insert(assessmentRow(itemId, farmerId, verifiedAssessment.imageSha256, verifiedAssessment.assessedAt, verifiedAssessment.result))
-    if (assessmentError) return NextResponse.json({ error: 'Unable to save verified assessment' }, { status: 500 })
+  if (!isRecord(data) || !isRecord(data.item)) {
+    console.error('Inventory RPC returned an invalid product payload.')
+    return NextResponse.json({ error: 'The product was saved, but its response could not be read. Reload inventory.' }, { status: 500 })
   }
 
   const previousImagePath = getProductImageStoragePath(existingImageUrl)
-  if (previousImagePath && imagePath && previousImagePath !== imagePath) {
-    const { error: storageError } = await supabase.storage.from('agribridge-products').remove([previousImagePath])
-    if (storageError) console.error('Unable to remove replaced product image:', { message: storageError.message })
+  if (previousImagePath && imagePath && previousImagePath !== imagePath && existingImageUrl) {
+    const { data: references, error: referenceError } = await getSupabaseAdmin()
+      .from('order_quality_evidence_snapshots')
+      .select('product_id')
+      .eq('original_image_url', existingImageUrl)
+      .limit(1)
+    if (referenceError) {
+      console.error('Unable to check historical image references; retaining old image:', {
+        code: referenceError.code,
+        message: referenceError.message,
+      })
+    } else if (!references?.length) {
+      const { error: storageError } = await supabase.storage.from('agribridge-products').remove([previousImagePath])
+      if (storageError) console.error('Unable to remove replaced product image:', { message: storageError.message })
+    }
   }
 
-  return NextResponse.json({ success: true, item: data })
+  return NextResponse.json({
+    success: true,
+    item: {
+      ...data.item,
+      quality_assessment: data.quality_assessment ?? null,
+    },
+  })
 }

@@ -1,113 +1,118 @@
 import { NextRequest, NextResponse } from 'next/server'
 
-export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json()
-    const { product_name, forecast_days = 7 } = body
+const requestSchema = {
+  maxProductNameLength: 100,
+  maxRegionLength: 100,
+  maxForecastDays: 365,
+}
 
-    // Validate input
-    if (!product_name) {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isForecastResponse(value: unknown, forecastDays: number): value is Record<string, unknown> {
+  if (!isRecord(value)) return false
+  const predictions = value.predicted_demand
+  const dates = value.forecast_dates
+  return typeof value.current_demand === 'number'
+    && Number.isFinite(value.current_demand)
+    && value.current_demand >= 0
+    && Array.isArray(predictions)
+    && predictions.length === forecastDays
+    && predictions.every((item) => typeof item === 'number' && Number.isFinite(item) && item >= 0)
+    && Array.isArray(dates)
+    && dates.length === forecastDays
+    && dates.every((item) => typeof item === 'string')
+    && ['stable', 'increasing', 'decreasing'].includes(String(value.trend))
+    && (value.confidence_level === null
+      || (typeof value.confidence_level === 'number'
+        && Number.isFinite(value.confidence_level)
+        && value.confidence_level >= 0
+        && value.confidence_level <= 100))
+    && Array.isArray(value.recommendations)
+    && value.recommendations.every((item) => typeof item === 'string')
+    && isRecord(value.model_info)
+}
+
+export async function POST(request: NextRequest) {
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ error: 'A valid JSON forecast request is required.' }, { status: 400 })
+  }
+
+  if (!isRecord(body)
+    || typeof body.product_name !== 'string'
+    || !body.product_name.trim()
+    || body.product_name.trim().length > requestSchema.maxProductNameLength
+    || (body.region !== undefined && body.region !== null
+      && (typeof body.region !== 'string' || body.region.length > requestSchema.maxRegionLength))
+    || (body.forecast_days !== undefined
+      && (!Number.isSafeInteger(body.forecast_days)
+        || Number(body.forecast_days) < 1
+        || Number(body.forecast_days) > requestSchema.maxForecastDays))) {
+    return NextResponse.json(
+      { error: 'product_name, region, or forecast_days is invalid.' },
+      { status: 400 },
+    )
+  }
+
+  const serviceUrl = process.env.DEMAND_FORECASTING_SERVICE_URL
+  const serviceToken = process.env.DEMAND_FORECASTING_SERVICE_TOKEN
+  if (!serviceUrl || !serviceToken || serviceToken.length < 32) {
+    return NextResponse.json(
+      { error: 'Demand forecasting is unavailable because its service is not configured.' },
+      { status: 503 },
+    )
+  }
+
+  const forecastDays = body.forecast_days === undefined ? 7 : Number(body.forecast_days)
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 10_000)
+
+  try {
+    const response = await fetch(`${serviceUrl.replace(/\/+$/, '')}/forecast`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Service-Token': serviceToken,
+      },
+      body: JSON.stringify({ ...body, forecast_days: forecastDays }),
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+
+    if (!response.ok) {
+      console.error('Demand forecasting service returned an unsuccessful response', {
+        status: response.status,
+      })
       return NextResponse.json(
-        { error: 'product_name is required' },
-        { status: 400 }
+        { error: 'Demand forecasting is temporarily unavailable.' },
+        { status: response.status >= 500 ? 503 : 502 },
       )
     }
 
-    // Try to call Python service
-    try {
-      const pythonServiceUrl = process.env.DEMAND_FORECASTING_SERVICE_URL || 'http://localhost:8001'
-      const controller = new AbortController()
-      const timeoutId = setTimeout(() => controller.abort(), 3000) // 3 second timeout
-      
-      const response = await fetch(`${pythonServiceUrl}/forecast`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      })
-      
-      clearTimeout(timeoutId)
-
-      if (response.ok) {
-        const data = await response.json()
-        return NextResponse.json(data)
-      }
-    } catch (serviceError) {
-      console.log('Python service not available, using demo fallback:', serviceError)
+    const result: unknown = await response.json()
+    if (!isForecastResponse(result, forecastDays)) {
+      console.error('Demand forecasting service returned an invalid response shape.')
+      return NextResponse.json(
+        { error: 'Demand forecasting returned an invalid response.' },
+        { status: 502 },
+      )
     }
 
-    // Demo fallback for SIH demonstration
-    const demoForecast = generateDemoForecast(product_name, forecast_days)
-    return NextResponse.json(demoForecast)
+    return NextResponse.json(result)
   } catch (error: unknown) {
-    console.error('Demand forecast error:', error)
+    const timedOut = error instanceof Error && error.name === 'AbortError'
+    console.error('Demand forecasting service request failed:', {
+      message: timedOut ? 'Request timed out' : error instanceof Error ? error.message : 'Unknown service error',
+    })
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to generate demand forecast' },
-      { status: 500 }
+      { error: timedOut ? 'Demand forecasting timed out.' : 'Demand forecasting service is unavailable.' },
+      { status: timedOut ? 504 : 503 },
     )
-  }
-}
-
-function generateDemoForecast(product_name: string, forecast_days: number) {
-  // Demo data for SIH demonstration
-  const demoData: Record<string, { base: number; trend: number; volatility: number }> = {
-    'Tomatoes': { base: 5000, trend: 0.02, volatility: 0.1 },
-    'Onions': { base: 3800, trend: 0.01, volatility: 0.15 },
-    'Potatoes': { base: 5200, trend: 0.015, volatility: 0.08 },
-    'Carrots': { base: 2800, trend: 0.025, volatility: 0.12 },
-    'Cabbage': { base: 3200, trend: 0.01, volatility: 0.1 },
-  }
-
-  const data = demoData[product_name] || { base: 3000, trend: 0.01, volatility: 0.1 }
-  const today = new Date()
-  
-  const predicted_demand = []
-  const forecast_dates = []
-  
-  for (let i = 1; i <= forecast_days; i++) {
-    const forecastDate = new Date(today)
-    forecastDate.setDate(today.getDate() + i)
-    
-    // Simple trend + random variation
-    const trendFactor = 1 + data.trend * (i / 30)
-    const randomVariation = 0.9 + Math.random() * 0.2 // 0.9 to 1.1
-    const demand = data.base * trendFactor * randomVariation
-    
-    predicted_demand.push(Math.round(demand))
-    forecast_dates.push(forecastDate.toISOString().split('T')[0])
-  }
-
-  // Determine trend
-  const avgFirstHalf = predicted_demand.slice(0, Math.floor(forecast_days / 2)).reduce((a, b) => a + b, 0) / Math.floor(forecast_days / 2)
-  const avgSecondHalf = predicted_demand.slice(Math.floor(forecast_days / 2)).reduce((a, b) => a + b, 0) / (forecast_days - Math.floor(forecast_days / 2))
-  
-  let trend = 'stable'
-  if (avgSecondHalf > avgFirstHalf * 1.05) trend = 'increasing'
-  else if (avgSecondHalf < avgFirstHalf * 0.95) trend = 'decreasing'
-
-  const recommendations = []
-  if (trend === 'increasing') {
-    recommendations.push(`Expected increase in ${product_name} demand over next ${forecast_days} days`)
-    recommendations.push('Consider increasing production or inventory')
-  } else if (trend === 'decreasing') {
-    recommendations.push(`Expected decrease in ${product_name} demand over next ${forecast_days} days`)
-    recommendations.push('Consider reducing production or finding alternative markets')
-  } else {
-    recommendations.push(`Stable ${product_name} demand expected over next ${forecast_days} days`)
-  }
-
-  return {
-    current_demand: Math.round(data.base),
-    predicted_demand,
-    trend,
-    confidence_level: 85,
-    recommendations,
-    forecast_dates,
-    model_info: {
-      model_type: 'demo_fallback',
-      version: '1.0.0',
-      demo_mode: true,
-      note: 'Using demo algorithm. Python service not available.'
-    }
+  } finally {
+    clearTimeout(timeout)
   }
 }

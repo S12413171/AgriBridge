@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { signIn } from '@/lib/auth/utils'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { getSupabaseAdmin } from '@/lib/supabase/admin'
 
 export async function POST(request: NextRequest) {
   try {
@@ -26,13 +26,17 @@ export async function POST(request: NextRequest) {
     }
 
     // Get user role from database
-    const { data: userData, error: userError } = await supabaseAdmin
+    const { data: userData, error: userError } = await getSupabaseAdmin()
       .from('users')
       .select('role, is_verified')
       .eq('id', authData.user.id)
       .single()
 
-    if (userError || !userData) {
+    if (userError) {
+      console.error('Login profile lookup failed:', { code: userError.code, message: userError.message })
+      return NextResponse.json({ error: 'Unable to verify your account right now' }, { status: 503 })
+    }
+    if (!userData) {
       return NextResponse.json(
         { error: 'User profile not found' },
         { status: 404 }

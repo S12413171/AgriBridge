@@ -249,6 +249,8 @@ function AgriNetworkVisual() {
 // ============================================================================
 export default function LoginPage() {
   const { t } = useLanguage()
+  const demoToolsEnabled = process.env.NODE_ENV !== 'production'
+    && process.env.NEXT_PUBLIC_AGRIBRIDGE_ENABLE_DEMOS === 'true'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -355,7 +357,7 @@ export default function LoginPage() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="farmer1@demo.com"
+                  placeholder="you@example.com"
                   icon={<Mail className="w-4 h-4" />}
                   required
                 />
@@ -415,7 +417,8 @@ export default function LoginPage() {
               </div>
 
               {/* Interactive Demo Credentials Panel */}
-              <div className="p-4 rounded-custom bg-[#fafaf8] dark:bg-[#111713] border border-border shadow-xs space-y-2.5">
+              {demoToolsEnabled && (
+                <div className="p-4 rounded-custom bg-[#fafaf8] dark:bg-[#111713] border border-border shadow-xs space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-amber-500" />
@@ -469,7 +472,8 @@ export default function LoginPage() {
                     <span className="text-[11px] text-foreground font-bold truncate block">admin@demo.com</span>
                   </button>
                 </div>
-              </div>
+                </div>
+              )}
 
               {/* Navigation Back */}
               <div className="text-center pt-1">

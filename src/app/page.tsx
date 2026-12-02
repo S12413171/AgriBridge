@@ -296,6 +296,9 @@ export default function Home() {
                 <p className="text-xs sm:text-sm text-neutral-600 dark:text-[#9ea8a0] mt-1">
                   {t('market_prev.subtitle')}
                 </p>
+                <p className="mt-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                  Illustrative sample listings only — not live marketplace inventory.
+                </p>
               </div>
 
               {/* Category Filter Pills */}
@@ -554,8 +557,11 @@ export default function Home() {
               <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-neutral-950 dark:text-[#f4f5f1]">
                 Direct 800 kg Tomato Order Fulfillment
               </h2>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                Illustrative scenario - not live marketplace data
+              </p>
               <p className="text-xs sm:text-sm text-neutral-600 dark:text-[#9ea8a0] leading-relaxed font-sans">
-                This canonical scenario proves end-to-end direct consolidation: an institutional buyer orders 800 kg of Grade-A tomatoes. The platform automatically aggregates supply from Ramesh Kumar (500 kg) and Suresh FPO (300 kg), coordinates a milk-run vehicle route, and delivers 15% net savings.
+                Example only: an institutional buyer orders 800 kg of Grade-A tomatoes. The scenario illustrates supply allocation, a multi-stop route, and estimated savings; it is not an actual order or supplier listing.
               </p>
 
               <div className="space-y-2.5 pt-2 text-xs">

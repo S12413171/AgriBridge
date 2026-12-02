@@ -1,12 +1,22 @@
 import { createBrowserClient } from '@supabase/ssr'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co'
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key'
+let browserClient: ReturnType<typeof createBrowserClient> | null = null
 
-export const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey)
+export function getSupabaseBrowserClient() {
+  if (browserClient) return browserClient
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!supabaseUrl || !supabaseAnonKey) {
+    throw new Error('Supabase browser configuration is incomplete. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.')
+  }
+
+  browserClient = createBrowserClient(supabaseUrl, supabaseAnonKey)
+  return browserClient
+}
 
 export const isSupabaseConfigured = (): boolean => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  return Boolean(url && key && !url.includes('placeholder') && !key.includes('placeholder'))
+  return Boolean(url && key)
 }

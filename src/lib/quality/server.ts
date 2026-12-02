@@ -1,8 +1,18 @@
 import { NextResponse } from 'next/server'
 import { getAuthenticatedIdentity } from '@/lib/auth/server'
+import { readBoundedFormData } from '@/lib/http/bounded-form-data'
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 const REQUEST_TIMEOUT_MS = 30_000
+
+export class UploadBodyTooLargeError extends Error {}
+
+export async function readBoundedMultipartFormData(request: Request): Promise<FormData> {
+  const result = await readBoundedFormData(request, MAX_UPLOAD_BYTES)
+  if (result.formData) return result.formData
+  if (result.status === 413) throw new UploadBodyTooLargeError(result.error)
+  throw new TypeError(result.error)
+}
 
 export async function requireVerifiedFarmer() {
   const { response } = await getVerifiedFarmerIdentity()
@@ -88,8 +98,3 @@ export function isQualityUploadTooLarge(size: number) {
   return size > MAX_UPLOAD_BYTES
 }
 
-export function isDeclaredRequestTooLarge(contentLength: string | null) {
-  if (!contentLength) return false
-  const length = Number(contentLength)
-  return Number.isFinite(length) && length > MAX_UPLOAD_BYTES + 64 * 1024
-}

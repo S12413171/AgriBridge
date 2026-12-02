@@ -2,9 +2,13 @@ import { createHash, randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedIdentity } from '@/lib/auth/server'
 import { createClient } from '@/lib/supabase/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { verifyAssessmentProof } from '@/lib/quality/proof'
-import { isDeclaredRequestTooLarge } from '@/lib/quality/server'
+import { getUploadedImageExtension } from '@/lib/inventory/images'
+import {
+  UploadBodyTooLargeError,
+  readBoundedMultipartFormData,
+} from '@/lib/quality/server'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const supportedProduce = /(potato|bitter[ -]?gourd|brinjal|eggplant|capsicum|bell[ -]?pepper|onion|pointed[ -]?gourd|parwal|tomato)/i
@@ -86,17 +90,17 @@ export async function POST(request: NextRequest) {
   if (identity.role !== 'admin') {
     return NextResponse.json({ error: 'Only administrators can record physical verification.' }, { status: 403 })
   }
-  if (isDeclaredRequestTooLarge(request.headers.get('content-length'))) {
-    return NextResponse.json({ error: 'Verification upload exceeds the 10 MB limit.' }, { status: 413 })
-  }
-
   let formData: FormData
   try {
-    formData = await request.formData()
-  } catch {
+    formData = await readBoundedMultipartFormData(request)
+  } catch (error) {
+    if (error instanceof UploadBodyTooLargeError) {
+      return NextResponse.json({ error: 'Verification upload exceeds the 10 MB limit.' }, { status: 413 })
+    }
     return NextResponse.json({ error: 'A valid multipart verification submission is required.' }, { status: 400 })
   }
-  const file = formData.get('file')
+  const files = formData.getAll('file')
+  const file = files.length === 1 ? files[0] : null
   if (!(file instanceof File) || file.size === 0) {
     return NextResponse.json({ error: 'A non-empty inspection image is required.' }, { status: 400 })
   }
@@ -107,6 +111,10 @@ export async function POST(request: NextRequest) {
     : file.type === 'image/png' ? 'png'
       : file.type === 'image/webp' ? 'webp' : null
   if (!extension) return NextResponse.json({ error: 'Use a JPEG, PNG, or WebP inspection image.' }, { status: 415 })
+  const imageBytes = new Uint8Array(await file.arrayBuffer())
+  if (!getUploadedImageExtension(file.type, imageBytes)) {
+    return NextResponse.json({ error: 'The inspection image content does not match its declared type.' }, { status: 415 })
+  }
 
   const orderId = formData.get('order_id')
   const orderItemId = formData.get('order_item_id')
@@ -147,7 +155,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'One or more verification fields are invalid.' }, { status: 400 })
   }
 
-  const imageBytes = new Uint8Array(await file.arrayBuffer())
   const imageSha256 = createHash('sha256').update(imageBytes).digest('hex')
   const supabase = await createClient()
   const { data: context, error: contextError } = await supabase.rpc(
@@ -204,7 +211,7 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  const { data, error } = await supabaseAdmin.rpc('record_marketplace_consignment_verification', {
+  const { data, error } = await getSupabaseAdmin().rpc('record_marketplace_consignment_verification', {
     p_verifier_user_id: identity.userId,
     p_verification_id: verificationId,
     p_order_id: orderId,
@@ -224,7 +231,7 @@ export async function POST(request: NextRequest) {
     p_evidence_sha256: imageSha256,
   })
   if (error) {
-    const { error: cleanupError } = await supabaseAdmin.storage.from(evidenceBucket).remove([evidencePath])
+    const { error: cleanupError } = await getSupabaseAdmin().storage.from(evidenceBucket).remove([evidencePath])
     if (cleanupError) {
       console.error(`Orphaned consignment evidence cleanup failed (${cleanupError.statusCode || 'unknown'}): ${cleanupError.message}`)
     }

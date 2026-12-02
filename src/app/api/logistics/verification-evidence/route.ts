@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedIdentity } from '@/lib/auth/server'
 import { createClient } from '@/lib/supabase/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { getSupabaseAdmin } from '@/lib/supabase/admin'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const evidenceBucket = 'agribridge-consignments'
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   }
   if (!record) return NextResponse.json({ error: 'Verification evidence was not found or is not accessible.' }, { status: 404 })
 
-  const { data, error } = await supabaseAdmin.storage
+  const { data, error } = await getSupabaseAdmin().storage
     .from(evidenceBucket)
     .createSignedUrl(record.evidence_path, 300)
   if (error || !data?.signedUrl) {

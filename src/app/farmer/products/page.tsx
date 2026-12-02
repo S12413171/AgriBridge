@@ -34,6 +34,7 @@ export interface FarmerProductItem {
   quality_grade: string
   category: string
   image_url?: string | null
+  updated_at: string
 }
 
 export default function FarmerProductsPage() {
@@ -92,6 +93,7 @@ export default function FarmerProductsPage() {
           quality_grade: String(item.quality_grade ?? ''),
           category: String(item.category || getCommodityCategory(rawName)),
           image_url: typeof item.image_url === 'string' ? item.image_url : null,
+          updated_at: String(item.updated_at ?? ''),
         }
       }))
       setError('')
@@ -228,6 +230,7 @@ export default function FarmerProductsPage() {
     formData.set('product', JSON.stringify({
       action: editingProduct ? 'update' : 'add',
       product_id: editingProduct?.id,
+      expected_updated_at: editingProduct?.updated_at,
       name: cropName,
       variety: newVariety.trim(),
       category: newCategory || getCommodityCategory(cropName),
