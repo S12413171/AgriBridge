@@ -29,8 +29,14 @@ const orderView = loadTypeScript('src/lib/orders/farmer-view.ts')
 const productImages = loadTypeScript('src/lib/inventory/images.ts')
 const boundedForms = loadTypeScript('src/lib/http/bounded-form-data.ts')
 const authorization = loadTypeScript('src/lib/auth/authorization.ts')
-const qualityTypes = loadTypeScript('src/types/quality.ts')
-const assessmentProof = loadTypeScript('src/lib/quality/proof.ts', { '@/types/quality': qualityTypes })
+const qualityIdentity = loadTypeScript('src/lib/quality/identity.ts')
+const qualityTypes = loadTypeScript('src/types/quality.ts', {
+  '../lib/quality/identity': qualityIdentity,
+})
+const assessmentProof = loadTypeScript('src/lib/quality/proof.ts', {
+  '@/types/quality': qualityTypes,
+  './identity': qualityIdentity,
+})
 const qualityMigration = readFileSync(
   resolve(root, 'supabase/migrations/012_product_images_quality_and_farmer_order_views.sql'),
   'utf8',
@@ -130,6 +136,16 @@ test('assessment proof is bound to the authenticated user and exact image bytes'
     image: { width: 10, height: 10 },
     processing_time_ms: 1,
     warnings: [],
+    automated_grade_authoritative: false,
+    assessment_status: 'consistent_assessment',
+    declared_vegetable: 'Tomato',
+    gemini_visual_identification: 'Tomato',
+    gemini_vegetables: ['Tomato'],
+    image_suitable: true,
+    visible_damage: [],
+    uncertainty_notes: [],
+    validation_error: null,
+    recommended_action: 'Review the raw detections and complete the usual manual checks.',
   }
   try {
     const proof = assessmentProof.createAssessmentProof('farmer-user', image, result)
@@ -137,6 +153,57 @@ test('assessment proof is bound to the authenticated user and exact image bytes'
     assert.equal(verified.result.model_version, 'test-model')
     assert.throws(() => assessmentProof.verifyAssessmentProof(proof, 'another-user', image))
     assert.throws(() => assessmentProof.verifyAssessmentProof(proof, 'farmer-user', Uint8Array.from([4, 3, 2, 1])))
+  } finally {
+    if (previousToken === undefined) delete process.env.QUALITY_SERVICE_TOKEN
+    else process.env.QUALITY_SERVICE_TOKEN = previousToken
+  }
+})
+
+test('assessment proof separates farmer listing and admin review purposes', () => {
+  const previousToken = process.env.QUALITY_SERVICE_TOKEN
+  process.env.QUALITY_SERVICE_TOKEN = 'local-workflow-test-token-with-at-least-32-bytes'
+  const image = Uint8Array.from([1, 2, 3, 4])
+  const result = {
+    model_version: 'test-model',
+    detected_vegetables: ['Capsicum'],
+    detections: [{
+      class_id: 9,
+      class_name: 'fresh_capsicum',
+      vegetable: 'Capsicum',
+      condition: 'fresh',
+      confidence: 0.77,
+      bounding_box: { x1: 0, y1: 0, x2: 2, y2: 2 },
+    }],
+    total_detected_objects: 1,
+    fresh_count: 1,
+    defective_count: 0,
+    per_vegetable_counts: { Capsicum: { fresh: 1, defective: 0, total: 1 } },
+    visible_freshness_percentage: 100,
+    image: { width: 10, height: 10 },
+    processing_time_ms: 1,
+    warnings: [],
+    automated_grade_authoritative: false,
+    assessment_status: 'inconsistent_vegetable_identity',
+    declared_vegetable: 'Potato',
+    gemini_visual_identification: 'Potato',
+    gemini_vegetables: ['Potato'],
+    image_suitable: true,
+    visible_damage: [],
+    uncertainty_notes: [],
+    validation_error: null,
+    recommended_action: 'The AI models disagree about the vegetable identity.',
+  }
+  try {
+    assert.throws(() => assessmentProof.createAssessmentProof('farmer-user', image, result))
+    const adminProof = assessmentProof.createAssessmentProof('admin-user', image, result, 'admin_verification')
+    assert.throws(() => assessmentProof.verifyAssessmentProof(adminProof, 'admin-user', image))
+    assert.equal(
+      assessmentProof.verifyAssessmentProof(adminProof, 'admin-user', image, 'admin_verification', 'Potatoes').result.assessment_status,
+      'inconsistent_vegetable_identity',
+    )
+    assert.throws(() =>
+      assessmentProof.verifyAssessmentProof(adminProof, 'admin-user', image, 'admin_verification', 'Tomato'),
+    )
   } finally {
     if (previousToken === undefined) delete process.env.QUALITY_SERVICE_TOKEN
     else process.env.QUALITY_SERVICE_TOKEN = previousToken

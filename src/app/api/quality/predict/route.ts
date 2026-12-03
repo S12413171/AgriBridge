@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAssessmentProof } from '@/lib/quality/proof'
-import { qualityAssessmentResultSchema } from '@/types/quality'
+import { yoloQualityAssessmentSchema } from '@/types/quality'
 import { getUploadedImageExtension } from '@/lib/inventory/images'
 import {
   UploadBodyTooLargeError,
@@ -9,6 +9,16 @@ import {
   isQualityUploadTooLarge,
   readBoundedMultipartFormData,
 } from '@/lib/quality/server'
+import {
+  AssistantImageValidationError,
+  validateAndNormalizeAssistantImage,
+  type ValidatedAssistantImage,
+} from '@/lib/ai/assistant-image'
+import {
+  combineQualityAssessment,
+  inspectQualityImageWithGemini,
+  isFarmerListingAssessmentEligible,
+} from '@/lib/quality/hybrid-assessment'
 
 export const runtime = 'nodejs'
 
@@ -42,21 +52,42 @@ export async function POST(request: NextRequest) {
   if (!getUploadedImageExtension(image.type, imageBytes)) {
     return NextResponse.json({ error: 'Choose a valid JPEG, PNG, or WebP image.' }, { status: 415 })
   }
+  const declaredVegetableValue = formData.get('declared_vegetable')
+  if (declaredVegetableValue !== null
+    && (typeof declaredVegetableValue !== 'string' || declaredVegetableValue.trim().length > 120)) {
+    return NextResponse.json({ error: 'Declared vegetable must be 120 characters or fewer.' }, { status: 400 })
+  }
+  let normalizedImage: ValidatedAssistantImage
+  try {
+    normalizedImage = await validateAndNormalizeAssistantImage(image, 10 * 1024 * 1024)
+  } catch (error) {
+    if (!(error instanceof AssistantImageValidationError)) throw error
+    return NextResponse.json({ error: error.message }, { status: error.reason === 'too_large' ? 413 : 400 })
+  }
+  const declaredVegetable = typeof declaredVegetableValue === 'string'
+    ? declaredVegetableValue.trim() || null
+    : null
 
+  const normalizedBytes = new ArrayBuffer(normalizedImage.bytes.byteLength)
+  new Uint8Array(normalizedBytes).set(normalizedImage.bytes)
   const upstreamForm = new FormData()
-  upstreamForm.append('file', image, image.name || 'upload')
+  upstreamForm.append('file', new File([normalizedBytes], 'quality-assessment.jpg', { type: 'image/jpeg' }))
   const confidence = formData.get('confidence')
   if (typeof confidence === 'string') upstreamForm.append('confidence', confidence)
 
   return callQualityService(
     '/api/quality/predict',
     { method: 'POST', body: upstreamForm },
-    (body) => {
-      const parsed = qualityAssessmentResultSchema.safeParse(body)
+    async (body) => {
+      const parsed = yoloQualityAssessmentSchema.safeParse(body)
       if (!parsed.success) throw new Error('Quality service returned an invalid response')
+      const validation = await inspectQualityImageWithGemini(normalizedImage, declaredVegetable)
+      const result = combineQualityAssessment(parsed.data, declaredVegetable, validation)
       return {
-        ...parsed.data,
-        assessment_proof: createAssessmentProof(identity.userId, imageBytes, parsed.data),
+        ...result,
+        assessment_proof: isFarmerListingAssessmentEligible(result)
+          ? createAssessmentProof(identity.userId, imageBytes, result, 'farmer_listing')
+          : null,
       }
     },
   )

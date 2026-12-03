@@ -8,6 +8,7 @@ import { LayoutDashboard, Sparkles, Store, Package, User, Globe, Sun, Moon } fro
 import { PortalHeader } from '@/components/shared/portal-header'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useTheme } from '@/contexts/ThemeContext'
+import { AssistantPanel } from '@/components/assistant/assistant-panel'
 
 export default function BuyerLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -134,6 +135,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
           </div>
         </div>
       </div>
+      <AssistantPanel role="buyer" />
     </div>
   )
 }

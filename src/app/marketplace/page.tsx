@@ -67,7 +67,7 @@ function QualityAssessmentDisclosure({ assessment }: { assessment: ProductQualit
   if (!assessment) return null
   return (
     <details className="mt-2 text-[10px] text-muted-foreground">
-      <summary className="cursor-pointer font-semibold text-primary">AI visual assessment</summary>
+      <summary className="cursor-pointer font-semibold text-primary">Stored AI detections · advisory</summary>
       <div className="mt-2 space-y-1 rounded-md border border-border p-2">
         <p>
           {assessment.detected_count} detected · {assessment.fresh_count} fresh · {assessment.defective_count} defective
@@ -77,7 +77,7 @@ function QualityAssessmentDisclosure({ assessment }: { assessment: ProductQualit
             : `${assessment.visible_freshness_percentage}% visible freshness`}
         </p>
         <p>Model {assessment.model_version} · {new Date(assessment.assessed_at).toLocaleDateString()}</p>
-        <p>Visual estimate only; not food-safety certification or the farmer-declared grade.</p>
+        <p>Visual estimate only; no independent-validation status is stored here. This is not food-safety certification or the farmer-declared grade.</p>
         {assessment.detections.length > 0 && (
           <ul className="list-disc space-y-0.5 pl-4">
             {assessment.detections.map((detection, index) => (

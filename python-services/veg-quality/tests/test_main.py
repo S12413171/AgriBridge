@@ -135,6 +135,59 @@ class VegetableQualityTests(unittest.TestCase):
         self.assertEqual(result["detections"][0]["bounding_box"], {"x1": 2, "y1": 3, "x2": 40, "y2": 50})
         self.assertEqual(result["visible_freshness_percentage"], 100)
 
+    def test_potato_class_ids_map_to_potato_not_capsicum(self):
+        predictions = main.run_prediction(
+            FakeModel(FakeBoxes([[2, 3, 40, 50], [10, 12, 30, 35]], [12, 0], [0.77, 0.63])),
+            Image.new("RGB", (80, 60), color="green"),
+            0.25,
+            640,
+        )
+        self.assertEqual([item["class_name"] for item in predictions], ["fresh_potato", "defected_Potato"])
+        self.assertEqual([item["vegetable"] for item in predictions], ["Potato", "Potato"])
+        self.assertNotIn("Capsicum", [item["vegetable"] for item in predictions])
+
+    def test_capsicum_class_id_is_preserved_in_raw_detection(self):
+        predictions = main.run_prediction(
+            FakeModel(FakeBoxes([[2, 3, 40, 50]], [9], [0.77])),
+            Image.new("RGB", (80, 60), color="green"),
+            0.25,
+            640,
+        )
+        self.assertEqual(predictions[0]["class_id"], 9)
+        self.assertEqual(predictions[0]["class_name"], "fresh_capsicum")
+        self.assertEqual(predictions[0]["vegetable"], "Capsicum")
+        self.assertEqual(predictions[0]["confidence"], 0.77)
+
+    def test_mixed_vegetables_remain_separate_raw_detections(self):
+        predictions = main.run_prediction(
+            FakeModel(FakeBoxes([[2, 3, 40, 50], [10, 12, 30, 35]], [12, 9], [0.91, 0.82])),
+            Image.new("RGB", (80, 60), color="green"),
+            0.25,
+            640,
+        )
+        self.assertEqual([item["vegetable"] for item in predictions], ["Potato", "Capsicum"])
+
+    def test_unrecognized_model_class_is_not_silently_discarded(self):
+        with self.assertRaisesRegex(RuntimeError, "unrecognized class ID"):
+            main.run_prediction(
+                FakeModel(FakeBoxes([[2, 3, 40, 50]], [14], [0.91])),
+                Image.new("RGB", (80, 60), color="green"),
+                0.25,
+                640,
+            )
+
+    def test_exif_orientation_is_applied_before_inference(self):
+        image = Image.new("RGB", (80, 60), color="green")
+        exif = Image.Exif()
+        exif[274] = 6
+        stream = io.BytesIO()
+        image.save(stream, format="JPEG", exif=exif)
+
+        decoded, width, height = main.decode_image(stream.getvalue())
+
+        self.assertEqual((width, height), (60, 80))
+        self.assertEqual(decoded.mode, "RGB")
+
     def test_corrupt_and_unsupported_images_are_rejected(self):
         corrupt = self.client.post(
             "/api/quality/predict",

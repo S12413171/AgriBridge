@@ -1,0 +1,36 @@
+export const supportedVegetableLabels = {
+  potato: 'Potato',
+  bitter_gourd: 'Bitter Gourd',
+  brinjal: 'Brinjal',
+  capsicum: 'Capsicum',
+  onion: 'Onion',
+  pointed_gourd: 'Pointed Gourd',
+  tomato: 'Tomato',
+} as const
+
+export type SupportedVegetableKey = keyof typeof supportedVegetableLabels
+export type SupportedVegetable = (typeof supportedVegetableLabels)[SupportedVegetableKey]
+
+const vegetableIdentityAliases: Record<string, SupportedVegetableKey> = {
+  potato: 'potato',
+  potatoes: 'potato',
+  bittergourd: 'bitter_gourd',
+  karela: 'bitter_gourd',
+  brinjal: 'brinjal',
+  eggplant: 'brinjal',
+  aubergine: 'brinjal',
+  capsicum: 'capsicum',
+  bellpepper: 'capsicum',
+  sweetpepper: 'capsicum',
+  onion: 'onion',
+  onions: 'onion',
+  pointedgourd: 'pointed_gourd',
+  parwal: 'pointed_gourd',
+  tomato: 'tomato',
+  tomatoes: 'tomato',
+}
+
+export function canonicalSupportedVegetableKey(value: string): SupportedVegetableKey | null {
+  const key = value.toLocaleLowerCase().replace(/[^a-z]/g, '')
+  return vegetableIdentityAliases[key] ?? null
+}

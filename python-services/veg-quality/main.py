@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 from starlette.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
@@ -164,7 +164,8 @@ def decode_image(contents: bytes) -> tuple[Image.Image, int, int]:
                 source.verify()
             with Image.open(io.BytesIO(contents)) as image:
                 image.load()
-                return image.convert("RGB"), width, height
+                oriented = ImageOps.exif_transpose(image)
+                return oriented.convert("RGB"), oriented.width, oriented.height
     except HTTPException:
         raise
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
@@ -192,11 +193,13 @@ def run_prediction(model: Any, image: Image.Image, confidence: float, size: int)
     coordinates = boxes.xyxy.cpu().tolist()
     class_ids = boxes.cls.cpu().tolist()
     confidences = boxes.conf.cpu().tolist()
+    if not (len(coordinates) == len(class_ids) == len(confidences)):
+        raise RuntimeError("Model returned inconsistent detection tensors")
     for coordinates_for_box, raw_class_id, score in zip(coordinates, class_ids, confidences):
         class_id = int(raw_class_id)
         class_name = CLASS_NAMES.get(class_id)
         if class_name is None:
-            continue
+            raise RuntimeError(f"Model returned an unrecognized class ID: {class_id}")
         key = vegetable_key(class_name)
         x1, y1, x2, y2 = (float(value) for value in coordinates_for_box)
         predictions.append(

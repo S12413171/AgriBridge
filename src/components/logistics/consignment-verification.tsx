@@ -7,6 +7,7 @@ import {
   parseHistoricalQualityAssessment,
   type HistoricalQualityAssessment,
 } from '@/lib/logistics/verification-evidence'
+import { QualityAssessmentStatus } from '@/components/quality/quality-assessment'
 import { qualityAssessmentResponseSchema, type QualityAssessmentResponse } from '@/types/quality'
 
 interface VerificationPoint {
@@ -290,7 +291,7 @@ export function ConsignmentVerification({
     }
   }
 
-  const assessImage = async (itemId: string) => {
+  const assessImage = async (itemId: string, declaredVegetable: string) => {
     const file = files[itemId]
     if (!file) {
       setError('Capture or select an inspection image before assessment.')
@@ -302,13 +303,14 @@ export function ConsignmentVerification({
     try {
       const formData = new FormData()
       formData.append('file', file)
+      formData.append('declared_vegetable', declaredVegetable)
       const response = await fetch('/api/logistics/verification-assessment', { method: 'POST', body: formData })
       const payload: unknown = await response.json().catch(() => null)
       if (!response.ok) throw new Error(responseError(payload, 'Unable to assess this inspection image.'))
       const parsed = qualityAssessmentResponseSchema.safeParse(payload)
       if (!parsed.success) throw new Error('The quality service returned an invalid assessment.')
       setAssessments((current) => ({ ...current, [itemId]: parsed.data }))
-      setNotice('YOLO visual quality assessment completed. Use it as supporting evidence alongside manual inspection.')
+      setNotice(`Hybrid visual review status: ${parsed.data.assessment_status.replaceAll('_', ' ')}. Physical inspection remains required.`)
     } catch (assessmentError) {
       setError(assessmentError instanceof Error ? assessmentError.message : 'Unable to assess this inspection image.')
     } finally {
@@ -331,9 +333,6 @@ export function ConsignmentVerification({
       || (context ? defaultPointId(context.verification_points, route) : 'farmer_pickup')
     const selectedPoint = context?.verification_points.find((point) => point.id === selectedLocation)
     const assessment = assessments[item.order_item_id]
-    if (supportedProduce.test(item.product_name) && !assessment) {
-      return setError('Run a new YOLO visual assessment for this supported vegetable.')
-    }
     if (decision === 'approved'
       && (!identityMatches[item.order_item_id] || measured !== item.declared_quantity)) {
       return setError('Identity and quantity discrepancies must be rejected for hold or replacement resolution.')
@@ -357,7 +356,7 @@ export function ConsignmentVerification({
       if (selectedLocation !== 'farmer_pickup' && selectedPoint) body.set('verification_point_id', selectedPoint.id)
       body.set('device_lat', String(location.lat))
       body.set('device_lng', String(location.lng))
-      if (assessment) body.set('assessment_proof', assessment.assessment_proof)
+      if (assessment?.assessment_proof) body.set('assessment_proof', assessment.assessment_proof)
 
       const response = await fetch('/api/logistics/verifications', { method: 'POST', body })
       const payload: unknown = await response.json().catch(() => null)
@@ -549,16 +548,33 @@ export function ConsignmentVerification({
 
                   {needsYolo ? (
                     <div className="space-y-2 lg:col-span-2">
-                      <p className="text-sm text-muted-foreground">Supported vegetable: a fresh YOLO image assessment is required; manually inspect the whole allocation as well.</p>
+                      <p className="text-sm text-muted-foreground">
+                        YOLO detections and Gemini observations are advisory. If automated assessment is unavailable or inconclusive, continue with the required manual physical inspection.
+                      </p>
                       <Button variant="outline" size="sm" isLoading={workingItem === item.order_item_id}
                         disabled={!files[item.order_item_id]}
-                        onClick={() => void assessImage(item.order_item_id)}>
-                        Run new YOLO visual assessment
+                        onClick={() => void assessImage(item.order_item_id, item.product_name)}>
+                        Run hybrid visual assessment
                       </Button>
                       {assessment && (
-                        <p className="text-xs text-muted-foreground">
-                          Model {assessment.model_version}: {assessment.total_detected_objects} visible objects, {assessment.fresh_count} fresh and {assessment.defective_count} defective. This does not measure weight or certify safety.
-                        </p>
+                        <div className="space-y-2">
+                          <QualityAssessmentStatus result={assessment} />
+                          <div className="rounded-md border border-border p-2 text-xs">
+                            <p className="font-semibold text-foreground">Raw YOLO detections · unchanged</p>
+                            {assessment.detections.length === 0 ? (
+                              <p className="mt-1 text-muted-foreground">No detections.</p>
+                            ) : (
+                              <ul className="mt-1 space-y-1">
+                                {assessment.detections.map((detection, index) => (
+                                  <li key={`${detection.class_id}-${index}`} className="flex justify-between gap-2">
+                                    <span>{detection.vegetable} · {detection.condition}</span>
+                                    <span className="font-mono text-muted-foreground">{(detection.confidence * 100).toFixed(1)}%</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        </div>
                       )}
                     </div>
                   ) : (

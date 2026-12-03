@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AgriBridge knowledge source manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "categories", "documents"],
+  "properties": {
+    "version": { "const": 1 },
+    "categories": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/category" }
+    },
+    "documents": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/document" }
+    }
+  },
+  "$defs": {
+    "category": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title"],
+      "properties": {
+        "id": {
+          "enum": [
+            "vegetable_cultivation",
+            "post_harvest_management",
+            "produce_storage_transportation",
+            "agricultural_quality_grading",
+            "agricultural_marketing",
+            "agribridge_platform_workflows"
+          ]
+        },
+        "title": { "type": "string", "minLength": 1 }
+      }
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identifier",
+        "title",
+        "sourceOrganization",
+        "sourceUrl",
+        "publicationDate",
+        "language",
+        "category",
+        "localFilePath",
+        "documentVersion",
+        "contentHash",
+        "license",
+        "reuseConditions",
+        "sourceAvailability",
+        "status"
+      ],
+      "properties": {
+        "identifier": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "title": { "type": "string", "minLength": 1 },
+        "sourceOrganization": { "type": "string", "minLength": 1 },
+        "sourceUrl": {
+          "oneOf": [
+            { "type": "string", "format": "uri" },
+            { "type": "null" }
+          ]
+        },
+        "publicationDate": {
+          "oneOf": [
+            { "type": "string", "format": "date" },
+            { "type": "null" }
+          ]
+        },
+        "language": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$" },
+        "category": {
+          "enum": [
+            "vegetable_cultivation",
+            "post_harvest_management",
+            "produce_storage_transportation",
+            "agricultural_quality_grading",
+            "agricultural_marketing",
+            "agribridge_platform_workflows"
+          ]
+        },
+        "localFilePath": {
+          "oneOf": [
+            { "type": "string", "pattern": "^documents/[a-z_]+/[^\\\\].*$" },
+            { "type": "null" }
+          ]
+        },
+        "documentVersion": {
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "null" }
+          ]
+        },
+        "contentHash": {
+          "oneOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "license": { "type": "string", "minLength": 1 },
+        "reuseConditions": { "type": "string", "minLength": 1 },
+        "sourceAvailability": { "enum": ["verified_available", "not_retrievable", "unverified"] },
+        "status": { "enum": ["candidate", "permission_pending", "approved", "ingested"] }
+      }
+    }
+  }
+}

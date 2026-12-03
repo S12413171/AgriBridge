@@ -9,6 +9,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useTheme } from '@/contexts/ThemeContext'
 import { useFarmerProfile } from '@/hooks/useCurrentUser'
 import { useAuth } from '@/hooks/useAuth'
+import { AssistantPanel } from '@/components/assistant/assistant-panel'
 
 export default function FarmerLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -146,6 +147,7 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
           </div>
         </div>
       </div>
+      <AssistantPanel role="farmer" />
     </div>
   )
 }

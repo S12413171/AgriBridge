@@ -4,7 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
 import { AlertCircle, CheckCircle2, ImagePlus, LoaderCircle, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { Alert, Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui'
-import { qualityAssessmentResponseSchema, type QualityAssessmentResult, type QualityDetection } from '@/types/quality'
+import { canonicalSupportedVegetableKey } from '@/lib/quality/identity'
+import {
+  qualityAssessmentResponseSchema,
+  type QualityAssessmentResult,
+  type QualityDetection,
+} from '@/types/quality'
 import type { QualityHandoff } from '@/lib/quality/handoff'
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -14,14 +19,16 @@ const SUPPORTED_VEGETABLES = 'Potato, bitter gourd, brinjal, capsicum, onion, po
 interface QualityAssessmentProps {
   compact?: boolean
   initialHandoff?: QualityHandoff | null
+  declaredVegetable?: string | null
   onFileChange?: (file: File | null) => void
-  onAssessmentChange?: (assessment: { result: QualityAssessmentResult; proof: string } | null) => void
+  onAssessmentChange?: (assessment: { result: QualityAssessmentResult; proof?: string } | null) => void
   onContinueToListing?: (handoff: QualityHandoff) => void
 }
 
 export function QualityAssessment({
   compact = false,
   initialHandoff = null,
+  declaredVegetable = null,
   onFileChange,
   onAssessmentChange,
   onContinueToListing,
@@ -39,6 +46,18 @@ export function QualityAssessment({
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
   const [analyzing, setAnalyzing] = useState(false)
+  const assessmentChangeRef = useRef(onAssessmentChange)
+  const currentResult = result && matchesDeclaredVegetable(result, declaredVegetable) ? result : null
+  const currentAssessmentProof = currentResult ? assessmentProof : ''
+
+  useEffect(() => {
+    assessmentChangeRef.current = onAssessmentChange
+  }, [onAssessmentChange])
+
+  useEffect(() => {
+    if (!result || currentResult) return
+    assessmentChangeRef.current?.(null)
+  }, [currentResult, result])
 
   useEffect(() => {
     return () => {
@@ -89,6 +108,7 @@ export function QualityAssessment({
     setResult(null)
     const formData = new FormData()
     formData.append('file', file)
+    if (declaredVegetable?.trim()) formData.append('declared_vegetable', declaredVegetable.trim())
     try {
       const response = await fetch('/api/quality/predict', { method: 'POST', body: formData })
       const body: unknown = await response.json()
@@ -103,8 +123,8 @@ export function QualityAssessment({
       if (!parsed.success) throw new Error('The assessment service returned an invalid response. Please retry.')
       const { assessment_proof: proof, ...resultData } = parsed.data
       setResult(resultData)
-      setAssessmentProof(proof)
-      onAssessmentChange?.({ result: resultData, proof })
+      setAssessmentProof(proof ?? '')
+      onAssessmentChange?.({ result: resultData, ...(proof ? { proof } : {}) })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Quality assessment is unavailable. Please try again.')
     } finally {
@@ -184,8 +204,8 @@ export function QualityAssessment({
                     })}
                   />
                 )}
-                {result && imageSize && result.detections.map((detection, index) => (
-                  <DetectionBox key={`${detection.class_id}-${index}`} detection={detection} imageSize={imageSize} />
+                {currentResult && currentResult.detections.map((detection, index) => (
+                  <DetectionBox key={`${detection.class_id}-${index}`} detection={detection} imageSize={currentResult.image} />
                 ))}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -203,7 +223,7 @@ export function QualityAssessment({
               <Button type="button" className="w-full" disabled={analyzing} onClick={analyze}>
                 {analyzing ? (
                   <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" />Analyzing image...</>
-                ) : result ? (
+                ) : currentResult ? (
                   <><RefreshCw className="mr-2 h-4 w-4" />Analyze again</>
                 ) : (
                   'Analyze quality'
@@ -218,8 +238,10 @@ export function QualityAssessment({
             </Alert>
           )}
 
-          {result && <ResultSummary result={result} compact={compact} />}
-          {result && file && assessmentProof && onContinueToListing && (
+          {currentResult && (
+            <ResultSummary result={currentResult} compact={compact} declaredVegetable={declaredVegetable} />
+          )}
+          {currentResult && file && currentAssessmentProof && onContinueToListing && (
             <Button
               type="button"
               className="w-full"
@@ -227,8 +249,8 @@ export function QualityAssessment({
                 file,
                 fileName: file.name,
                 mimeType: file.type,
-                assessment: result,
-                proof: assessmentProof,
+                assessment: currentResult,
+                proof: currentAssessmentProof,
               })}
             >
               Continue to Create Listing
@@ -238,6 +260,22 @@ export function QualityAssessment({
       </Card>
     </div>
   )
+}
+
+function matchesDeclaredVegetable(result: QualityAssessmentResult, declaredVegetable: string | null): boolean {
+  const declared = declaredVegetable?.trim()
+  if (!declared) return true
+  const declaredKey = canonicalSupportedVegetableKey(declared)
+  if (result.declared_vegetable) {
+    const assessedKey = canonicalSupportedVegetableKey(result.declared_vegetable)
+    if (assessedKey !== null || declaredKey !== null) return assessedKey === declaredKey
+    return result.declared_vegetable.trim().toLocaleLowerCase() === declared.toLocaleLowerCase()
+  }
+  if (result.assessment_status !== 'consistent_assessment' || !declaredKey) return true
+  const yoloKeys = [...new Set(result.detected_vegetables.map(canonicalSupportedVegetableKey))]
+  const geminiKeys = [...new Set(result.gemini_vegetables.map(canonicalSupportedVegetableKey))]
+  return yoloKeys.length === 1 && yoloKeys[0] === declaredKey
+    && geminiKeys.length === 1 && geminiKeys[0] === declaredKey
 }
 
 function DetectionBox({
@@ -267,40 +305,55 @@ function DetectionBox({
   )
 }
 
-function ResultSummary({ result, compact }: { result: QualityAssessmentResult; compact: boolean }) {
+function ResultSummary({
+  result,
+  compact,
+  declaredVegetable,
+}: {
+  result: QualityAssessmentResult
+  compact: boolean
+  declaredVegetable: string | null
+}) {
+  const canShowSummary = result.assessment_status === 'consistent_assessment'
   return (
     <div className="space-y-4" aria-live="polite">
-      <div className={`grid grid-cols-2 ${compact ? 'gap-2' : 'gap-3 sm:grid-cols-4'}`}>
-        <Metric label="Detected" value={result.total_detected_objects} />
-        <Metric label="Fresh" value={result.fresh_count} color="text-emerald-600 dark:text-emerald-400" />
-        <Metric label="Defective" value={result.defective_count} color="text-red-600 dark:text-red-400" />
-        <Metric
-          label="Visible freshness"
-          value={result.visible_freshness_percentage == null ? '—' : `${result.visible_freshness_percentage}%`}
-        />
-      </div>
+      <QualityAssessmentStatus result={result} declaredVegetable={declaredVegetable} />
 
-      <div className="rounded-lg border border-border p-3">
-        <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
-          <CheckCircle2 className="h-4 w-4 text-primary" />
-          Vegetable-wise quality
-        </h3>
-        {Object.keys(result.per_vegetable_counts).length === 0 ? (
-          <p className="text-xs text-muted-foreground">No supported vegetables were detected in this image.</p>
-        ) : (
-          <ul className="space-y-1.5">
-            {Object.entries(result.per_vegetable_counts).map(([vegetable, counts]) => (
-              <li key={vegetable} className="flex justify-between gap-2 text-xs">
-                <span className="font-medium text-foreground">{vegetable}</span>
-                <span className="text-muted-foreground">{counts.fresh} fresh · {counts.defective} defective</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {canShowSummary && (
+        <>
+          <div className={`grid grid-cols-2 ${compact ? 'gap-2' : 'gap-3 sm:grid-cols-4'}`}>
+            <Metric label="YOLO detections" value={result.total_detected_objects} />
+            <Metric label="YOLO fresh labels" value={result.fresh_count} color="text-emerald-600 dark:text-emerald-400" />
+            <Metric label="YOLO defective labels" value={result.defective_count} color="text-red-600 dark:text-red-400" />
+            <Metric
+              label="Visible freshness · advisory"
+              value={result.visible_freshness_percentage == null ? '—' : `${result.visible_freshness_percentage}%`}
+            />
+          </div>
+
+          <div className="rounded-lg border border-border p-3">
+            <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
+              <CheckCircle2 className="h-4 w-4 text-primary" />
+              YOLO detection counts · advisory only
+            </h3>
+            {Object.keys(result.per_vegetable_counts).length === 0 ? (
+              <p className="text-xs text-muted-foreground">No supported vegetables were detected in this image.</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {Object.entries(result.per_vegetable_counts).map(([vegetable, counts]) => (
+                  <li key={vegetable} className="flex justify-between gap-2 text-xs">
+                    <span className="font-medium text-foreground">{vegetable}</span>
+                    <span className="text-muted-foreground">{counts.fresh} fresh · {counts.defective} defective</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
 
       <div className="space-y-1.5">
-        <h3 className="text-sm font-semibold text-foreground">Individual detections</h3>
+        <h3 className="text-sm font-semibold text-foreground">Raw YOLO detections · unchanged</h3>
         {result.detections.length === 0 ? (
           <p className="text-xs text-muted-foreground">No detections to display.</p>
         ) : (
@@ -325,6 +378,53 @@ function ResultSummary({ result, compact }: { result: QualityAssessmentResult; c
       <ul className="list-disc space-y-1 pl-5 text-[11px] text-muted-foreground">
         {result.warnings.map((warning) => <li key={warning}>{warning}</li>)}
       </ul>
+    </div>
+  )
+}
+
+export function QualityAssessmentStatus({
+  result,
+  declaredVegetable,
+}: {
+  result: QualityAssessmentResult
+  declaredVegetable?: string | null
+}) {
+  const inconsistent = result.assessment_status === 'inconsistent_vegetable_identity'
+  const statusLabel = result.assessment_status.replaceAll('_', ' ')
+  return (
+    <div
+      className={`rounded-lg border p-3 ${inconsistent
+        ? 'border-amber-500/50 bg-amber-500/5'
+        : 'border-border bg-surface-elevated/40'}`}
+      role={inconsistent ? 'alert' : 'status'}
+      aria-live={inconsistent ? 'assertive' : 'polite'}
+    >
+      <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        {inconsistent && <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />}
+        Assessment status: <span className="capitalize">{statusLabel}</span>
+      </p>
+      <dl className="mt-2 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
+        <div><dt className="inline font-semibold">Farmer-declared: </dt><dd className="inline">{result.declared_vegetable || declaredVegetable || 'Not provided'}</dd></div>
+        <div><dt className="inline font-semibold">Gemini visual identification: </dt><dd className="inline">{result.gemini_visual_identification || 'Unavailable'}</dd></div>
+        <div className="sm:col-span-2">
+          <dt className="inline font-semibold">YOLO detected: </dt>
+          <dd className="inline">{result.detected_vegetables.length ? result.detected_vegetables.join(', ') : 'No detections'}</dd>
+        </div>
+      </dl>
+      <p className="mt-2 text-xs text-foreground">{result.recommended_action}</p>
+      {result.visible_damage.length > 0 && (
+        <div className="mt-2 text-xs text-muted-foreground">
+          <p className="font-semibold">Gemini visible-damage observations · advisory</p>
+          <ul className="list-disc pl-5">
+            {result.visible_damage.map((observation, index) => <li key={`${index}-${observation}`}>{observation}</li>)}
+          </ul>
+        </div>
+      )}
+      {result.uncertainty_notes.length > 0 && (
+        <ul className="mt-2 list-disc pl-5 text-xs text-muted-foreground">
+          {result.uncertainty_notes.map((note, index) => <li key={`${index}-${note}`}>{note}</li>)}
+        </ul>
+      )}
     </div>
   )
 }

@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server'
-import { getSupabaseAdmin } from '@/lib/supabase/admin'
 
 export type TrustedRole = 'farmer' | 'buyer' | 'admin'
 
@@ -14,7 +13,7 @@ export async function getAuthenticatedIdentity() {
     return null
   }
 
-  const { data: profile, error: profileError } = await getSupabaseAdmin()
+  const { data: profile, error: profileError } = await supabase
     .from('users')
     .select('role,is_verified')
     .eq('id', user.id)

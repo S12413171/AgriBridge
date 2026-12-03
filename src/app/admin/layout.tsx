@@ -7,6 +7,7 @@ import { LayoutDashboard, MapPinned, Truck } from 'lucide-react'
 import { PortalHeader } from '@/components/shared/portal-header'
 import { useAuth } from '@/hooks/useAuth'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { AssistantPanel } from '@/components/assistant/assistant-panel'
 
 export default function AdminLayout({
   children,
@@ -63,6 +64,7 @@ export default function AdminLayout({
       <main className="flex-1 w-full max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {children}
       </main>
+      <AssistantPanel role="admin" />
     </div>
   )
 }

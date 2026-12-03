@@ -51,7 +51,7 @@ export default function FarmerProductsPage() {
   const [editingProduct, setEditingProduct] = useState<FarmerProductItem | null>(null)
   const [customCropName, setCustomCropName] = useState('')
   const [produceImage, setProduceImage] = useState<File | null>(null)
-  const [assessment, setAssessment] = useState<{ result: QualityAssessmentResult; proof: string } | null>(null)
+  const [assessment, setAssessment] = useState<{ result: QualityAssessmentResult; proof?: string } | null>(null)
   const [initialHandoff, setInitialHandoff] = useState<QualityHandoff | null>(null)
   const [detectedVegetables, setDetectedVegetables] = useState<string[]>([])
   const [cropManuallySelected, setCropManuallySelected] = useState(false)
@@ -243,7 +243,7 @@ export default function FarmerProductsPage() {
       quality_grade: newGrade || null,
     }))
     if (produceImage) formData.set('file', produceImage, produceImage.name)
-    if (assessment) formData.set('assessment_proof', assessment.proof)
+    if (assessment?.proof) formData.set('assessment_proof', assessment.proof)
     setSaving(true)
     try {
       await parseActionResponse(await fetch('/api/inventory', {
@@ -545,6 +545,7 @@ export default function FarmerProductsPage() {
                     key={initialHandoff ? 'restored-assessment' : 'new-assessment'}
                     compact
                     initialHandoff={initialHandoff}
+                    declaredVegetable={selectedCropName}
                     onFileChange={(file) => {
                       setProduceImage(file)
                       if (!file) {
@@ -560,6 +561,7 @@ export default function FarmerProductsPage() {
                       }
                       const vegetables = value.result.detected_vegetables
                       setDetectedVegetables(vegetables)
+                      if (value.result.assessment_status !== 'consistent_assessment') return
                       if (cropManuallySelected) return
                       if (vegetables.length === 1) {
                         const suggestion = mapDetectedVegetableToCrop(vegetables[0])
@@ -578,13 +580,13 @@ export default function FarmerProductsPage() {
                 {assessment && detectedVegetables.length === 1 && selectedCropName &&
                   !assessmentCropMatches(selectedCropName, detectedVegetables[0]) && (
                     <Alert type="warning">
-                      The selected crop differs from the AI-detected {detectedVegetables[0]}. Review the photo and listing before continuing.
+                      The selected crop differs from the raw YOLO detection {detectedVegetables[0]}. Review the photo and listing; this detection is advisory.
                     </Alert>
                   )}
-                {assessment && assessment.result.defective_count > 0 && (
+                {assessment?.result.assessment_status === 'consistent_assessment' && assessment.result.defective_count > 0 && (
                   <Alert type="warning">
-                    The image contains {assessment.result.defective_count} visually defective detection(s).
-                    {newGrade === 'A' ? ' Please review this carefully before declaring Grade A.' : ''} AI assessment is advisory; it does not certify safety or assign a grade.
+                    YOLO labeled {assessment.result.defective_count} detection(s) as defective.
+                    {newGrade === 'A' ? ' Please review this carefully before declaring Grade A.' : ''} This is advisory and does not certify safety or assign a grade.
                   </Alert>
                 )}
                 <div className="grid grid-cols-2 gap-3">

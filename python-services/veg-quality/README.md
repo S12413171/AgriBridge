@@ -47,6 +47,8 @@ python -m unittest discover -s python-services\veg-quality\tests -v
 
 For actual inference, keep the service running and use the authenticated Next.js farmer endpoint. The health endpoint is deliberately unauthenticated for readiness probes; class and prediction endpoints require `X-Service-Token`.
 
+The independent evaluation runner is `python-services\veg-quality\evaluation\evaluate_real_world.py`; its dataset contract and command are documented in the adjacent `evaluation\README.md`. The repository does not currently contain independent manually labelled evaluation images or the original dataset YAML, so no real-world metrics are available. The runner consumes recorded Gemini observations and does not call Gemini or spend API quota.
+
 ## Environment settings
 
 | Variable | Default | Description |
@@ -65,7 +67,9 @@ For actual inference, keep the service running and use the authenticated Next.js
 - `GET /api/quality/classes` — the verified model class mapping; requires `X-Service-Token`.
 - `POST /api/quality/predict` — multipart field `file` (JPEG/PNG/WebP); optional form field `confidence` (0–1); requires `X-Service-Token`.
 
-Prediction boxes use original-image pixel coordinates. Visible freshness is detected fresh-object count divided by all detected supported objects; it is `null` when nothing is detected. It is not a weight-based, food-safety, or whole-consignment measurement. Unsupported vegetables may not be recognized.
+Prediction boxes use the oriented decoded input's pixel coordinates; the response `image` dimensions define that coordinate space. Visible freshness is detected fresh-object count divided by all detected supported objects; it is `null` when nothing is detected. It is not a weight-based, food-safety, or whole-consignment measurement. Unsupported vegetables may not be recognized.
+
+EXIF orientation is applied before conversion to RGB and inference. For authenticated Next.js assessments, both the local YOLO service and Gemini receive the same orientation-corrected JPEG; the signed assessment remains bound to the exact original upload. Boxes are in the normalized inference image's pixel coordinates. The default detector confidence threshold is `0.25`, inference image size is `640`, and Ultralytics' default IoU threshold is `0.7` because the service does not override it. These scores are model outputs, not calibrated probabilities of correctness.
 
 ## Tests and model execution
 

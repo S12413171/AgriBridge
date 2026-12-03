@@ -253,7 +253,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'The assessed image must be uploaded with the listing.' }, { status: 400 })
     }
     try {
-      verifiedAssessment = verifyAssessmentProof(assessmentProof, identity.userId, imageBytes)
+      verifiedAssessment = verifyAssessmentProof(assessmentProof, identity.userId, imageBytes, 'farmer_listing', input.name)
     } catch (error) {
       return NextResponse.json({ error: error instanceof Error ? error.message : 'Assessment verification failed' }, { status: 400 })
     }

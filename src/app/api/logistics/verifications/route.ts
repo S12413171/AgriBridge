@@ -179,22 +179,32 @@ export async function POST(request: NextRequest) {
   const requiresModelAssessment = supportedProduce.test(item.product_name)
   let qualityAssessment: Record<string, unknown> | null = null
   if (requiresModelAssessment) {
-    if (typeof proof !== 'string') {
-      return NextResponse.json({ error: 'Run a new YOLO assessment for this supported vegetable before submitting.' }, { status: 400 })
-    }
-    try {
-      const verified = verifyAssessmentProof(proof, identity.userId, imageBytes)
+    if (proof === null) {
       qualityAssessment = {
-        ...verified.result,
-        image_sha256: verified.imageSha256,
-        assessed_at: verified.assessedAt,
+        assessment_status: 'independent_validation_unavailable',
+        model_version: 'manual-review-only',
+        automated_summary_authoritative: false,
+        manual_review_required: true,
       }
-    } catch (proofError) {
-      return NextResponse.json({
-        error: proofError instanceof Error ? proofError.message : 'The inspection assessment proof is invalid.',
-      }, { status: 400 })
+    } else {
+      if (typeof proof !== 'string') {
+        return NextResponse.json({ error: 'The inspection assessment proof is invalid.' }, { status: 400 })
+      }
+      try {
+        const verified = verifyAssessmentProof(proof, identity.userId, imageBytes, 'admin_verification', item.product_name)
+        qualityAssessment = {
+          ...verified.result,
+          image_sha256: verified.imageSha256,
+          assessed_at: verified.assessedAt,
+          automated_summary_authoritative: false,
+        }
+      } catch (proofError) {
+        return NextResponse.json({
+          error: proofError instanceof Error ? proofError.message : 'The inspection assessment proof is invalid.',
+        }, { status: 400 })
+      }
     }
-  } else if (typeof proof === 'string') {
+  } else if (proof !== null) {
     return NextResponse.json({ error: 'Unsupported produce must be verified by manual physical inspection.' }, { status: 400 })
   }
 
