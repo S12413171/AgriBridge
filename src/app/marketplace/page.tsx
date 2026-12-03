@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Card, CardTitle, Button, Badge, Alert } from '@/components/ui'
 import { MatchingSearch } from '@/components/marketplace/matching-search'
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -120,7 +121,7 @@ function OrderControls({
   const availability = getProductAvailability(product)
   const quantityIsValid = canOrderQuantity(product, Number(quantity))
   const isVerifiedBuyer = user?.role === 'buyer' && user.is_verified
-  const disabled = inventoryLoading || inventoryError || authLoading || !isVerifiedBuyer || !quantityIsValid || isOrdering || anotherOrderPending
+  const disabled = inventoryLoading || inventoryError || authLoading || (user !== null && !isVerifiedBuyer) || !quantityIsValid || isOrdering || anotherOrderPending
   const buttonLabel = authLoading
     ? t('market.auth_checking')
     : !user
@@ -182,6 +183,7 @@ function OrderControls({
 export default function MarketplacePage() {
   const { t } = useLanguage()
   const { user, loading: authLoading } = useAuth()
+  const router = useRouter()
   
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('all')
@@ -204,6 +206,7 @@ export default function MarketplacePage() {
   const [orderError, setOrderError] = useState('')
   const [orderSuccess, setOrderSuccess] = useState('')
   const orderSubmission = useRef(false)
+  const handledPurchaseIntent = useRef<string | null>(null)
   const isVerifiedBuyer = !authLoading && user?.role === 'buyer' && user.is_verified
 
   const fetchInventory = useCallback(async (signal?: AbortSignal) => {
@@ -240,6 +243,47 @@ export default function MarketplacePage() {
       controller.abort()
     }
   }, [fetchInventory])
+
+  const restorePurchaseIntent = useCallback(() => {
+    if (isInventoryLoading || authLoading) return
+
+    const url = new URL(window.location.href)
+    const productId = url.searchParams.get('purchase')
+    const requestedQuantity = url.searchParams.get('quantity')
+    if (productId === null && requestedQuantity === null) return
+
+    const intentKey = `${productId ?? ''}:${requestedQuantity ?? ''}`
+    if (handledPurchaseIntent.current === intentKey) return
+    handledPurchaseIntent.current = intentKey
+
+    if (inventoryError) {
+      setOrderError(t('market.inventory_unavailable_order'))
+      return
+    }
+    if (user && user.role !== 'buyer') {
+      setOrderError(t('market.order_requires_verified_buyer'))
+      return
+    }
+
+    const product = inventory.find(candidate => candidate.id === productId)
+    const quantity = Number(requestedQuantity)
+    if (!product || !Number.isSafeInteger(quantity) || !canOrderQuantity(product, quantity)) {
+      setOrderError(t('market.invalid_order_quantity'))
+      return
+    }
+
+    setOrderQuantities(current => ({ ...current, [product.id]: String(quantity) }))
+  }, [authLoading, inventory, inventoryError, isInventoryLoading, t, user])
+
+  useEffect(() => {
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) restorePurchaseIntent()
+    })
+    return () => {
+      active = false
+    }
+  }, [restorePurchaseIntent])
 
   const commodityList = useMemo(() => {
     return ['all', ...Array.from(new Set(inventory.map(product => product.name))).sort()]
@@ -324,6 +368,20 @@ export default function MarketplacePage() {
   }
 
   const handleOrder = async (product: MarketplaceProduct) => {
+    if (!user) {
+      const quantity = Number(quantityForOrder(product))
+      if (!canOrderQuantity(product, quantity)) {
+        setOrderError(t('market.invalid_order_quantity'))
+        return
+      }
+      const purchasePath = `/marketplace?purchase=${encodeURIComponent(product.id)}&quantity=${quantity}`
+      router.push(`/login?next=${encodeURIComponent(purchasePath)}`)
+      return
+    }
+    if (user.role !== 'buyer' || !user.is_verified) {
+      setOrderError(t('market.order_requires_verified_buyer'))
+      return
+    }
     if (orderSubmission.current) return
     orderSubmission.current = true
     try {
@@ -500,6 +558,7 @@ export default function MarketplacePage() {
               availableProducts={availableProducts}
               inventoryLoading={isInventoryLoading}
               inventoryError={inventoryError}
+              isAuthenticatedBuyer={user?.role === 'buyer'}
               onOrderPlacement={() => {
                 setIsInventoryLoading(true)
                 setInventoryError(false)

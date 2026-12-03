@@ -122,18 +122,21 @@ export const Navbar: React.FC = () => {
           ? 'border-b border-neutral-200/80 dark:border-border bg-white/95 dark:bg-[#111713]/95 backdrop-blur-md shadow-xs'
           : 'border-b border-neutral-200/40 dark:border-border/40 bg-white/90 dark:bg-[#111713]/90 backdrop-blur-md'
       )}>
-        <div className="w-full max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+        <div className="w-full max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1680px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-12">
           <AnimatedTopDock
             actions={
-              <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-1 sm:gap-3">
                 {/* Language Selector */}
                 <button
                   onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')}
-                  className="text-xs font-semibold px-2.5 py-1.5 rounded-custom border border-neutral-200 dark:border-neutral-300 hover:bg-neutral-100 dark:hover:bg-card-hover text-neutral-700 dark:text-neutral-800 transition duration-150 flex items-center gap-1.5 active:scale-[0.98]"
+                  className="text-xs font-semibold px-2 sm:px-2.5 py-1.5 rounded-custom border border-neutral-200 dark:border-neutral-300 hover:bg-neutral-100 dark:hover:bg-card-hover text-neutral-700 dark:text-neutral-800 transition duration-150 flex items-center gap-1.5 active:scale-[0.98]"
                   title={language === 'en' ? 'Switch to हिन्दी' : 'Switch to English'}
                 >
                   <Globe className="w-3.5 h-3.5 text-neutral-500" />
-                  <span className="font-mono text-[11px]">{language === 'en' ? 'EN / हिन्दी' : 'हिन्दी / EN'}</span>
+                  <span className="font-mono text-[11px]">
+                    <span className="hidden sm:inline">{language === 'en' ? 'EN / हिन्दी' : 'हिन्दी / EN'}</span>
+                    <span className="sm:hidden">{language === 'en' ? 'EN' : 'हि'}</span>
+                  </span>
                 </button>
 
                 {/* Dark/Light Theme Toggle */}
@@ -180,34 +183,19 @@ export const Navbar: React.FC = () => {
                       <LogOut className="w-4 h-4" />
                     </button>
                   </div>
-                ) : (
-                  <div className="hidden sm:flex items-center gap-2">
-                    <Link
-                      href="/login"
-                      className="text-xs font-semibold text-neutral-700 dark:text-neutral-800 hover:text-neutral-900 dark:hover:text-white px-2.5 py-1.5 rounded-custom border border-transparent hover:border-neutral-200 dark:hover:border-border transition duration-150 active:scale-[0.98]"
-                    >
-                      {t('nav.account')}
-                    </Link>
-                    <Link
-                      href="/farmer/dashboard"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-custom bg-neutral-100 dark:bg-neutral-100 hover:bg-neutral-200 dark:hover:bg-card-hover text-neutral-800 dark:text-neutral-800 text-xs font-semibold transition duration-150 border border-neutral-200 dark:border-neutral-300 active:scale-[0.98]"
-                    >
-                      <span>{t('nav.sell_produce')}</span>
-                    </Link>
-                    <Link
-                      href="/marketplace"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-custom bg-forest-900 hover:bg-forest-800 text-white text-xs font-semibold shadow-xs transition duration-150 border border-emerald-700/50 group active:scale-[0.98]"
-                    >
-                      <span>{t('nav.buy_produce')}</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-emerald-300 group-hover:translate-x-0.5 transition-transform" />
-                    </Link>
-                  </div>
+                )                 : (
+                  <Link
+                    href="/login"
+                    className="hidden xl:flex items-center text-xs font-semibold text-neutral-700 dark:text-neutral-800 hover:text-neutral-900 dark:hover:text-white px-2.5 py-1.5 rounded-custom border border-transparent hover:border-neutral-200 dark:hover:border-border transition duration-150 active:scale-[0.98]"
+                  >
+                    {t('nav.account')}
+                  </Link>
                 )}
 
                 {/* Mobile Menu Toggle */}
                 <button
                   onClick={() => setShowMobileMenu(!showMobileMenu)}
-                  className="md:hidden p-2 rounded-custom border border-neutral-200 dark:border-neutral-300 text-neutral-600 dark:text-neutral-800 hover:bg-neutral-100 dark:hover:bg-card-hover transition duration-150 active:scale-[0.98]"
+                  className="xl:hidden p-2 rounded-custom border border-neutral-200 dark:border-neutral-300 text-neutral-600 dark:text-neutral-800 hover:bg-neutral-100 dark:hover:bg-card-hover transition duration-150 active:scale-[0.98]"
                   aria-label="Toggle menu"
                 >
                   {showMobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -225,7 +213,7 @@ export const Navbar: React.FC = () => {
               animate={{ opacity: 1, height: 'auto' }}
               exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
               transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.21, 0.47, 0.32, 0.98] }}
-              className="md:hidden border-t border-neutral-200 dark:border-border bg-white/95 dark:bg-[#111713]/95 backdrop-blur-md overflow-hidden"
+              className="xl:hidden border-t border-neutral-200 dark:border-border bg-white/95 dark:bg-[#111713]/95 backdrop-blur-md overflow-hidden"
             >
               <div className="px-4 py-4 space-y-1">
                 <Link
@@ -294,14 +282,6 @@ export const Navbar: React.FC = () => {
                     <Link href="/login" className="w-full" onClick={() => setShowMobileMenu(false)}>
                       <Button variant="outline" size="sm" className="w-full text-xs rounded-custom">{t('nav.account')}</Button>
                     </Link>
-                    <div className="flex gap-2">
-                      <Link href="/farmer/dashboard" className="flex-1" onClick={() => setShowMobileMenu(false)}>
-                        <Button variant="outline" size="sm" className="w-full text-xs rounded-custom">{t('nav.sell_produce')}</Button>
-                      </Link>
-                      <Link href="/marketplace" className="flex-1" onClick={() => setShowMobileMenu(false)}>
-                        <Button variant="primary" size="sm" className="w-full text-xs rounded-custom bg-forest-900 hover:bg-forest-800">{t('nav.buy_produce')}</Button>
-                      </Link>
-                    </div>
                   </div>
                 )}
 

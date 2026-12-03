@@ -11,6 +11,10 @@ const [marketplacePage, matchingPage, matchingResults, createOrderRoute] = await
   readFile(new URL('../src/components/marketplace/matching-results.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/app/api/orders/create/route.ts', import.meta.url), 'utf8'),
 ])
+const [loginPage, authPaths] = await Promise.all([
+  readFile(new URL('../src/app/login/page.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/lib/auth/paths.ts', import.meta.url), 'utf8'),
+])
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: {
     module: ts.ModuleKind.ESNext,
@@ -205,4 +209,17 @@ test('marketplace and both matching flows submit actual product IDs through the 
   assert.match(createOrderRoute, /supabase\.rpc\('create_marketplace_order'/)
   assert.match(createOrderRoute, /orderErrorResponse\(error\.message \|\| ''\)/)
   assert.doesNotMatch(createOrderRoute, /NextResponse\.json\(\{\s*error:\s*error\.message/)
+})
+
+test('marketplace sign-in preserves a validated purchasing intent without creating an order', () => {
+  assert.match(marketplacePage, /router\.push\(`\/login\?next=\$\{encodeURIComponent\(purchasePath\)\}`\)/)
+  assert.match(marketplacePage, /purchase=\$\{encodeURIComponent\(product\.id\)\}&quantity=\$\{quantity\}/)
+  assert.match(marketplacePage, /canOrderQuantity\(product, quantity\)/)
+  assert.match(marketplacePage, /handledPurchaseIntent/)
+  assert.match(marketplacePage, /orderSubmission\.current/)
+  assert.match(marketplacePage, /authLoading \|\| \(user !== null && !isVerifiedBuyer\)/)
+  assert.match(authPaths, /role === 'buyer' && parsed\.pathname === '\/marketplace'/)
+  assert.match(authPaths, /Number\.isSafeInteger\(Number\(quantity\)\)/)
+  assert.match(loginPage, /rolePostLoginPath\(role, requestedPath\)/)
+  assert.match(createOrderRoute, /identity\.role !== 'buyer'/)
 })

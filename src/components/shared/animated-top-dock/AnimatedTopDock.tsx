@@ -154,7 +154,7 @@ export function AnimatedTopDock({
             <span className="font-heading font-extrabold text-lg tracking-tight text-neutral-900 dark:text-white flex items-center gap-1.5 leading-tight">
               {t('nav.title')}
             </span>
-            <span className="text-[10px] font-medium tracking-wide text-neutral-500 dark:text-neutral-400 leading-tight">
+            <span className="hidden text-[10px] font-medium tracking-wide text-neutral-500 dark:text-neutral-400 leading-tight sm:block">
               {t('nav.subtitle')}
             </span>
           </div>
@@ -163,7 +163,7 @@ export function AnimatedTopDock({
         {/* Center: Proximity Spring Animated Navigation Dock (Desktop) */}
         <nav
           ref={navRef}
-          className="hidden md:flex atd-modern__dock"
+          className="hidden xl:flex atd-modern__dock"
           aria-label="Primary Navigation"
           data-dock-state="idle"
           data-dock-max="0.00"

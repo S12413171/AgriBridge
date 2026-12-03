@@ -179,7 +179,7 @@ const HARVEST_DATA: HarvestEstimateData[] = [
     stage: 'Heading & Flowering',
     stagePct: 55,
     recommendedActionKey: 'insights.harvest.wheat_action',
-    defaultAction: 'Monitor irrigation schedule; register expected harvest volume with FPO.'
+    defaultAction: 'Illustrative crop-planning example; confirm local field conditions before scheduling.'
   },
   {
     crop: 'Kodo Millet',
@@ -252,6 +252,10 @@ export function MarketInsights() {
           </button>
         </div>
       </div>
+
+      <p className="rounded-custom border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
+        Static price and harvest figures are illustrative references only—not live market quotes, field forecasts, or outputs from an integrated ML model.
+      </p>
 
       {/* TAB 1: PRICE PREDICTION */}
       {activeTab === 'prices' && (
@@ -342,7 +346,7 @@ export function MarketInsights() {
                 <div className="flex items-start gap-2 p-3 rounded-custom bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-[11px] leading-tight">
                   <Info className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Estimated Price:</strong> {t('insights.price.disclaimer') || 'Reference prices and expected ranges are indicative estimates calculated from recent market wholesale averages.'}
+                    <strong>Illustrative Price:</strong> {t('insights.price.disclaimer') || 'Static illustrative reference values only — not live market quotes or ML predictions.'}
                   </span>
                 </div>
               </Card>
@@ -497,8 +501,8 @@ export function MarketInsights() {
                 </div>
 
                 <div className="pt-2 border-t border-border flex items-center justify-between text-[11px] text-neutral-500">
-                  <span>Expected Harvest</span>
-                  <span className="font-mono">Regional Cluster Data</span>
+                  <span>Illustrative harvest reference</span>
+                  <span className="font-mono">Example data</span>
                 </div>
               </Card>
             ))}
@@ -508,7 +512,7 @@ export function MarketInsights() {
           <div className="p-4 rounded-custom bg-card-bg border border-border flex items-center gap-3 text-xs text-neutral-600 dark:text-neutral-400">
             <HelpCircle className="w-4 h-4 text-neutral-400 shrink-0" />
             <span>
-              {t('insights.harvest.note') || 'Harvest window estimates are calculated from regional sowing schedules and farmer collective updates. Exact field maturity may vary by local weather.'}
+              {t('insights.harvest.note') || 'Illustrative harvest reference only — not live field measurements or farmer forecasts.'}
             </span>
           </div>
         </div>

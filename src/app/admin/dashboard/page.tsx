@@ -172,6 +172,9 @@ export default function AdminDashboardPage() {
     const activeOrders = orders.filter(o =>
       ['pending', 'confirmed', 'processing', 'ready_for_pickup', 'shipped'].includes(o.status)
     ).length
+    const ordersAwaitingAction = orders.filter(o => o.status === 'pending').length
+    const ordersAwaitingInspection = orders.filter(o => o.status === 'ready_for_pickup').length
+    const inTransitOrders = orders.filter(o => o.status === 'shipped').length
     const deliveredOrders = orders.filter(o => o.status === 'delivered').length
     const totalProcurementValue = orders.reduce((sum, o) => sum + (o.total_amount || 0), 0)
     const activeProduceLots = inventory.length
@@ -183,6 +186,9 @@ export default function AdminDashboardPage() {
     return {
       totalOrders,
       activeOrders,
+      ordersAwaitingAction,
+      ordersAwaitingInspection,
+      inTransitOrders,
       deliveredOrders,
       totalProcurementValue,
       activeProduceLots,
@@ -490,6 +496,51 @@ export default function AdminDashboardPage() {
         </StaggerItem>
       </StaggerContainer>
 
+      {activeTab === 'overview' && (
+        <section aria-labelledby="admin-attention-heading" className="rounded-xl border border-border bg-card-bg p-5 shadow-xs">
+          <div className="mb-4">
+            <h2 id="admin-attention-heading" className="text-base font-bold text-foreground">Needs attention</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Live counts from the orders and farmer records above.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <button
+              type="button"
+              onClick={() => setActiveTab('verification')}
+              className="rounded-lg border border-border p-3 text-left transition hover:border-primary"
+            >
+              <span className="block text-2xl font-bold tabular-nums text-foreground">{metrics.pendingVerifications}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">Farmer profiles awaiting verification</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOrderStatusFilter('pending')
+                setActiveTab('orders')
+              }}
+              className="rounded-lg border border-border p-3 text-left transition hover:border-primary"
+            >
+              <span className="block text-2xl font-bold tabular-nums text-foreground">{metrics.ordersAwaitingAction}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">Orders awaiting supplier confirmation</span>
+            </button>
+            <Link href="/admin/dispatch" className="rounded-lg border border-border p-3 transition hover:border-primary">
+              <span className="block text-2xl font-bold tabular-nums text-foreground">{metrics.ordersAwaitingInspection}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">Ready for physical inspection and dispatch planning</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                setOrderStatusFilter('shipped')
+                setActiveTab('orders')
+              }}
+              className="rounded-lg border border-border p-3 text-left transition hover:border-primary"
+            >
+              <span className="block text-2xl font-bold tabular-nums text-foreground">{metrics.inTransitOrders}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">Dispatched orders in transit</span>
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Navigation Tabs */}
       <div className="flex items-center gap-1.5 p-1 rounded-xl bg-neutral-100 dark:bg-card-bg border border-border overflow-x-auto">
         <button
@@ -778,7 +829,7 @@ export default function AdminDashboardPage() {
                           {/* Order ID */}
                           <td className="py-3.5 px-4 font-mono font-bold text-foreground">
                             <Link
-                              href={`/buyer/orders/${order.id}`}
+                              href={`/admin/orders/${order.id}`}
                               className="hover:text-primary transition inline-flex items-center gap-1"
                               title="Inspect Order Detail"
                             >

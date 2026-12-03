@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useParams } from 'next/navigation'
+import dynamic from 'next/dynamic'
 import { motion, AnimatePresence } from 'motion/react'
 import { Reveal } from '@/components/motion'
 import { Card, CardContent, Button, LoadingSpinner, Alert } from '@/components/ui'
@@ -25,6 +26,17 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { Order, OrderStatus, formatOrderStatus } from '@/types/orders'
 import { normalizeOrders } from '@/lib/orders/normalize'
 import { cn } from '@/lib/utils'
+import type { OrderRouteEstimate } from '@/lib/logistics/route'
+import { fetchSavedHistoricalRoute } from '@/lib/logistics/historical-route'
+
+const RouteMap = dynamic(
+  () => import('@/components/logistics/route-map').then((module) => module.RouteMap),
+  { ssr: false, loading: () => <div className="h-[320px] animate-pulse rounded-lg bg-surface-elevated" /> },
+)
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 export default function OrderDetailPage() {
   const { t } = useLanguage()
@@ -37,6 +49,9 @@ export default function OrderDetailPage() {
   const [showManifestModal, setShowManifestModal] = useState(false)
   const [copiedManifest, setCopiedManifest] = useState(false)
   const [confirmingReceipt, setConfirmingReceipt] = useState(false)
+  const [savedRoute, setSavedRoute] = useState<OrderRouteEstimate | null>(null)
+  const [routeLoadError, setRouteLoadError] = useState('')
+  const [now, setNow] = useState(() => Date.now())
 
   const fetchOrder = useCallback(async () => {
     setLoading(true)
@@ -50,6 +65,17 @@ export default function OrderDetailPage() {
       const found = orders.find(orderRecord => orderRecord.id.toLowerCase() === orderId.toLowerCase())
       setOrder(found ?? null)
       setError(found ? '' : t('order_detail.order_not_found'))
+      setRouteLoadError('')
+      if (found && (found.status === 'shipped' || found.status === 'delivered')) {
+        const { route, error: routeError } = await fetchSavedHistoricalRoute(found.id)
+        if (routeError) {
+          console.error('Historical route fetch failed:', routeError)
+          setRouteLoadError(routeError instanceof Error ? routeError.message : 'Unable to retrieve the saved dispatch route.')
+        }
+        setSavedRoute(route)
+      } else {
+        setSavedRoute(null)
+      }
     } catch (fetchError: unknown) {
       console.error('Order fetch error:', {
         message: fetchError instanceof Error ? fetchError.message : 'Unknown order history error',
@@ -64,6 +90,11 @@ export default function OrderDetailPage() {
   useEffect(() => {
     void Promise.resolve().then(fetchOrder)
   }, [fetchOrder])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   // Farmgate supplier allocations total
   const farmgateTotal = useMemo(() => {
@@ -98,6 +129,29 @@ export default function OrderDetailPage() {
   }, [order])
 
   const primaryCommodity = order?.items?.[0]?.product_name || 'Product details unavailable'
+  const dispatchAtCandidate = savedRoute?.dispatch_confirmed_at
+    ? new Date(savedRoute.dispatch_confirmed_at)
+    : null
+  const dispatchAt = dispatchAtCandidate && Number.isFinite(dispatchAtCandidate.getTime())
+    ? dispatchAtCandidate
+    : null
+  const estimatedArrivalCandidate = dispatchAt && Number.isFinite(savedRoute?.estimated_duration_minutes)
+    ? new Date(dispatchAt.getTime() + (savedRoute?.estimated_duration_minutes ?? 0) * 60_000)
+    : null
+  const estimatedArrival = estimatedArrivalCandidate
+    && Number.isFinite(estimatedArrivalCandidate.getTime())
+    ? estimatedArrivalCandidate
+    : null
+  const remainingMilliseconds = estimatedArrival ? estimatedArrival.getTime() - now : null
+  const remainingMinutes = remainingMilliseconds !== null && remainingMilliseconds > 0
+    ? Math.ceil(remainingMilliseconds / 60_000)
+    : 0
+  const verificationRecords = (savedRoute?.verification_snapshot ?? []).filter(isRecord)
+  const approvedVerificationCount = verificationRecords.filter((record) => record.decision === 'approved').length
+  const latestVerificationDate = verificationRecords
+    .map((record) => typeof record.verified_at === 'string' ? new Date(record.verified_at) : null)
+    .filter((date): date is Date => date !== null && Number.isFinite(date.getTime()))
+    .sort((left, right) => right.getTime() - left.getTime())[0]
 
   // Copy raw manifest JSON
   const handleCopyManifest = () => {
@@ -283,6 +337,72 @@ export default function OrderDetailPage() {
         </div>
       </Reveal>
 
+      {order.status === 'shipped' || order.status === 'delivered' ? (
+        <Reveal delay={0.12}>
+          <Card className="border border-border bg-card-bg shadow-sm">
+            <CardContent className="space-y-4 p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-bold text-foreground">Delivery tracking</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Destination: {order.delivery_address || 'Address unavailable'}
+                  </p>
+                </div>
+                {order.status === 'shipped' && (
+                  <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">
+                    In transit
+                  </span>
+                )}
+              </div>
+              {routeLoadError ? (
+                <Alert type="warning">
+                  The saved dispatch route could not be loaded: {routeLoadError} Refresh the order to retry. No route has been recalculated.
+                </Alert>
+              ) : savedRoute && dispatchAt && estimatedArrival ? (
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-md border border-border p-3">
+                    <p className="text-xs text-muted-foreground">Dispatched</p>
+                    <p className="mt-1 text-sm font-semibold text-foreground">{dispatchAt.toLocaleString()}</p>
+                  </div>
+                  <div className="rounded-md border border-border p-3">
+                    <p className="text-xs text-muted-foreground">Saved estimated arrival</p>
+                    <p className="mt-1 text-sm font-semibold text-foreground">{estimatedArrival.toLocaleString()}</p>
+                  </div>
+                  <div className="rounded-md border border-border p-3">
+                    <p className="text-xs text-muted-foreground">Saved route estimate</p>
+                    <p className="mt-1 text-sm font-semibold text-foreground">
+                      {savedRoute.total_distance_km.toFixed(1)} km · {Math.round(savedRoute.estimated_duration_minutes)} min
+                    </p>
+                  </div>
+                  {order.status === 'shipped' && remainingMinutes > 0 && (
+                    <p className="text-sm font-semibold text-teal-700 dark:text-teal-300 sm:col-span-3" aria-live="polite">
+                      About {Math.floor(remainingMinutes / 60)} hr {remainingMinutes % 60} min remain in the saved estimate.
+                    </p>
+                  )}
+                  {order.status === 'shipped' && now > estimatedArrival.getTime() && (
+                    <Alert type="warning" className="sm:col-span-3">
+                      Expected arrival time has passed. The order remains in transit until you confirm receipt.
+                    </Alert>
+                  )}
+                  {order.status === 'shipped' && now <= estimatedArrival.getTime() && (
+                    <p className="text-xs text-muted-foreground sm:col-span-3">
+                      This ETA is calculated from the saved dispatch time and route estimate. It is not live GPS tracking.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <Alert type="info">
+                  The saved historical dispatch snapshot or dispatch-time estimate is unavailable. No route or arrival time has been reconstructed.
+                </Alert>
+              )}
+              {savedRoute && savedRoute.stops.length > 0 && (
+                <RouteMap stops={savedRoute.stops} routeGeometry={savedRoute.route_geometry} />
+              )}
+            </CardContent>
+          </Card>
+        </Reveal>
+      ) : null}
+
       {/* 3. Lifecycle Timeline */}
       <Reveal delay={0.1}>
         <Card className="border border-border bg-card-bg shadow-sm">
@@ -329,6 +449,18 @@ export default function OrderDetailPage() {
                 </li>
               ))}
             </ol>
+          )}
+          {savedRoute?.historical && verificationRecords.length > 0 && (
+            <div className="rounded-lg border border-amber-300/50 bg-amber-50/40 p-3 dark:border-amber-900/50 dark:bg-amber-950/20">
+              <p className="text-sm font-semibold text-foreground">Dispatch-time verification snapshot</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {approvedVerificationCount} of {verificationRecords.length} latest allocation records were approved.
+                {latestVerificationDate ? ` Most recent record: ${latestVerificationDate.toLocaleString()}.` : ''}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                This application record does not independently certify a real-world physical inspection.
+              </p>
+            </div>
           )}
           {order.status === 'shipped' && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-border pt-4">

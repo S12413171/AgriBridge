@@ -22,11 +22,11 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (authLoading) return
     if (!user) {
-      router.replace('/login')
+      router.replace(`/login?next=${encodeURIComponent(pathname || '/farmer/dashboard')}`)
     } else if (user.role !== 'farmer') {
       router.replace(user.role === 'admin' ? '/admin/dashboard' : '/buyer/dashboard')
     }
-  }, [authLoading, router, user])
+  }, [authLoading, pathname, router, user])
 
   if (authLoading || farmerProfile.loading) {
     return <main className="min-h-screen bg-background p-8 text-foreground">Loading farmer profile...</main>

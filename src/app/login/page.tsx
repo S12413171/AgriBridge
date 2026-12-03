@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -16,6 +16,7 @@ import {
 import { Alert } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { rolePostLoginPath } from '@/lib/auth/paths'
 import { cn } from '@/lib/utils'
 
 // ============================================================================
@@ -255,9 +256,16 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
-  const { signIn } = useAuth()
+  const { signIn, user, loading: authLoading } = useAuth()
   const router = useRouter()
   const shouldReduceMotion = useReducedMotion()
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      const requestedPath = new URLSearchParams(window.location.search).get('next')
+      router.replace(rolePostLoginPath(user.role, requestedPath))
+    }
+  }, [authLoading, router, user])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -265,8 +273,9 @@ export default function LoginPage() {
     setIsLoading(true)
 
     try {
-      await signIn(email, password)
-      router.push('/marketplace')
+      const role = await signIn(email, password)
+      const requestedPath = new URLSearchParams(window.location.search).get('next')
+      router.replace(rolePostLoginPath(role, requestedPath))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Login failed. Please try again.')
     } finally {

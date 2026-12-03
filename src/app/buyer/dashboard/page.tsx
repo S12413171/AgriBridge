@@ -115,6 +115,15 @@ export default function BuyerDashboardPage() {
     }
   }, [orders])
 
+  const workflowCounts = useMemo(() => ({
+    awaitingSupplier: orders.filter((order) => order.status === 'pending').length,
+    preparing: orders.filter((order) => ['confirmed', 'processing'].includes(order.status)).length,
+    readyForPickup: orders.filter((order) => order.status === 'ready_for_pickup').length,
+    inTransit: orders.filter((order) => order.status === 'shipped').length,
+    delivered: orders.filter((order) => order.status === 'delivered').length,
+  }), [orders])
+  const firstInTransitOrder = orders.find((order) => order.status === 'shipped')
+
   const { commodityChartData, supplierChartData } = useMemo(() => {
     const procurementOrders = orders.filter(order => order.status !== 'cancelled' && order.status !== 'rejected')
     const totalSpend = procurementOrders.reduce((total, order) => total + order.total_amount, 0)
@@ -443,6 +452,47 @@ export default function BuyerDashboardPage() {
             </MotionCard>
             </StaggerItem>
           </StaggerContainer>
+
+          <section aria-labelledby="buyer-order-progress" className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h3 id="buyer-order-progress" className="text-sm font-bold uppercase tracking-wider text-neutral-500">
+                  Order progress
+                </h3>
+                <p className="mt-1 text-xs text-muted-foreground">Counts reflect your current saved orders.</p>
+              </div>
+              <Link href="/buyer/orders" className="text-xs font-semibold text-primary hover:underline">
+                Review all orders
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+              {[
+                { label: 'Awaiting supplier', count: workflowCounts.awaitingSupplier, color: 'text-amber-600 dark:text-amber-400' },
+                { label: 'Preparing', count: workflowCounts.preparing, color: 'text-violet-600 dark:text-violet-400' },
+                { label: 'Ready for pickup', count: workflowCounts.readyForPickup, color: 'text-sky-600 dark:text-sky-400' },
+                { label: 'In transit', count: workflowCounts.inTransit, color: 'text-teal-600 dark:text-teal-400' },
+                { label: 'Delivered', count: workflowCounts.delivered, color: 'text-emerald-600 dark:text-emerald-400' },
+              ].map((item) => (
+                <Link
+                  key={item.label}
+                  href={firstInTransitOrder && item.label === 'In transit'
+                    ? `/buyer/orders/${firstInTransitOrder.id}`
+                    : '/buyer/orders'}
+                  className="rounded-lg border border-border bg-card-bg p-3 transition hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <span className="block text-xs text-muted-foreground">{item.label}</span>
+                  <span className={`mt-1 block text-2xl font-bold tabular-nums ${item.color}`}>
+                    {loading ? '—' : item.count}
+                  </span>
+                </Link>
+              ))}
+            </div>
+            {workflowCounts.inTransit > 0 && (
+              <Alert type="info">
+                Delivery confirmation is available in an order’s details. Confirm receipt only after the goods physically arrive.
+              </Alert>
+            )}
+          </section>
 
           {/* QUICK ACTIONS GRID */}
           <div className="space-y-3">

@@ -3,11 +3,12 @@
 import { useState, useEffect, useCallback } from 'react'
 import { getSupabaseBrowserClient } from '@/lib/supabase/client'
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js'
+import type { TrustedRole } from '@/lib/auth/server'
 
 interface AuthUser {
   id: string
   email: string
-  role: 'farmer' | 'buyer' | 'admin'
+  role: TrustedRole
   is_verified: boolean
 }
 
@@ -97,9 +98,29 @@ export function useAuth() {
   }, [fetchUserRole])
 
   const signIn = async (email: string, password: string) => {
-    const { data, error } = await getSupabaseBrowserClient().auth.signInWithPassword({ email, password })
+    const supabase = getSupabaseBrowserClient()
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) throw error
-    return data
+    if (!data.user) throw new Error('Authentication did not return a user.')
+
+    const { data: profile, error: profileError } = await supabase
+      .from('users')
+      .select('role,is_verified')
+      .eq('id', data.user.id)
+      .single()
+    if (profileError || !profile || !['farmer', 'buyer', 'admin'].includes(profile.role)) {
+      await supabase.auth.signOut()
+      throw new Error('Unable to verify your account role. Please contact support.')
+    }
+
+    setSupabaseUser(data.user)
+    setUser({
+      id: data.user.id,
+      email: data.user.email || email,
+      role: profile.role,
+      is_verified: profile.is_verified,
+    })
+    return profile.role as TrustedRole
   }
 
   const signUp = async (email: string, password: string, role: 'farmer' | 'buyer', phone?: string) => {

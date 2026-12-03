@@ -2,9 +2,11 @@
 
 import React from 'react'
 import Link from 'next/link'
-import { Menu, Globe, Sun, Moon, Home, ChevronRight } from 'lucide-react'
+import { Menu, Globe, Sun, Moon, Home, ChevronRight, LogOut } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useTheme } from '@/contexts/ThemeContext'
+import { useAuth } from '@/hooks/useAuth'
+import { useRouter } from 'next/navigation'
 
 interface PortalHeaderProps {
   portalName: string
@@ -23,6 +25,17 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
 }) => {
   const { language, setLanguage, t } = useLanguage()
   const { theme, toggleTheme } = useTheme()
+  const { signOut } = useAuth()
+  const router = useRouter()
+
+  const handleSignOut = async () => {
+    try {
+      await signOut()
+      router.replace('/')
+    } catch (error) {
+      console.error('Unable to sign out:', error)
+    }
+  }
 
   return (
     <header className="sticky top-0 z-30 bg-card-bg/95 backdrop-blur-md border-b border-border transition-colors">
@@ -42,9 +55,9 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
           <div className="flex flex-col min-w-0">
             {/* Level 1: Page Context Breadcrumb */}
             <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-mono-data text-neutral-500 truncate">
-              <Link href="/" className="hover:text-primary transition flex items-center gap-1">
+              <Link href={portalHref} className="hover:text-primary transition flex items-center gap-1">
                 <Home className="w-3 h-3" />
-                <span className="hidden xs:inline">{t('nav.title')}</span>
+                <span className="hidden xs:inline">Workspace</span>
               </Link>
               <ChevronRight className="w-3 h-3 text-neutral-400 shrink-0" />
               <Link href={portalHref} className="hover:text-primary transition truncate">
@@ -95,14 +108,16 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
             )}
           </button>
 
-          {/* Quick Exit / Public Homepage Link */}
-          <Link
-            href="/"
-            className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-custom border border-border text-xs font-medium text-neutral-600 dark:text-neutral-400 hover:text-foreground hover:bg-neutral-100 dark:hover:bg-card-hover transition"
-            title="Return to Public Homepage"
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            className="flex items-center gap-1.5 rounded-custom border border-border px-2.5 py-1.5 text-xs font-medium text-foreground transition hover:bg-neutral-100 dark:hover:bg-card-hover"
+            title={t('nav.signout')}
+            aria-label={t('nav.signout')}
           >
-            <span className="font-sans text-[11px]">{t('nav.title')}</span>
-          </Link>
+            <LogOut className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{t('nav.signout')}</span>
+          </button>
         </div>
       </div>
     </header>

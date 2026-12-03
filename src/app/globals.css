@@ -440,16 +440,90 @@ a {
   background: transparent !important;
 }
 
-.route-map-marker span {
+.route-map-marker > span {
   display: grid;
-  width: 30px;
-  height: 30px;
+  position: relative;
+  width: 40px;
+  height: 40px;
   place-items: center;
-  border: 2px solid #fff;
+  border: 2px solid #d9f99d;
+  border-radius: 9999px;
+  background: #10251c;
+  box-shadow: 0 0 0 4px #65a30d35, 0 4px 12px #0007;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.route-network-marker--delivery {
+  border-color: #99f6e4 !important;
+  box-shadow: 0 0 0 4px #14b8a635, 0 4px 12px #0007 !important;
+}
+
+.route-network-marker--verification {
+  border-color: #fde68a !important;
+  box-shadow: 0 0 0 4px #f59e0b35, 0 4px 12px #0007 !important;
+}
+
+.route-network-marker--combined {
+  border-color: #fde68a !important;
+  background: #282213 !important;
+  box-shadow: 0 0 0 4px #f59e0b35, 0 4px 12px #0007 !important;
+}
+
+.route-network-marker--selected {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 6px #ffffff72, 0 5px 16px #0009 !important;
+}
+
+.route-network-marker__dot {
+  width: 13px !important;
+  height: 13px !important;
+  border: 2px solid #fff !important;
+  border-radius: 9999px;
+  background: #84cc16;
+  box-shadow: 0 0 10px #84cc1680;
+}
+
+.route-network-marker--delivery .route-network-marker__dot {
+  background: #2dd4bf;
+  box-shadow: 0 0 10px #2dd4bf80;
+}
+
+.route-network-marker--verification .route-network-marker__dot {
+  background: #fbbf24;
+  box-shadow: 0 0 10px #fbbf2480;
+}
+
+.route-network-marker--combined .route-network-marker__dot {
+  background: conic-gradient(#84cc16 0 50%, #fbbf24 50% 100%);
+  box-shadow: 0 0 10px #fbbf2480;
+}
+
+.route-network-marker__label {
+  position: absolute !important;
+  top: -5px;
+  right: -7px;
+  display: grid !important;
+  width: 19px !important;
+  height: 19px !important;
+  place-items: center;
+  border: 1px solid #fff !important;
   border-radius: 9999px;
   color: #fff;
-  font: 700 12px/1 var(--font-inter), sans-serif;
-  box-shadow: 0 1px 5px #0006;
+  background: #4d7c0f;
+  font: 700 10px/1 var(--font-inter), sans-serif;
+  box-shadow: 0 1px 4px #0008;
+}
+
+.route-network-marker--delivery .route-network-marker__label {
+  background: #0f766e;
+}
+
+.route-network-marker--verification .route-network-marker__label {
+  background: #b45309;
+}
+
+.route-network-marker--combined .route-network-marker__label {
+  background: #713f12;
 }
 
 .route-map-fit {

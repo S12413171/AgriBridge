@@ -318,3 +318,131 @@ until these steps are executed.
   authenticated browser checks and Buyer2 cross-buyer verification. The
   supported-class model errors are an operational limitation; carrot's
   zero-detection result is expected because carrots are unsupported.
+
+## Continuation: Navigation, Route History, and Admin Operations
+
+This continuation implemented the requested core navigation/logistics updates
+and did not repeat the prior hosted database audit or alter hosted records.
+
+| Area | Expected behavior | Actual behavior | Status |
+|---|---|---|---|
+| Public landing page | Explain the real marketplace flow and link to working entry points without fabricated demo/system-health claims | Public page rendered in the browser at desktop and 390px mobile widths. The obsolete “800kg Tomato Order Flow” footer link and static “All Systems Operational” / offline-fallback claims were removed. Body scroll width was 384px and matched its client width at the mobile viewport. | PASS (browser) |
+| Protected admin order detail | Anonymous visitor is denied and sent to sign-in with the requested path retained | Direct browser navigation to `/admin/orders/<id>` redirected to `/login?next=...`. Authenticated admin order-detail rendering remains unverified because no admin session was available in the shared browser. | PASS (anonymous guard); authenticated view BLOCKED |
+| Admin order access | Admin can inspect allocations and persisted status history without being sent to a buyer-only route | Added an admin-scoped order detail page, switched dashboard order links to it, and added summary attention actions for pending farmer verification, pending orders, ready-for-inspection/dispatch planning, and in-transit orders. The page consumes existing authenticated APIs and does not mutate order data. | Implemented; live admin session BLOCKED |
+| Historical route resilience | Failure loading route history must not discard an otherwise loaded order | Buyer order details now keep the successfully loaded order and show the existing “estimate unavailable” state when the separate saved-route request fails. Admin details use the same read-only historical-route loader. | PASS (regression tests) |
+| Historical route snapshot | Display only the immutable saved route; never silently recalculate a past dispatch | Shared loader accepts only responses marked `historical: true`; missing, failed, or non-historical responses are shown as unavailable. The admin detail view states that no route is recalculated. | PASS (regression tests); no new hosted snapshot read in this continuation |
+| Location-picker interactions | Changing location through map clicks or marker drag clears stale address suggestions | Removed effect-driven state updates; map interactions now clear the suggestion at the action source. | PASS (TypeScript/ESLint/build) |
+| Browser console/network | No unexpected browser errors or failed application requests | No console errors were captured during the public landing-page reload. A development-server full reload was logged; one navigation request was aborted during that reload (`ERR_ABORTED`). No authenticated API/network behavior was tested in this browser pass. | PASS for public page; authenticated flows BLOCKED |
+
+### Continuation validation
+
+| Check | Result |
+|---|---|
+| `npm run test:auth-login` | 7 passed, 0 failed (includes the four existing login tests and three role-path tests) |
+| `npm run test:logistics` | 16 passed, 0 failed (includes 13 existing logistics tests and three saved-route regression tests) |
+| `npx tsc --noEmit` | PASS |
+| ESLint on all changed application/auth/logistics UI files | PASS |
+| `npm run build` | PASS; production build completed and included `/admin/orders/[id]` |
+| Browser | Public landing page rendered; mobile horizontal overflow check passed; unauthenticated admin detail redirected to login |
+
+The earlier focused total of 54 tests is retained as previously reported and
+is not re-added to these reruns. This continuation reran targeted suites only.
+
+### Files changed in the continuation
+
+- [package.json](./package.json)
+- [src/app/admin/dashboard/page.tsx](./src/app/admin/dashboard/page.tsx)
+- [src/app/admin/orders/[id]/page.tsx](./src/app/admin/orders/[id]/page.tsx)
+- [src/app/buyer/orders/[id]/page.tsx](./src/app/buyer/orders/[id]/page.tsx)
+- [src/components/logistics/location-picker.tsx](./src/components/logistics/location-picker.tsx)
+- [src/components/shared/footer.tsx](./src/components/shared/footer.tsx)
+- [src/contexts/LanguageContext.tsx](./src/contexts/LanguageContext.tsx)
+- [src/lib/logistics/historical-route.ts](./src/lib/logistics/historical-route.ts)
+- [scripts/historical-route.test.mjs](./scripts/historical-route.test.mjs)
+- [FINAL_FUNCTIONAL_TEST_REPORT.md](./FINAL_FUNCTIONAL_TEST_REPORT.md)
+
+No migration was changed or applied. No password was reset and no hosted
+business record was created, modified, or deleted.
+
+### Remaining readiness gaps
+
+- **Authenticated browser testing remains BLOCKED**: Farmer1, Buyer1, Admin,
+  and Buyer2 dashboard rendering, forms, maps, refresh/logout, and Buyer2
+  cross-buyer denial have not been independently exercised in the browser.
+- **Farmer profile edits, buyer delivery-location edits, registration writes,
+  verification-point CRUD, rejection-resolution, notification mutations, and
+  new order placement** remain untested in this continuation; no records were
+  changed to force these scenarios.
+- **YOLO model quality remains a limitation**: previous sample observations
+  include supported-class misses/misclassification. No representative
+  held-out labelled evaluation or quality metric was produced.
+- **Storage remains public for product images**; no privacy claim is made for
+  historical product images. Consignment evidence uses the existing protected
+  evidence flow.
+- **RAG + Gemini integration has not started.**
+
+**Updated overall verdict: CONDITIONALLY READY for continued development; not
+fully signed off for authenticated role-wise browser functionality.**
+
+## Latest UI/UX Continuation
+
+This continuation completed the targeted public-navigation, verification-map,
+dashboard, route-map, and saved-route improvements. It did not repeat the prior
+hosted database audit, authenticated account recovery, or the previously
+reported 54-test run.
+
+| Feature | Role | Expected behavior | Actual behavior | Status |
+|---|---|---|---|---|
+| Public landing and marketplace summary | Public | Show truthful marketplace entry points, supply-chain flow, and current listing information | Production browser showed the illustrative supply-chain network with its disclaimer, all workflow sections, and live inventory summary: 11 available listings from 3 suppliers. No sample order volumes, savings, or predictions were presented as live data. | PASS (browser) |
+| Public navigation anchors | Public | Farmer, workflow, market-insights, and about links resolve to existing sections | Desktop/mobile navigation and footer destinations point to `for-farmers`, `how-it-works`, `market-insights`, and `about-us`; all four section IDs exist. | PASS (browser inspection) |
+| Mobile and desktop layout | Public | Navigation remains usable without horizontal page overflow | At 390px mobile viewport, document client/scroll widths were both 384px; mobile menu showed the public section links. At 1440px, client/scroll widths were both 1434px and the desktop dock was visible. | PASS (browser) |
+| Redundant farmer CTA | Public | Retain marketplace and farmer navigation while removing only the redundant “Sell Your Produce” CTA | Footer “Sell Your Produce” button is absent; the For Farmers section, Producer Portal, and registration entry points remain available. | PASS (browser) |
+| Public browser errors | Public | No unexpected console errors or failed requests on the tested page | Production-page reload captured 0 console errors and 0 failed requests. | PASS (browser) |
+| Verification-point location input | Administrator | Address search must not submit the enclosing registration form; selecting a location must discard stale search results | LocationPicker no longer renders a nested form; search Enter is handled, all picker buttons are explicitly non-submit, and map/device selection clears stale suggestions. Regression test parses the TSX structure. The authenticated verification-point screen was not exercised. | PASS (targeted regression); authenticated UI BLOCKED |
+| Farmer action summary | Farmer | Show live pending, preparing, and ready-for-pickup allocations | Dashboard counts are computed from the authenticated `/api/orders` response and link to order management. No authenticated dashboard rendering was available. | Implemented; browser BLOCKED |
+| Buyer order progress | Buyer | Show live saved order counts and clearly gate delivery confirmation | Dashboard status counts derive from returned buyer orders; in-transit details link to the order page and explicitly advise confirmation only after physical arrival. No authenticated dashboard rendering was available. | Implemented; browser BLOCKED |
+| Route map stop presentation | Buyer/Admin | Distinguish pickups, deliveries, and verification stops; expose route order and location details | Map markers use distinct colors; exact shared coordinates are grouped without shifting locations; popups show grouped stop details; keyboard-accessible marker titles and an interactive ordered list focus stops; invalid coordinates show an actionable error. No authenticated route map was opened. | PASS (targeted regression/build); runtime map BLOCKED |
+| Historical delivery details | Buyer | Show saved dispatch time, route-based ETA/remaining estimate and verification snapshot without recalculating | Buyer details validate route shape/coordinates and accept only `historical: true`; display saved ETA and remaining time, report unavailable snapshots without reconstruction, and label verification as an application record rather than proof of a real-world inspection. Route-fetch errors remain separate from the order request. | PASS (regression/type/build); authenticated page BLOCKED |
+
+### Latest validation
+
+| Check | Result |
+|---|---|
+| `npm run test:logistics` | 18 passed, 0 failed (includes historical-route, nested-form, and route-map regressions) |
+| `npm run test:auth-login` | 7 passed, 0 failed |
+| `npx tsc --noEmit` | PASS |
+| ESLint on all directly changed application, dashboard, logistics, footer, language, and test files | PASS |
+| `npm run build` | PASS; production build completed |
+| Production browser at 390px and 1440px | PASS for tested public page and navigation |
+
+The earlier 54-test result remains a prior result and is not added to these
+targeted reruns. The current reruns overlap existing auth/logistics tests and
+are reported separately.
+
+### Latest changes and safety boundaries
+
+Changed in this continuation: `src/app/page.tsx`,
+`src/app/buyer/dashboard/page.tsx`, `src/app/farmer/dashboard/page.tsx`,
+`src/app/buyer/orders/[id]/page.tsx`,
+`src/components/logistics/location-picker.tsx`,
+`src/components/logistics/route-map.tsx`, `src/components/shared/footer.tsx`,
+`src/app/globals.css`, `src/contexts/LanguageContext.tsx`,
+`src/lib/logistics/historical-route.ts`, `scripts/logistics.test.mjs`, and
+`scripts/historical-route.test.mjs`. The complete working-tree file list is in
+`MASTER_CORE_COMPLETION_REPORT.md`.
+
+No migrations were changed/applied, no hosted records or passwords were
+changed, no new orders were created, and RAG + Gemini work has not started.
+Historical product images remain in the public bucket; this continuation does
+not claim they are private. The prior YOLO sample limitations remain; no new
+model evaluation or metric is claimed.
+
+### Final readiness after this continuation
+
+**CONDITIONALLY READY to continue core development; authenticated role-wise
+functional sign-off remains BLOCKED.** The public page and tested navigation
+passed in a production browser, and targeted source tests, typecheck, lint,
+and production build passed. Farmer/Buyer/Admin authenticated screens,
+interactive route-map rendering, Buyer2 cross-buyer denial, and the remaining
+write workflows still require real authorized browser sessions and safe test
+data before they can be marked passed.

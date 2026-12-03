@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import L from 'leaflet'
-import { MapContainer, Marker, Popup, Polyline, TileLayer, useMap } from 'react-leaflet'
+import { MapContainer, Marker, Popup, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import type { RouteCoordinates, RouteStop } from '@/lib/logistics/route'
 import { getMapTileConfiguration } from '@/lib/logistics/map-tiles'
 
@@ -17,6 +17,12 @@ interface RouteMapProps {
   stops: RouteStop[]
   routeGeometry: RouteCoordinates[] | null
   verificationPoint?: VerificationMapPoint | null
+}
+
+interface RouteStopGroup {
+  key: string
+  stops: RouteStop[]
+  location: RouteCoordinates
 }
 
 function FitRoute({ bounds }: { bounds: L.LatLngBoundsExpression }) {
@@ -34,6 +40,14 @@ function FitRoute({ bounds }: { bounds: L.LatLngBoundsExpression }) {
       observer.disconnect()
     }
   }, [bounds, map])
+  return null
+}
+
+function FocusSelectedStop({ location }: { location: RouteCoordinates | null }) {
+  const map = useMap()
+  useEffect(() => {
+    if (location) map.flyTo([location.lat, location.lng], Math.max(map.getZoom(), 13), { duration: 0.35 })
+  }, [location, map])
   return null
 }
 
@@ -56,19 +70,19 @@ function MapControls({ bounds }: { bounds: L.LatLngBoundsExpression }) {
   )
 }
 
-function stopIcon(label: string, kind: 'pickup' | 'delivery' | 'verification') {
-  const color = kind === 'delivery' ? '#047857' : kind === 'verification' ? '#b45309' : '#166534'
+function stopIcon(label: string, kind: 'pickup' | 'delivery' | 'verification' | 'combined', selected: boolean) {
   return L.divIcon({
     className: 'route-map-marker',
-    html: `<span style="background:${color}">${label}</span>`,
-    iconSize: [30, 30],
-    iconAnchor: [15, 15],
+    html: `<span class="route-network-marker route-network-marker--${kind}${selected ? ' route-network-marker--selected' : ''}" aria-hidden="true"><span class="route-network-marker__dot"></span><span class="route-network-marker__label">${label}</span></span>`,
+    iconSize: [42, 42],
+    iconAnchor: [21, 21],
   })
 }
 
 export function RouteMap({ stops, routeGeometry, verificationPoint }: RouteMapProps) {
   const [tileError, setTileError] = useState(false)
   const [tileRetryKey, setTileRetryKey] = useState(0)
+  const [selectedStopKey, setSelectedStopKey] = useState<string | null>(null)
   const tileConfiguration = getMapTileConfiguration()
   const verificationStopIsPresent = stops.some((stop) => stop.type === 'verification')
   const coordinates = useMemo(() => [
@@ -103,8 +117,33 @@ export function RouteMap({ stops, routeGeometry, verificationPoint }: RouteMapPr
   const routePositions = routeGeometry && routeGeometry.length > 1
     ? routeGeometry.map(({ lat, lng }) => [lat, lng] as L.LatLngTuple)
     : routeStops.map((stop) => [stop.location.lat, stop.location.lng] as L.LatLngTuple)
+  const stopGroups = useMemo(() => {
+    const groups = new Map<string, RouteStopGroup>()
+    routeStops.forEach((stop) => {
+      const locationKey = `${stop.location.lat}:${stop.location.lng}`
+      const existing = groups.get(locationKey)
+      if (existing) {
+        existing.stops.push(stop)
+      } else {
+        groups.set(locationKey, { key: locationKey, stops: [stop], location: stop.location })
+      }
+    })
+    return Array.from(groups.values())
+  }, [routeStops])
+  const selectedStop = routeStops.find((stop) =>
+    `${stop.type}:${stop.sequence}:${stop.farmer_id || stop.buyer_id || stop.verification_point_id || ''}` === selectedStopKey,
+  )
+  const hasValidCoordinates = coordinates.every(({ lat, lng }) =>
+    Number.isFinite(lat) && lat >= -90 && lat <= 90
+    && Number.isFinite(lng) && lng >= -180 && lng <= 180,
+  )
 
-  if (stops.length === 0 || coordinates.length === 0 || !bounds.isValid()) return null
+  if (stops.length === 0) {
+    return <p role="status" className="rounded-lg border border-border p-4 text-sm text-muted-foreground">No route stops are available for this order.</p>
+  }
+  if (!hasValidCoordinates || coordinates.length === 0 || !bounds.isValid()) {
+    return <p role="alert" className="rounded-lg border border-warning/40 bg-warning/5 p-4 text-sm text-foreground">Route coordinates are missing or invalid. Review the saved order and location records before planning this route.</p>
+  }
 
   return (
     <div className="min-w-0 space-y-2">
@@ -125,6 +164,7 @@ export function RouteMap({ stops, routeGeometry, verificationPoint }: RouteMapPr
               tileerror: () => setTileError(true),
             }}
           />
+          <FocusSelectedStop location={selectedStop?.location ?? null} />
           <Polyline
             positions={routePositions}
             pathOptions={{
@@ -134,34 +174,73 @@ export function RouteMap({ stops, routeGeometry, verificationPoint }: RouteMapPr
               dashArray: routeGeometry?.length ? undefined : '9 8',
             }}
           />
-          {routeStops.map((stop) => (
+          {stopGroups.map((group) => {
+            const primaryStop = group.stops[0]
+            const kind = group.stops.length > 1 ? 'combined' : primaryStop.type
+            const label = group.stops.length > 1
+              ? String(group.stops.length)
+              : primaryStop.type === 'verification'
+                ? 'V'
+                : primaryStop.type === 'delivery' ? 'D' : String(primaryStop.sequence)
+            const title = group.stops.map((stop) =>
+              stop.type === 'pickup' ? `${stop.sequence}. Farmer pickup: ${stop.farmer_name || 'Farmer'}`
+                : stop.type === 'verification' ? `Physical verification: ${stop.verification_point_name || 'Location'}`
+                  : `${stop.sequence}. Buyer delivery: ${stop.buyer_name || 'Buyer'}`,
+            ).join(' and ')
+            const groupIsSelected = group.stops.some((stop) =>
+              `${stop.type}:${stop.sequence}:${stop.farmer_id || stop.buyer_id || stop.verification_point_id || ''}` === selectedStopKey,
+            )
+            return (
             <Marker
-              key={`${stop.type}-${stop.sequence}-${stop.farmer_id || stop.buyer_id || stop.verification_point_name || 'verification'}`}
-              position={[stop.location.lat, stop.location.lng]}
-              icon={stopIcon(
-                stop.type === 'verification' ? 'V' : stop.type === 'delivery' ? 'D' : String(stop.sequence),
-                stop.type,
-              )}
+              key={group.key}
+              position={[group.location.lat, group.location.lng]}
+              icon={stopIcon(label, kind, groupIsSelected)}
+              title={title}
+              alt={title}
+              keyboard
+              riseOnHover
+              eventHandlers={{
+                click: () => setSelectedStopKey(
+                  `${primaryStop.type}:${primaryStop.sequence}:${primaryStop.farmer_id || primaryStop.buyer_id || primaryStop.verification_point_id || ''}`,
+                ),
+              }}
             >
               <Popup>
-                <strong>
-                  {stop.type === 'pickup' ? `${stop.sequence}. Farmer pickup`
-                    : stop.type === 'verification' ? 'Physical verification center'
-                      : `${stop.sequence}. Buyer delivery`}
-                </strong>
-                <br />
-                {stop.type === 'pickup' ? stop.farmer_name : stop.type === 'verification' ? stop.verification_point_name : stop.buyer_name}
-                <br />
-                {stop.address || 'Address not provided'}
-                <br />
-                {stop.location.lat.toFixed(5)}, {stop.location.lng.toFixed(5)}
+                <div className="max-w-72 space-y-3">
+                  {group.stops.map((stop) => (
+                    <div key={`${stop.type}:${stop.sequence}:${stop.farmer_id || stop.buyer_id || stop.verification_point_id || ''}`}>
+                      <strong>
+                        {stop.type === 'pickup' ? `${stop.sequence}. Farmer pickup`
+                          : stop.type === 'verification' ? 'Physical verification stop'
+                            : `${stop.sequence}. Buyer delivery`}
+                      </strong>
+                      <p className="mt-1">{stop.type === 'pickup' ? stop.farmer_name : stop.type === 'verification' ? stop.verification_point_name || 'Verification location' : stop.buyer_name}</p>
+                      <p>{stop.address || 'Address unavailable'}</p>
+                      <p className="font-mono text-xs">{stop.location.lat.toFixed(5)}, {stop.location.lng.toFixed(5)}</p>
+                      {stop.products.length > 0 && (
+                        <ul className="mt-1 list-disc pl-4">
+                          {stop.products.map((product, index) => (
+                            <li key={`${product.product_name}-${product.variety || ''}-${index}`}>
+                              {product.product_name}{product.variety ? ` (${product.variety})` : ''}: {product.quantity.toLocaleString()} {product.unit}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </Popup>
+              <Tooltip direction="top" offset={[0, -18]}>{title}</Tooltip>
             </Marker>
-          ))}
+            )
+          })}
           {verificationPoint && !verificationStopIsPresent && routeStops === stops && (
             <Marker
               position={[verificationPoint.location.lat, verificationPoint.location.lng]}
-              icon={stopIcon('V', 'verification')}
+              icon={stopIcon('V', 'verification', false)}
+              title={`Verification point: ${verificationPoint.name}`}
+              alt={`Verification point: ${verificationPoint.name}`}
+              keyboard
             >
               <Popup>
                 <strong>Physical verification</strong>
@@ -192,11 +271,49 @@ export function RouteMap({ stops, routeGeometry, verificationPoint }: RouteMapPr
         )}
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Route legend">
-        <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-green-700" /> Numbered farmer pickups</span>
-        <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-emerald-700" /> Buyer delivery</span>
-        {verificationPoint && <span><span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-700" /> Verification point</span>}
-        <span>{routeGeometry && routeGeometry.length > 1 ? 'OSRM road geometry' : 'Haversine straight-line fallback'}</span>
+        <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-lime-600" /> Farmer pickup</span>
+        <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-teal-500" /> Buyer delivery</span>
+        {routeStops.some((stop) => stop.type === 'verification') && <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-amber-500" /> Verification point</span>}
+        {routeStops.some((stop) => stop.type === 'pickup' && routeStops.some((candidate) =>
+          candidate.type === 'verification'
+          && candidate.location.lat === stop.location.lat
+          && candidate.location.lng === stop.location.lng,
+        )) && <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-gradient-to-r from-lime-600 to-amber-500" /> Shared pickup and verification location</span>}
+        <span>{routeGeometry && routeGeometry.length > 1 ? 'OSRM road geometry' : 'Approximate straight-line route'}</span>
       </div>
+      <ol className="space-y-2 rounded-lg border border-border bg-card-bg p-3" aria-label="Ordered route stops">
+        {routeStops.map((stop, index) => (
+          <li key={`${stop.type}-${stop.sequence}-${index}`} className="text-sm">
+            <button
+              type="button"
+              onClick={() => setSelectedStopKey(`${stop.type}:${stop.sequence}:${stop.farmer_id || stop.buyer_id || stop.verification_point_id || ''}`)}
+              aria-pressed={selectedStopKey === `${stop.type}:${stop.sequence}:${stop.farmer_id || stop.buyer_id || stop.verification_point_id || ''}`}
+              className="flex w-full items-start gap-3 rounded-md p-2 text-left transition hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-bold ${
+              stop.type === 'verification' ? 'border-amber-500 bg-amber-600 text-white'
+                : stop.type === 'delivery' ? 'border-teal-500 bg-teal-600 text-white'
+                  : 'border-lime-600 bg-lime-700 text-white'
+            }`}>
+              {stop.type === 'verification' ? 'V' : stop.type === 'delivery' ? 'D' : stop.sequence}
+            </span>
+            <span className="min-w-0">
+              <span className="block font-semibold text-foreground">
+                {stop.type === 'pickup' ? stop.farmer_name || 'Farmer pickup'
+                  : stop.type === 'verification' ? stop.verification_point_name || 'Physical verification'
+                    : stop.buyer_name || 'Buyer delivery'}
+              </span>
+              <span className="block text-xs text-muted-foreground">{stop.address || 'Historical address unavailable'}</span>
+              {stop.products.length > 0 && (
+                <span className="block text-xs text-muted-foreground">
+                  {stop.products.map((product) => `${product.product_name}: ${product.quantity} ${product.unit}`).join(' · ')}
+                </span>
+              )}
+            </span>
+            </button>
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }

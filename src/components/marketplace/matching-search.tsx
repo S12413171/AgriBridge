@@ -1,24 +1,49 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, Input, Button, Alert, LoadingSpinner } from '../ui'
 import { MatchingCriteria, MatchingResult, SupplierMatch } from '@/services/matching'
 import { MatchingResults } from './matching-results'
 import { Sparkles, RotateCcw, MapPin, DollarSign, Star, SlidersHorizontal } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { ProcurementLocation } from './procurement-location'
+import type { RouteCoordinates } from '@/lib/logistics/route'
 
 interface MatchingSearchProps {
   availableProducts: Array<{ name: string; unit: string }>
   inventoryLoading: boolean
   inventoryError: boolean
+  isAuthenticatedBuyer: boolean
   onOrderPlacement?: (combination: SupplierMatch[]) => void
   showFullResults?: boolean
+}
+
+function validCoordinates(value: RouteCoordinates | null): value is RouteCoordinates {
+  return value !== null
+    && Number.isFinite(value.lat) && value.lat >= -90 && value.lat <= 90
+    && Number.isFinite(value.lng) && value.lng >= -180 && value.lng <= 180
+}
+
+function getProfileLocation(payload: unknown): { coordinates: RouteCoordinates | null; address: string } {
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+    return { coordinates: null, address: '' }
+  }
+  const profile = payload as Record<string, unknown>
+  const latitude = profile.location_lat
+  const longitude = profile.location_lng
+  const lat = latitude === null || latitude === undefined || latitude === '' ? NaN : Number(latitude)
+  const lng = longitude === null || longitude === undefined || longitude === '' ? NaN : Number(longitude)
+  return {
+    coordinates: validCoordinates({ lat, lng }) ? { lat, lng } : null,
+    address: typeof profile.address === 'string' ? profile.address.trim() : '',
+  }
 }
 
 export function MatchingSearch({
   availableProducts,
   inventoryLoading,
   inventoryError,
+  isAuthenticatedBuyer,
   onOrderPlacement,
   showFullResults = true,
 }: MatchingSearchProps) {
@@ -32,11 +57,76 @@ export function MatchingSearch({
     quality_preference: 'any',
     max_distance: undefined,
   })
+  const [buyerLocation, setBuyerLocation] = useState<RouteCoordinates | null>(null)
+  const [savedProfileLocation, setSavedProfileLocation] = useState<RouteCoordinates | null>(null)
+  const [locationAddress, setLocationAddress] = useState('')
+  const [savedProfileAddress, setSavedProfileAddress] = useState('')
+  const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null)
+  const [locationError, setLocationError] = useState('')
   const [buyerLatitude, setBuyerLatitude] = useState('')
   const [buyerLongitude, setBuyerLongitude] = useState('')
   const [result, setResult] = useState<MatchingResult | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const locationTouched = useRef(false)
+
+  useEffect(() => {
+    if (!isAuthenticatedBuyer) return
+    let active = true
+    const loadBuyerLocation = async () => {
+      try {
+        const response = await fetch('/api/profile/buyer')
+        if (!response.ok) throw new Error(`Buyer profile location request failed (${response.status}).`)
+        const profile = getProfileLocation(await response.json())
+        if (!active) return
+        setSavedProfileLocation(profile.coordinates)
+        setSavedProfileAddress(profile.address)
+        if (!locationTouched.current) {
+          setBuyerLocation(profile.coordinates)
+          setLocationAddress(profile.address)
+          setBuyerLatitude(profile.coordinates ? String(profile.coordinates.lat) : '')
+          setBuyerLongitude(profile.coordinates ? String(profile.coordinates.lng) : '')
+        }
+        setLocationError('')
+      } catch (profileError: unknown) {
+        if (!active) return
+        console.error('Marketplace matcher could not load the saved buyer location:', {
+          message: profileError instanceof Error ? profileError.message : 'Unknown profile location error',
+        })
+        setLocationError('Your saved profile location could not be loaded. Select a procurement location below.')
+      }
+    }
+    void loadBuyerLocation()
+    return () => {
+      active = false
+    }
+  }, [isAuthenticatedBuyer])
+
+  const updateSelectedLocation = (coordinates: RouteCoordinates) => {
+    locationTouched.current = true
+    setBuyerLocation(coordinates)
+    setBuyerLatitude(String(coordinates.lat))
+    setBuyerLongitude(String(coordinates.lng))
+    setLocationAddress('')
+    setLocationError('')
+  }
+
+  const updateManualLocation = (latitude: string, longitude: string) => {
+    locationTouched.current = true
+    setBuyerLatitude(latitude)
+    setBuyerLongitude(longitude)
+    setLocationAddress('')
+    setLocationAccuracy(null)
+    const lat = latitude.trim() === '' ? NaN : Number(latitude)
+    const lng = longitude.trim() === '' ? NaN : Number(longitude)
+    const coordinates = { lat, lng }
+    if (validCoordinates(coordinates)) {
+      setBuyerLocation(coordinates)
+      setLocationError('')
+    } else {
+      setBuyerLocation(null)
+    }
+  }
 
   const qualityOptions = [
     { value: 'any', label: 'Any Quality' },
@@ -58,13 +148,14 @@ export function MatchingSearch({
       setError(t('matching.invalid_criteria'))
       return
     }
-    const hasLatitude = buyerLatitude.trim() !== ''
-    const hasLongitude = buyerLongitude.trim() !== ''
-    if (hasLatitude !== hasLongitude) {
+    const hasAnyManualCoordinate = buyerLatitude.trim() !== '' || buyerLongitude.trim() !== ''
+    if ((hasAnyManualCoordinate && !validCoordinates(buyerLocation))
+      || (criteria.max_distance !== undefined && !validCoordinates(buyerLocation))) {
       setError(t('matching.location_coordinates_required'))
       return
     }
-    if (criteria.max_distance !== undefined && !hasLatitude) {
+    if (criteria.max_distance !== undefined
+      && (!Number.isFinite(criteria.max_distance) || criteria.max_distance < 0)) {
       setError(t('matching.location_coordinates_required'))
       return
     }
@@ -79,9 +170,7 @@ export function MatchingSearch({
         unit: criteria.unit,
         required_quantity: criteria.required_quantity,
         max_price: criteria.max_price,
-        buyer_location: hasLatitude
-          ? { lat: Number(buyerLatitude), lng: Number(buyerLongitude) }
-          : undefined,
+        buyer_location: buyerLocation ?? undefined,
         availability_date: criteria.availability_date,
         quality_preference: criteria.quality_preference as MatchingCriteria['quality_preference'],
         max_distance: criteria.max_distance,
@@ -123,8 +212,13 @@ export function MatchingSearch({
       quality_preference: 'any',
       max_distance: undefined,
     })
-    setBuyerLatitude('')
-    setBuyerLongitude('')
+    locationTouched.current = false
+    setBuyerLocation(savedProfileLocation)
+    setLocationAddress(savedProfileAddress)
+    setLocationAccuracy(null)
+    setLocationError('')
+    setBuyerLatitude(savedProfileLocation ? String(savedProfileLocation.lat) : '')
+    setBuyerLongitude(savedProfileLocation ? String(savedProfileLocation.lng) : '')
     setError('')
     setResult(null)
   }
@@ -233,41 +327,14 @@ export function MatchingSearch({
                 </label>
                 <Input
                   type="number"
-                  value={criteria.max_distance || ''}
-                  onChange={(e) => setCriteria({ ...criteria, max_distance: parseFloat(e.target.value) || undefined })}
+                  min="0"
+                  step="any"
+                  value={criteria.max_distance ?? ''}
+                  onChange={(e) => setCriteria({
+                    ...criteria,
+                    max_distance: e.target.value.trim() === '' ? undefined : Number(e.target.value),
+                  })}
                   placeholder={t('matching.optional_radius')}
-                />
-              </div>
-
-              <div>
-                <label className="flex items-center gap-1 text-xs font-semibold text-neutral-600 dark:text-neutral-400 mb-2">
-                  <MapPin className="w-3.5 h-3.5 text-neutral-400" />
-                  {t('matching.buyer_latitude')}
-                </label>
-                <Input
-                  type="number"
-                  min="-90"
-                  max="90"
-                  step="any"
-                  value={buyerLatitude}
-                  onChange={event => setBuyerLatitude(event.target.value)}
-                  placeholder={t('matching.optional_coordinate')}
-                />
-              </div>
-
-              <div>
-                <label className="flex items-center gap-1 text-xs font-semibold text-neutral-600 dark:text-neutral-400 mb-2">
-                  <MapPin className="w-3.5 h-3.5 text-neutral-400" />
-                  {t('matching.buyer_longitude')}
-                </label>
-                <Input
-                  type="number"
-                  min="-180"
-                  max="180"
-                  step="any"
-                  value={buyerLongitude}
-                  onChange={event => setBuyerLongitude(event.target.value)}
-                  placeholder={t('matching.optional_coordinate')}
                 />
               </div>
 
@@ -287,6 +354,28 @@ export function MatchingSearch({
                 </select>
               </div>
             </div>
+
+            <ProcurementLocation
+              value={buyerLocation}
+              address={locationAddress}
+              accuracyMeters={locationAccuracy}
+              latitude={buyerLatitude}
+              longitude={buyerLongitude}
+              error={locationError}
+              onChange={updateSelectedLocation}
+              onAddressChange={setLocationAddress}
+              onAccuracyChange={setLocationAccuracy}
+              onManualCoordinatesChange={updateManualLocation}
+              onClear={() => {
+                locationTouched.current = true
+                setBuyerLocation(null)
+                setBuyerLatitude('')
+                setBuyerLongitude('')
+                setLocationAddress('')
+                setLocationAccuracy(null)
+                setLocationError('')
+              }}
+            />
 
             {/* 6 Established Factors Transparency Note */}
             <div className="p-3.5 rounded-lg bg-neutral-50 dark:bg-card-bg/60 border border-border text-xs text-neutral-600 dark:text-neutral-400 flex flex-wrap items-center gap-x-4 gap-y-2">

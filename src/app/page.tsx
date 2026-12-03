@@ -1,8 +1,9 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { useRouter } from 'next/navigation'
 import {
   Layers,
   CheckCircle2,
@@ -21,16 +22,74 @@ import {
 } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { getCommodityImage, getCommodityAlt } from '@/lib/commodities'
+import {
+  getProductAvailability,
+  getMarketplaceImageUrl,
+  parseMarketplaceProducts,
+  type MarketplaceProduct,
+} from '@/lib/marketplace/catalog'
 import { MarketInsights } from '@/components/marketplace/market-insights'
 import { TextEffect } from '@/components/motion-primitives/text-effect'
 import { Reveal, StaggerContainer, StaggerItem, MotionCard } from '@/components/motion'
+import { useAuth } from '@/hooks/useAuth'
+import { roleDashboardPath } from '@/lib/auth/paths'
 
 export default function Home() {
+  const router = useRouter()
   const { t } = useLanguage()
+  const { user, loading } = useAuth()
+  const [listings, setListings] = useState<MarketplaceProduct[] | null>(null)
+  const [listingsLoading, setListingsLoading] = useState(true)
+  const [listingsError, setListingsError] = useState('')
+  const [listingsRefreshKey, setListingsRefreshKey] = useState(0)
 
   // Interactive Simulator State for Canonical SIH Demonstration Card
   const [simState, setSimState] = useState<'idle' | 'processing' | 'completed'>('idle')
   const [activeCategory, setActiveCategory] = useState<string>('all')
+
+  const loadPublicListings = useCallback(async (signal: AbortSignal) => {
+    try {
+      const response = await fetch('/api/inventory', { signal, cache: 'no-store' })
+      const payload: unknown = await response.json().catch(() => null)
+      if (!response.ok) {
+        const message = typeof payload === 'object' && payload !== null
+          && 'error' in payload && typeof payload.error === 'string'
+          ? payload.error
+          : 'Current marketplace listings are temporarily unavailable.'
+        throw new Error(message)
+      }
+      setListings(parseMarketplaceProducts(payload))
+      setListingsError('')
+    } catch (error) {
+      if (signal.aborted) return
+      setListingsError(error instanceof Error ? error.message : 'Current marketplace listings are temporarily unavailable.')
+      setListings(null)
+    } finally {
+      if (!signal.aborted) setListingsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!loading && user) router.replace(roleDashboardPath(user.role))
+  }, [loading, router, user])
+
+  useEffect(() => {
+    if (loading || user) return
+    const controller = new AbortController()
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) return loadPublicListings(controller.signal)
+    })
+    return () => controller.abort()
+  }, [listingsRefreshKey, loadPublicListings, loading, user])
+
+  const availableListings = useMemo(
+    () => (listings ?? []).filter((listing) => getProductAvailability(listing) === 'available'),
+    [listings],
+  )
+  const availableSupplierCount = useMemo(
+    () => new Set(availableListings.map((listing) => listing.farmer_id)).size,
+    [availableListings],
+  )
 
   const handleSimulate = () => {
     if (simState === 'processing') return
@@ -96,6 +155,10 @@ export default function Home() {
   const filteredCrops = activeCategory === 'all'
     ? demoCrops
     : demoCrops.filter(c => c.category === activeCategory)
+
+  if (loading || user) {
+    return <main className="min-h-[60vh] bg-background" aria-label="Opening your workspace" />
+  }
 
   return (
     <div className="flex flex-col bg-background text-foreground transition-colors duration-200">
@@ -213,12 +276,12 @@ export default function Home() {
                           {t('calc.title')}
                         </h3>
                         <p className="text-[10px] text-emerald-300 font-mono">
-                          {t('calc.badge')} • PO #ORD-8812
+                          Illustrative example • not a live order
                         </p>
                       </div>
                     </div>
                     <span className="text-[11px] bg-emerald-500/20 px-2 py-0.5 rounded font-mono text-emerald-200 border border-emerald-400/30 font-bold">
-                      -15.0% SAVINGS
+                      15% EXAMPLE SAVINGS
                     </span>
                   </div>
 
@@ -297,7 +360,7 @@ export default function Home() {
                   {t('market_prev.subtitle')}
                 </p>
                 <p className="mt-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                  Illustrative sample listings only — not live marketplace inventory.
+                  Illustrative references only — sample growers, locations, grades, quantities, prices and harvest dates are not live listings or verification results.
                 </p>
               </div>
 
@@ -400,7 +463,7 @@ export default function Home() {
                     href="/marketplace"
                     className="mt-4 w-full block text-center py-2 rounded-custom bg-neutral-100 dark:bg-neutral-100 hover:bg-forest-900 hover:text-white dark:hover:bg-card-hover text-foreground text-xs font-semibold transition duration-150 active:scale-[0.98]"
                   >
-                    View Details & Buy →
+                    See live listings →
                   </Link>
                 </MotionCard>
               </StaggerItem>
@@ -411,17 +474,130 @@ export default function Home() {
           <Reveal delay={0.15}>
             <div className="mt-7 flex flex-col sm:flex-row items-center justify-between p-4 rounded-custom bg-[#fafaf8] dark:bg-[#1e2a21]/40 border border-border gap-3">
               <span className="text-xs text-neutral-600 dark:text-[#9ea8a0]">
-                Showing verified demo listings across 24 commodities including newly added Millets.
+                Reference catalog only — these example quantities, growers and prices are not live inventory.
               </span>
               <Link
                 href="/marketplace"
                 className="text-xs font-bold text-forest-900 dark:text-[#8FBF2E] hover:underline flex items-center gap-1 shrink-0"
               >
-                <span>Browse All 24 Marketplace Commodities</span>
+                <span>Browse current marketplace listings</span>
                 <ChevronRight className="w-4 h-4" />
               </Link>
             </div>
           </Reveal>
+
+          <div className="mt-12 border-t border-border pt-8">
+            <Reveal>
+              <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <span className="text-xs font-mono font-bold tracking-widest uppercase text-forest-900 dark:text-[#8FBF2E]">
+                    Live marketplace
+                  </span>
+                  <h3 className="mt-1 font-heading text-xl font-extrabold text-neutral-950 dark:text-[#f4f5f1]">
+                    Current farmer listings
+                  </h3>
+                  <p className="mt-1 max-w-2xl text-xs text-neutral-600 dark:text-[#9ea8a0]">
+                    Live stock and prices from published Supabase listings. Open the marketplace to review and purchase using the actual listing.
+                  </p>
+                </div>
+                <Link
+                  href="/marketplace"
+                  className="text-xs font-bold text-forest-900 dark:text-[#8FBF2E] hover:underline"
+                >
+                  Browse live listings →
+                </Link>
+              </div>
+            </Reveal>
+
+            {listingsError && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-custom border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
+                <p>{listingsError}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setListingsLoading(true)
+                    setListingsRefreshKey((current) => current + 1)
+                  }}
+                  className="font-semibold underline underline-offset-2"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {listingsLoading ? (
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4" aria-label="Loading live marketplace listings">
+                {[0, 1, 2, 3].map((item) => (
+                  <div key={item} className="h-56 animate-pulse rounded-custom border border-border bg-card-bg" />
+                ))}
+              </div>
+            ) : listings && availableListings.length === 0 ? (
+              <p className="rounded-custom border border-dashed border-border p-6 text-center text-sm text-neutral-600 dark:text-[#9ea8a0]">
+                No available farmer listings are published right now.
+              </p>
+            ) : listings ? (
+              <>
+                <p className="mb-4 text-[11px] text-neutral-500 dark:text-[#9ea8a0]">
+                  {availableListings.length} available listings from {availableSupplierCount} suppliers
+                </p>
+                <StaggerContainer className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                  {availableListings.slice(0, 4).map((product) => (
+                    <StaggerItem key={product.id}>
+                      <MotionCard className="flex h-full flex-col justify-between rounded-custom border border-border bg-card-bg p-4 shadow-xs transition duration-200 hover:border-forest-900/40 dark:hover:border-[#8FBF2E]/40">
+                        <div>
+                          <div className="relative mb-3 aspect-[16/10] overflow-hidden rounded-custom border border-border bg-neutral-100">
+                            <Image
+                              src={getMarketplaceImageUrl(product.image_url, getCommodityImage(product.name))}
+                              alt={product.image_url
+                                ? `${product.name} farmer listing`
+                                : getCommodityAlt(product.name, product.quality_grade ?? undefined)}
+                              fill
+                              unoptimized
+                              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                              className="object-cover transition-transform duration-300 hover:scale-105"
+                            />
+                            {!product.image_url && (
+                              <span className="absolute left-2 top-2 rounded bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">
+                                Reference crop image
+                              </span>
+                            )}
+                          </div>
+                          <h4 className="font-heading text-base font-bold text-foreground">
+                            {product.name}{product.variety ? ` — ${product.variety}` : ''}
+                          </h4>
+                          <p className="mt-1 text-[11px] text-neutral-500 dark:text-[#9ea8a0]">
+                            {product.supplier?.name || 'Farmer listing'}
+                          </p>
+                          <div className="mt-3 space-y-1.5 border-t border-border pt-2.5 text-xs">
+                            <div className="flex justify-between gap-2">
+                              <span className="text-neutral-500 dark:text-[#9ea8a0]">Available lot</span>
+                              <span className="font-mono font-bold text-foreground">{product.quantity.toLocaleString()} {product.unit}</span>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <span className="text-neutral-500 dark:text-[#9ea8a0]">Minimum order</span>
+                              <span className="font-mono font-bold text-foreground">{product.min_order_quantity.toLocaleString()} {product.unit}</span>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <span className="text-neutral-500 dark:text-[#9ea8a0]">Current offer</span>
+                              <span className="font-mono font-bold text-forest-900 dark:text-[#8FBF2E]">
+                                ₹{product.price_per_unit.toLocaleString('en-IN')} / {product.unit}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <Link
+                          href="/marketplace"
+                          className="mt-4 block w-full rounded-custom bg-forest-900 py-2 text-center text-xs font-semibold text-white transition hover:bg-forest-800"
+                        >
+                          View live listing
+                        </Link>
+                      </MotionCard>
+                    </StaggerItem>
+                  ))}
+                </StaggerContainer>
+              </>
+            ) : null}
+          </div>
 
         </div>
       </section>
@@ -493,7 +669,7 @@ export default function Home() {
                   </p>
                 </div>
                 <div className="mt-4 pt-2.5 border-t border-border text-[11px] font-semibold text-forest-900 dark:text-[#8FBF2E]">
-                  Verified Buyer Requisition
+                  Buyer Procurement Request
                 </div>
               </MotionCard>
             </StaggerItem>
@@ -579,7 +755,7 @@ export default function Home() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-forest-800 dark:text-[#8FBF2E]" />
-                  <span>Verified 18.21 km route saves ₹436 transit cost</span>
+                  <span>Illustrative 18.21 km route and ₹436 transit-cost example</span>
                 </div>
               </div>
             </Reveal>
@@ -589,7 +765,7 @@ export default function Home() {
                 <div className="flex items-center justify-between pb-3 border-b border-border">
                   <span className="font-bold text-foreground text-sm">{t('calc.title')}</span>
                   <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                    -15.0% Intermediary Savings
+                    15.0% Illustrative Savings
                   </span>
                 </div>
 
@@ -623,7 +799,7 @@ export default function Home() {
                     <div className="p-3 rounded-custom bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-xs flex items-center justify-between">
                       <div className="flex items-center gap-2 text-emerald-900 dark:text-emerald-200 font-semibold">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        <span>Order Consolidated & Verified Dispatched</span>
+                        <span>Illustrative order workflow simulation complete</span>
                       </div>
                       <button onClick={handleResetSim} className="p-1 text-neutral-400 hover:text-foreground">
                         <RotateCcw className="w-3.5 h-3.5" />

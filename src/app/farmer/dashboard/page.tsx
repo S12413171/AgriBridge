@@ -74,11 +74,13 @@ export default function FarmerDashboardPage() {
   const [error, setError] = useState('')
 
   const fetchDashboardData = useCallback(async () => {
+    setError('')
+    setLoading(true)
     try {
       // 1. Fetch live inventory for this farmer
       const [inventoryResponse, ordersResponse] = await Promise.all([
-        fetch('/api/inventory'),
-        fetch('/api/orders'),
+        fetch('/api/inventory', { cache: 'no-store' }),
+        fetch('/api/orders', { cache: 'no-store' }),
       ])
       const [invData, ordersData] = await Promise.all([
         inventoryResponse.json(),
@@ -111,6 +113,8 @@ export default function FarmerDashboardPage() {
       setOrders(ordersData as Order[])
     } catch (err: unknown) {
       console.error('Error fetching farmer dashboard data:', err)
+      setInventory([])
+      setOrders([])
       setError(err instanceof Error ? err.message : 'Failed to load dashboard data')
     } finally {
       setLoading(false)
@@ -175,6 +179,12 @@ export default function FarmerDashboardPage() {
     }
   }, [allocations, inventory])
 
+  const workflowCounts = useMemo(() => ({
+    awaitingConfirmation: allocations.filter((allocation) => allocation.status === 'pending').length,
+    preparing: allocations.filter((allocation) => ['confirmed', 'processing'].includes(allocation.status)).length,
+    readyForPickup: allocations.filter((allocation) => allocation.status === 'ready_for_pickup').length,
+  }), [allocations])
+
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] py-16">
@@ -188,7 +198,12 @@ export default function FarmerDashboardPage() {
     <div className="space-y-8">
       {error && (
         <Alert type="error" onClose={() => setError('')}>
-          {error}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{error}</span>
+            <Button variant="outline" size="sm" onClick={() => void fetchDashboardData()}>
+              Retry
+            </Button>
+          </div>
         </Alert>
       )}
 
@@ -313,6 +328,39 @@ export default function FarmerDashboardPage() {
           </MotionCard>
         </StaggerItem>
       </StaggerContainer>
+
+      <section aria-labelledby="farmer-order-progress" className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 id="farmer-order-progress" className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+              Order actions
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">Counts are based on your returned supplier allocations.</p>
+          </div>
+          <Link href="/farmer/orders" className="text-xs font-semibold text-primary hover:underline">
+            Open order management
+          </Link>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            { label: 'Awaiting your confirmation', count: workflowCounts.awaitingConfirmation, color: 'text-amber-600 dark:text-amber-400' },
+            { label: 'In preparation', count: workflowCounts.preparing, color: 'text-violet-600 dark:text-violet-400' },
+            { label: 'Ready for pickup', count: workflowCounts.readyForPickup, color: 'text-sky-600 dark:text-sky-400' },
+          ].map((item) => (
+            <Link
+              key={item.label}
+              href="/farmer/orders"
+              className="rounded-lg border border-border bg-card-bg p-4 transition hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <span className="block text-xs text-muted-foreground">{item.label}</span>
+              <span className={`mt-1 block text-2xl font-bold tabular-nums ${item.color}`}>
+                {item.count}
+              </span>
+              <span className="mt-1 block text-[11px] text-muted-foreground">Supplier allocations</span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       {/* Operational Shortcuts */}
       <StaggerContainer className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">

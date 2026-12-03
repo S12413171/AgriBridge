@@ -19,9 +19,9 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     if (loading) return
-    if (!user) router.replace('/login')
+    if (!user) router.replace(`/login?next=${encodeURIComponent(pathname || '/buyer/dashboard')}`)
     else if (user.role !== 'buyer') router.replace(user.role === 'admin' ? '/admin/dashboard' : '/farmer/dashboard')
-  }, [loading, router, user])
+  }, [loading, pathname, router, user])
 
   if (loading) return <main className="min-h-screen bg-background p-8 text-foreground">Loading buyer account...</main>
   if (!user || user.role !== 'buyer') return null

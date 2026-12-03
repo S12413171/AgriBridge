@@ -15,6 +15,14 @@ const dispatchMigration = await readFile(
 const routeApi = await readFile(new URL('../src/app/api/ai/route-optimization/route.ts', import.meta.url), 'utf8')
 const dispatchApi = await readFile(new URL('../src/app/api/orders/dispatch/route.ts', import.meta.url), 'utf8')
 const routeMapSource = await readFile(new URL('../src/components/logistics/route-map.tsx', import.meta.url), 'utf8')
+const locationPickerSource = await readFile(
+  new URL('../src/components/logistics/location-picker.tsx', import.meta.url),
+  'utf8',
+)
+const verificationPointsPageSource = await readFile(
+  new URL('../src/app/admin/verification-points/page.tsx', import.meta.url),
+  'utf8',
+)
 const logisticsServerSource = await readFile(new URL('../src/lib/logistics/server.ts', import.meta.url), 'utf8')
 const verificationComponentSource = await readFile(
   new URL('../src/components/logistics/consignment-verification.tsx', import.meta.url),
@@ -273,4 +281,47 @@ test('configures OpenStreetMap-compatible route-map tiles with attribution', () 
   assert.match(routeMapSource, /zoomControl/)
   assert.match(routeMapSource, /fitBounds/)
   assert.match(routeMapSource, /stop\.type === 'verification'/)
+})
+
+test('route map groups exact shared locations and lets users focus accessible stops', () => {
+  assert.match(routeMapSource, /const locationKey = `\$\{stop\.location\.lat\}:\$\{stop\.location\.lng\}`/)
+  assert.match(routeMapSource, /FocusSelectedStop location=\{selectedStop\?\.location \?\? null\}/)
+  assert.match(routeMapSource, /aria-pressed=\{selectedStopKey ===/)
+  assert.match(routeMapSource, /title=\{title\}[\s\S]*alt=\{title\}/)
+  assert.match(routeMapSource, /role="alert"[\s\S]*Route coordinates are missing or invalid/)
+  assert.match(routeMapSource, /routeStops\.some\(\(stop\) => stop\.type === 'pickup'/)
+})
+
+test('location picker is safe inside the verification-point form', () => {
+  const sourceFile = ts.createSourceFile(
+    'location-picker.tsx',
+    locationPickerSource,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  )
+  const forms = []
+  const buttonsWithoutButtonType = []
+  const visit = (node) => {
+    if (ts.isJsxOpeningElement(node) && ts.isIdentifier(node.tagName)) {
+      if (node.tagName.text === 'form') forms.push(node)
+      if (node.tagName.text === 'button') {
+        const typeAttribute = node.attributes.properties.find((attribute) =>
+          ts.isJsxAttribute(attribute)
+          && ts.isIdentifier(attribute.name)
+          && attribute.name.text === 'type',
+        )
+        if (!typeAttribute || typeAttribute.initializer?.text !== 'button') {
+          buttonsWithoutButtonType.push(node)
+        }
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+
+  assert.equal(forms.length, 0, 'LocationPicker must not render a nested form')
+  assert.equal(buttonsWithoutButtonType.length, 0, 'all picker buttons must not submit the parent form')
+  assert.match(locationPickerSource, /event\.key === 'Enter'[\s\S]*event\.preventDefault\(\)[\s\S]*void searchAddress\(\)/)
+  assert.match(verificationPointsPageSource, /<form onSubmit={savePoint}[\s\S]*<LocationPicker/)
 })

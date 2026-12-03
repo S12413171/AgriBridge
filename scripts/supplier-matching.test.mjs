@@ -14,6 +14,13 @@ async function loadTypeScriptModule(path) {
 const normalize = await loadTypeScriptModule('../src/lib/matching/normalize.ts')
 const scoring = await loadTypeScriptModule('../src/services/matching/scoring.ts')
 const matcherSource = await readFile(new URL('../src/services/matching/matcher.ts', import.meta.url), 'utf8')
+const [matchingPage, matchingSearch, procurementLocation, locationPicker, matchingRoute] = await Promise.all([
+  readFile(new URL('../src/app/buyer/matching/page.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/components/marketplace/matching-search.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/components/marketplace/procurement-location.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/components/logistics/location-picker.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/app/api/matching/find-suppliers/route.ts', import.meta.url), 'utf8'),
+])
 
 const cabbageCandidate = (overrides = {}) => ({
   farmer_id: 'farmer-uuid-1',
@@ -116,5 +123,61 @@ test('excludes missing-coordinate suppliers from distance-filtered matches and r
   assert.equal(result.matches.length, 0)
   assert.equal(result.excluded_missing_coordinates, 1)
   assert.match(result.recommendations.join(' '), /valid coordinates are missing/i)
+})
+
+test('distance filtering uses the selected buyer coordinates', () => {
+  const supplier = cabbageCandidate()
+  const nearby = scoring.findMatchingSuppliers(
+    [supplier],
+    {
+      product_name: 'Cabbage',
+      unit: 'kg',
+      required_quantity: 30,
+      max_distance: 1,
+      buyer_location: { lat: supplier.location_lat, lng: supplier.location_lng },
+    },
+  )
+  const distant = scoring.findMatchingSuppliers(
+    [supplier],
+    {
+      product_name: 'Cabbage',
+      unit: 'kg',
+      required_quantity: 30,
+      max_distance: 1,
+      buyer_location: { lat: 20.99, lng: 74.78 },
+    },
+  )
+
+  assert.equal(nearby.matches.length, 1)
+  assert.equal(nearby.matches[0].distance, 0)
+  assert.equal(distant.matches.length, 0)
+})
+
+test('procurement location uses saved buyer coordinates and passes selection to matching', () => {
+  assert.match(matchingPage, /fetch\('\/api\/profile\/buyer'\)/)
+  assert.match(matchingPage, /buyer_location: profileLocation \?\? undefined/)
+  assert.match(matchingPage, /buyer_location: selectedLocation \?\? undefined/)
+  assert.match(matchingPage, /<ProcurementLocation/)
+  assert.match(matchingSearch, /fetch\('\/api\/profile\/buyer'\)/)
+  assert.match(matchingSearch, /isAuthenticatedBuyer/)
+  assert.match(matchingSearch, /buyer_location: buyerLocation \?\? undefined/)
+  assert.match(matchingSearch, /<ProcurementLocation/)
+  assert.match(procurementLocation, /<LocationPicker/)
+  assert.match(procurementLocation, /Select on Map/)
+  assert.match(procurementLocation, /Change Location/)
+  assert.match(procurementLocation, /Clear Location/)
+  assert.match(procurementLocation, /Advanced: enter coordinates manually/)
+  assert.match(matchingRoute, /buyer_location: z\.object/)
+  assert.match(matchingRoute, /criteria\.max_distance === undefined \|\| criteria\.buyer_location !== undefined/)
+  assert.match(locationPicker, /navigator\.geolocation\.getCurrentPosition/)
+  assert.match(locationPicker, /position\.coords\.accuracy/)
+  assert.match(locationPicker, /error\.PERMISSION_DENIED/)
+  assert.match(locationPicker, /error\.TIMEOUT/)
+  assert.match(locationPicker, /Detect My Location/)
+  assert.match(locationPicker, /isGeocodingResult\(payload\) \? \[payload\]/)
+  assert.match(locationPicker, /draggable/)
+  assert.match(locationPicker, /event\.preventDefault\(\)/)
+  assert.doesNotMatch(locationPicker, /<form\b/i)
+  assert.doesNotMatch(locationPicker, /<button(?![^>]*\btype="button")/i)
 })
 
