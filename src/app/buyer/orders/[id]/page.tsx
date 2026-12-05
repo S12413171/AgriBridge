@@ -28,6 +28,7 @@ import { normalizeOrders } from '@/lib/orders/normalize'
 import { cn } from '@/lib/utils'
 import type { OrderRouteEstimate } from '@/lib/logistics/route'
 import { fetchSavedHistoricalRoute } from '@/lib/logistics/historical-route'
+import { TraceabilityPanel } from '@/components/traceability/traceability-panel'
 
 const RouteMap = dynamic(
   () => import('@/components/logistics/route-map').then((module) => module.RouteMap),
@@ -480,6 +481,17 @@ export default function OrderDetailPage() {
           )}
         </CardContent>
       </Card>
+      </Reveal>
+
+      <Reveal delay={0.13}>
+        <Card className="border border-border bg-card-bg shadow-sm">
+          <CardContent className="p-5">
+            <TraceabilityPanel
+              orderId={order.id}
+              title="Order blockchain traceability"
+            />
+          </CardContent>
+        </Card>
       </Reveal>
 
       {/* 4. Batch PO Summary Banner */}

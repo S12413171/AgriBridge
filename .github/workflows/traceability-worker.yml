@@ -1,0 +1,50 @@
+name: Traceability outbox worker
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: traceability-outbox-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  process-outbox:
+    if: ${{ vars.TRACEABILITY_WORKER_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      TRACEABILITY_NETWORK_PROFILE: sepolia
+      TRACEABILITY_RPC_URL: ${{ secrets.TRACEABILITY_RPC_URL }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.TRACEABILITY_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      TRACEABILITY_SIGNER_PRIVATE_KEY: ${{ secrets.TRACEABILITY_SIGNER_PRIVATE_KEY }}
+      TRACEABILITY_REFERENCE_HMAC_KEY: ${{ secrets.TRACEABILITY_REFERENCE_HMAC_KEY }}
+      TRACEABILITY_TESTNET_HOSTED_ACTIVATION: ${{ secrets.TRACEABILITY_TESTNET_HOSTED_ACTIVATION }}
+      TRACEABILITY_CHAIN_ID: "11155111"
+      TRACEABILITY_CONTRACT_ADDRESS: ${{ secrets.TRACEABILITY_CONTRACT_ADDRESS }}
+      TRACEABILITY_DEPLOYMENT_BLOCK: ${{ secrets.TRACEABILITY_DEPLOYMENT_BLOCK }}
+      TRACEABILITY_CONFIRMATIONS: "2"
+      TRACEABILITY_BATCH_SIZE: "5"
+      TRACEABILITY_LEASE_SECONDS: "120"
+      TRACEABILITY_RUN_TIMEOUT_MS: "60000"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: blockchain/package-lock.json
+
+      - name: Install worker dependencies
+        run: npm ci --prefix blockchain
+
+      - name: Process a bounded outbox batch
+        run: npm run worker:outbox --prefix blockchain

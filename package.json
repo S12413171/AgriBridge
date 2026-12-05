@@ -25,9 +25,13 @@
     "test:db:order-concurrency": "node scripts/test-atomic-order-concurrency.mjs",
     "test:security:concurrency": "node scripts/test-order-concurrency.mjs",
     "test:hosted-guard": "node --test scripts/hosted-test-target.test.mjs",
+    "test:traceability": "node --conditions=react-server --import tsx --test scripts/traceability.test.mjs",
+    "test:traceability-scheduler": "node --test scripts/blockchain-worker-scheduler.test.mjs",
     "test:db:security": "node scripts/run-sql-test.mjs security",
     "test:db:seed-idempotency": "node scripts/run-sql-test.mjs seed-idempotency",
-    "test:db:logistics": "node scripts/run-sql-logistics-test.mjs"
+    "test:db:logistics": "node scripts/run-sql-logistics-test.mjs",
+    "traceability:worker": "npm --prefix blockchain run worker:outbox",
+    "test:blockchain-migration": "node --test scripts/blockchain-migration.test.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",

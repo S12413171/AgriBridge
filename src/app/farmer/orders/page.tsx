@@ -12,6 +12,7 @@ import { Order, OrderStatus, formatOrderStatus } from '@/types/orders'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { getCommodityImage, getCommodityAlt } from '@/lib/commodities'
 import { Reveal, StaggerContainer, StaggerItem, MotionCard } from '@/components/motion'
+import { TraceabilityPanel } from '@/components/traceability/traceability-panel'
 
 interface FarmerOrderItemRow {
   order_id: string
@@ -38,6 +39,7 @@ export default function FarmerOrdersPage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null)
+  const [traceOrderId, setTraceOrderId] = useState<string | null>(null)
 
   // Synchronized Fetch from Shared /api/orders endpoint
   const fetchOrders = useCallback(async () => {
@@ -266,6 +268,25 @@ export default function FarmerOrdersPage() {
         </div>
       </Reveal>
 
+      {traceOrderId && (
+        <Reveal>
+          <Card className="border border-border bg-card-bg p-5">
+            <TraceabilityPanel
+              orderId={traceOrderId}
+              title="Selected order blockchain traceability"
+              compact
+            />
+            <button
+              type="button"
+              onClick={() => setTraceOrderId(null)}
+              className="mt-3 text-xs font-semibold text-muted-foreground hover:text-foreground"
+            >
+              Close traceability
+            </button>
+          </Card>
+        </Reveal>
+      )}
+
       {/* Orders Table */}
       <Reveal delay={0.1}>
         <Card className="border border-border bg-card-bg shadow-xs overflow-hidden">
@@ -373,6 +394,14 @@ export default function FarmerOrdersPage() {
                         {/* Real Working Actions for Order Lifecycle Transitions */}
                         <td className="py-3.5 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setTraceOrderId(row.order_id)}
+                              className="text-[11px] h-7 px-2"
+                            >
+                              Traceability
+                            </Button>
                             {row.can_update_status && row.status === 'pending' && (
                               <Button
                                 variant="primary"
@@ -500,6 +529,14 @@ export default function FarmerOrdersPage() {
 
                     {/* Action button */}
                     <div className="flex items-center justify-end pt-1">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setTraceOrderId(row.order_id)}
+                        className="mr-auto text-xs h-8 px-3"
+                      >
+                        Traceability
+                      </Button>
                       {row.can_update_status && row.status === 'pending' && (
                         <Button
                           variant="primary"

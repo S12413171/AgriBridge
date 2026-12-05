@@ -13,6 +13,7 @@ import { QualityAssessment } from '@/components/quality/quality-assessment'
 import { normalizeCropName, mapDetectedVegetableToCrop, assessmentCropMatches } from '@/lib/crops'
 import { takeQualityHandoff, type QualityHandoff } from '@/lib/quality/handoff'
 import type { QualityAssessmentResult } from '@/types/quality'
+import { TraceabilityPanel } from '@/components/traceability/traceability-panel'
 
 const CROP_OPTIONS = [
   'Tomatoes', 'Onions', 'Potatoes', 'Wheat', 'Rice', 'Soybean', 'Groundnut',
@@ -55,6 +56,7 @@ export default function FarmerProductsPage() {
   const [initialHandoff, setInitialHandoff] = useState<QualityHandoff | null>(null)
   const [detectedVegetables, setDetectedVegetables] = useState<string[]>([])
   const [cropManuallySelected, setCropManuallySelected] = useState(false)
+  const [traceProductId, setTraceProductId] = useState<string | null>(null)
 
   // Form state for adding produce lot
   const [newCropName, setNewCropName] = useState('Tomatoes')
@@ -359,6 +361,22 @@ export default function FarmerProductsPage() {
       </Reveal>
 
       {/* Produce Inventory Table */}
+      {traceProductId && (
+        <Card className="border border-border bg-card-bg p-5">
+          <TraceabilityPanel
+            productId={traceProductId}
+            title="Product blockchain traceability"
+            compact
+          />
+          <button
+            type="button"
+            onClick={() => setTraceProductId(null)}
+            className="mt-3 text-xs font-semibold text-muted-foreground hover:text-foreground"
+          >
+            Close traceability
+          </button>
+        </Card>
+      )}
       <Card className="border border-border bg-card-bg shadow-xs overflow-hidden">
         {loading ? (
           <div className="py-16 flex flex-col items-center justify-center">
@@ -460,6 +478,14 @@ export default function FarmerProductsPage() {
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setTraceProductId(product.id)}
+                            className="text-[11px] h-7 px-2"
+                          >
+                            Traceability
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"

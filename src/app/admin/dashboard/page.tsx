@@ -48,6 +48,7 @@ import {
   Tooltip,
   Cell,
 } from 'recharts'
+import { TraceabilityPanel } from '@/components/traceability/traceability-panel'
 
 interface InventoryLot {
   product_id?: string
@@ -87,6 +88,7 @@ export default function AdminDashboardPage() {
   const [actionLoading, setActionLoading] = useState(false)
   const [feedback, setFeedback] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
   const [isResetModalOpen, setIsResetModalOpen] = useState(false)
+  const [traceOrderId, setTraceOrderId] = useState('')
   const isMounted = useHydrated()
 
   // Fetch real data from application endpoints
@@ -109,6 +111,9 @@ export default function AdminDashboardPage() {
 
       if (Array.isArray(ordersRes)) {
         setOrders(ordersRes)
+        setTraceOrderId(current => current || (
+          typeof ordersRes[0]?.id === 'string' ? ordersRes[0].id : ''
+        ))
       }
       if (Array.isArray(invRes)) {
         setInventory(invRes)
@@ -892,6 +897,50 @@ export default function AdminDashboardPage() {
                   </tbody>
                 </table>
               </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {(activeTab === 'orders' || activeTab === 'overview') && (
+        <Card className="border border-border bg-card-bg shadow-xs">
+          <CardHeader className="border-b border-border p-5 pb-4">
+            <CardTitle className="text-base font-bold text-foreground">Blockchain traceability monitoring</CardTitle>
+            <CardDescription className="mt-0.5 text-xs text-muted-foreground">
+              Authorized event records for a selected order. Aggregate totals are not inferred from this page.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-5">
+            {orders.length > 0 ? (
+              <>
+                <div className="mb-4 max-w-md">
+                  <label htmlFor="traceability-order" className="mb-1 block text-[11px] font-semibold text-muted-foreground">
+                    Order
+                  </label>
+                  <select
+                    id="traceability-order"
+                    value={traceOrderId}
+                    onChange={(event) => setTraceOrderId(event.target.value)}
+                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground"
+                  >
+                    {orders.map(order => (
+                      <option key={order.id} value={order.id}>
+                        {order.order_reference || order.id}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {traceOrderId && (
+                  <TraceabilityPanel
+                    orderId={traceOrderId}
+                    title="Selected order events"
+                    compact
+                    allowFilters
+                  />
+                )}
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">No authorized orders are available for traceability inspection.</p>
             )}
           </CardContent>
         </Card>

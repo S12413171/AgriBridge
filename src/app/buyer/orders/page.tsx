@@ -487,11 +487,12 @@ export default function BuyerOrdersPage() {
 
                         <td className="py-3.5 px-4 text-right">
                           <div className="flex items-center justify-end gap-2">
-                            <Link href={`/buyer/orders/${order.id}`}>
-                              <Button variant="outline" size="sm" className="text-xs h-7 px-2.5">
-                                {t('orders.view_record')}
-                              </Button>
-                            </Link>
+                            <a
+                              href={`/buyer/orders/${encodeURIComponent(order.id)}`}
+                              className="inline-flex h-7 items-center justify-center rounded-custom border border-border bg-transparent px-2.5 text-xs font-semibold text-foreground shadow-2xs transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:bg-card-hover"
+                            >
+                              {t('orders.view_record')}
+                            </a>
 
                             {isCancellable(order.status, order.items.map((item) => item.fulfillment_status)) && (
                               <Button
@@ -576,12 +577,13 @@ export default function BuyerOrdersPage() {
                             {cancellingOrderId === order.id ? t('orders.cancelling') : t('orders.cancel')}
                           </Button>
                         )}
-                        <Link href={`/buyer/orders/${order.id}`}>
-                          <Button variant="primary" size="sm" className="text-xs h-8">
-                            {t('orders.view_record')}
-                            <ArrowRight className="w-3.5 h-3.5 ml-1" />
-                          </Button>
-                        </Link>
+                        <a
+                          href={`/buyer/orders/${encodeURIComponent(order.id)}`}
+                          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-custom border border-emerald-600/40 bg-forest-900 px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-forest-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                        >
+                          {t('orders.view_record')}
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </a>
                       </div>
                     </div>
                   </div>
