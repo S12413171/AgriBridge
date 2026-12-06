@@ -138,6 +138,8 @@ test('assessment proof is bound to the authenticated user and exact image bytes'
     warnings: [],
     automated_grade_authoritative: false,
     assessment_status: 'consistent_assessment',
+    identity_outcome: 'matched',
+    assessment_source: 'hybrid',
     declared_vegetable: 'Tomato',
     gemini_visual_identification: 'Tomato',
     gemini_vegetables: ['Tomato'],
@@ -184,6 +186,8 @@ test('assessment proof separates farmer listing and admin review purposes', () =
     warnings: [],
     automated_grade_authoritative: false,
     assessment_status: 'inconsistent_vegetable_identity',
+    identity_outcome: 'mismatched',
+    assessment_source: 'hybrid',
     declared_vegetable: 'Potato',
     gemini_visual_identification: 'Potato',
     gemini_vegetables: ['Potato'],
@@ -195,15 +199,26 @@ test('assessment proof separates farmer listing and admin review purposes', () =
   }
   try {
     assert.throws(() => assessmentProof.createAssessmentProof('farmer-user', image, result))
-    const adminProof = assessmentProof.createAssessmentProof('admin-user', image, result, 'admin_verification')
+    const scope = {
+      orderId: '00000000-0000-4000-8000-000000000001',
+      orderItemId: '00000000-0000-4000-8000-000000000002',
+    }
+    const adminProof = assessmentProof.createAssessmentProof('admin-user', image, result, 'admin_verification', scope)
     assert.throws(() => assessmentProof.verifyAssessmentProof(adminProof, 'admin-user', image))
     assert.equal(
-      assessmentProof.verifyAssessmentProof(adminProof, 'admin-user', image, 'admin_verification', 'Potatoes').result.assessment_status,
+      assessmentProof.verifyAssessmentProof(adminProof, 'admin-user', image, 'admin_verification', 'Potatoes', scope).result.assessment_status,
       'inconsistent_vegetable_identity',
     )
     assert.throws(() =>
-      assessmentProof.verifyAssessmentProof(adminProof, 'admin-user', image, 'admin_verification', 'Tomato'),
+      assessmentProof.verifyAssessmentProof(adminProof, 'admin-user', image, 'admin_verification', 'Tomato', scope),
     )
+    assert.throws(() =>
+      assessmentProof.verifyAssessmentProof(adminProof, 'admin-user', image, 'admin_verification', 'Potatoes', {
+        ...scope,
+        orderItemId: '00000000-0000-4000-8000-000000000003',
+      }),
+    )
+    assert.throws(() => assessmentProof.createAssessmentProof('admin-user', image, result, 'admin_verification'))
   } finally {
     if (previousToken === undefined) delete process.env.QUALITY_SERVICE_TOKEN
     else process.env.QUALITY_SERVICE_TOKEN = previousToken

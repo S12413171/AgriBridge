@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
-import { canonicalSupportedVegetableKey } from './identity'
+import { canonicalSupportedVegetableKey, matchesExpectedCommodity } from './identity'
 import {
   qualityAssessmentResultSchema,
   type QualityAssessmentResult,
@@ -7,12 +7,18 @@ import {
 
 export type AssessmentProofPurpose = 'farmer_listing' | 'admin_verification'
 
+export interface AdminVerificationAssessmentScope {
+  orderId: string
+  orderItemId: string
+}
+
 interface AssessmentProofPayload {
-  version: 2
+  version: 2 | 3
   purpose: AssessmentProofPurpose
   user_id: string
   image_sha256: string
   issued_at: number
+  allocation_scope?: { order_id: string; order_item_id: string } | null
   result: QualityAssessmentResult
 }
 
@@ -27,18 +33,26 @@ export function createAssessmentProof(
   image: Uint8Array,
   result: QualityAssessmentResult,
   purpose: AssessmentProofPurpose = 'farmer_listing',
+  scope?: AdminVerificationAssessmentScope,
 ): string {
   const parsedResult = qualityAssessmentResultSchema.safeParse(result)
   if (!parsedResult.success) throw new Error('Assessment proof contains invalid model results')
+  if (purpose === 'admin_verification'
+    && (!scope?.orderId.trim() || !scope.orderItemId.trim())) {
+    throw new Error('Admin verification assessments must be bound to an order allocation.')
+  }
   if (purpose === 'farmer_listing' && parsedResult.data.assessment_status !== 'consistent_assessment') {
     throw new Error('Only a consistent, independently checked assessment can be attached to a farmer listing.')
   }
   const payload: AssessmentProofPayload = {
-    version: 2,
+    version: purpose === 'admin_verification' ? 3 : 2,
     purpose,
     user_id: userId,
     image_sha256: createHash('sha256').update(image).digest('hex'),
     issued_at: Date.now(),
+    ...(purpose === 'admin_verification' && scope
+      ? { allocation_scope: { order_id: scope.orderId, order_item_id: scope.orderItemId } }
+      : {}),
     result: parsedResult.data,
   }
   const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url')
@@ -52,6 +66,7 @@ export function verifyAssessmentProof(
   image: Uint8Array,
   purpose: AssessmentProofPurpose = 'farmer_listing',
   declaredVegetable?: string,
+  scope?: AdminVerificationAssessmentScope,
 ): { result: QualityAssessmentResult; imageSha256: string; assessedAt: string } {
   if (proof.length > 2_000_000) throw new Error('Assessment proof is invalid')
   const [encoded, suppliedSignature, extra] = proof.split('.')
@@ -77,15 +92,25 @@ export function verifyAssessmentProof(
   const fields = payload as Partial<AssessmentProofPayload>
   const now = Date.now()
   if (
-    fields.version !== 2 ||
+    fields.version !== (purpose === 'admin_verification' ? 3 : 2) ||
     fields.purpose !== purpose ||
     fields.user_id !== userId ||
     typeof fields.issued_at !== 'number' ||
     fields.issued_at > now + 60_000 ||
-    now - fields.issued_at > 30 * 60 * 1000 ||
+    now - fields.issued_at > (purpose === 'admin_verification' ? 5 : 30) * 60 * 1000 ||
     typeof fields.image_sha256 !== 'string'
   ) {
     throw new Error('Assessment proof is expired or belongs to a different user')
+  }
+  if (purpose === 'admin_verification') {
+    const expectedScope = scope
+      ? { order_id: scope.orderId, order_item_id: scope.orderItemId }
+      : null
+    if (JSON.stringify(fields.allocation_scope) !== JSON.stringify(expectedScope)) {
+      throw new Error('Assessment proof belongs to a different order allocation.')
+    }
+  } else if (fields.allocation_scope != null) {
+    throw new Error('Farmer listing assessment proofs cannot be bound to an admin allocation.')
   }
 
   const imageSha256 = createHash('sha256').update(image).digest('hex')
@@ -97,10 +122,8 @@ export function verifyAssessmentProof(
   }
   if (declaredVegetable) {
     const declaredKey = canonicalSupportedVegetableKey(declaredVegetable)
-    const assessedDeclaredKey = parsedResult.data.declared_vegetable
-      ? canonicalSupportedVegetableKey(parsedResult.data.declared_vegetable)
-      : null
-    if (assessedDeclaredKey !== null && assessedDeclaredKey !== declaredKey) {
+    if (!parsedResult.data.declared_vegetable
+      || !matchesExpectedCommodity(parsedResult.data.declared_vegetable, declaredVegetable)) {
       throw new Error('Assessment was created for a different declared vegetable.')
     }
     if (purpose === 'farmer_listing') {
@@ -111,8 +134,6 @@ export function verifyAssessmentProof(
         || geminiKeys.length !== 1 || geminiKeys[0] !== declaredKey) {
         throw new Error('Assessment identity must match the farmer-declared listing vegetable.')
       }
-    } else if (assessedDeclaredKey !== declaredKey) {
-      throw new Error('Assessment was created for a different declared vegetable.')
     }
   }
   return {

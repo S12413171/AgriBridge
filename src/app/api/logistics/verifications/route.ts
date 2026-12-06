@@ -4,6 +4,9 @@ import { getAuthenticatedIdentity } from '@/lib/auth/server'
 import { createClient } from '@/lib/supabase/server'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { verifyAssessmentProof } from '@/lib/quality/proof'
+import { evaluateApprovedProductIdentity } from '@/lib/logistics/verification-identity'
+import { matchesExpectedCommodity } from '@/lib/quality/identity'
+import type { ProductIdentityOutcome } from '@/types/quality'
 import { getUploadedImageExtension } from '@/lib/inventory/images'
 import {
   UploadBodyTooLargeError,
@@ -11,7 +14,6 @@ import {
 } from '@/lib/quality/server'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const supportedProduce = /(potato|bitter[ -]?gourd|brinjal|eggplant|capsicum|bell[ -]?pepper|onion|pointed[ -]?gourd|parwal|tomato)/i
 const evidenceBucket = 'agribridge-consignments'
 const maxImageBytes = 10 * 1024 * 1024
 
@@ -42,10 +44,19 @@ function errorResponse(message: string, code: string) {
     return NextResponse.json({ error: 'This order is not ready for physical verification.' }, { status: 409 })
   }
   if (message.includes('VERIFICATION_AI_ASSESSMENT_REQUIRED')) {
-    return NextResponse.json({ error: 'A new YOLO assessment is required for this supported vegetable.' }, { status: 400 })
+    return NextResponse.json({ error: 'A current server-verified identity assessment is required before approval.' }, { status: 400 })
   }
   if (message.includes('VERIFICATION_MANUAL_INSPECTION_REQUIRED')) {
-    return NextResponse.json({ error: 'Unsupported produce must use manual inspection without a YOLO decision.' }, { status: 400 })
+    return NextResponse.json({ error: 'The identity assessment does not match the ordered allocation or submitted evidence.' }, { status: 400 })
+  }
+  if (message.includes('VERIFICATION_PRODUCT_IDENTITY_REQUIRED')) {
+    return NextResponse.json({ error: 'A current, authorized product-identity assessment is required before approval.' }, { status: 409 })
+  }
+  if (message.includes('VERIFICATION_PRODUCT_IDENTITY_MISMATCH')) {
+    return NextResponse.json({ error: 'A reliable product mismatch cannot be approved. Reject the allocation for resolution.' }, { status: 409 })
+  }
+  if (message.includes('VERIFICATION_ORDERED_PRODUCT_SNAPSHOT_REQUIRED')) {
+    return NextResponse.json({ error: 'Migration 022 and the order-time expected-product snapshot are required for verification.' }, { status: 409 })
   }
   if (message.includes('VERIFICATION_PICKUP_COORDINATES_REQUIRED')) {
     return NextResponse.json({ error: 'The farmer pickup location has no saved coordinates.' }, { status: 409 })
@@ -120,7 +131,7 @@ export async function POST(request: NextRequest) {
   const orderItemId = formData.get('order_item_id')
   const decision = formData.get('decision')
   const observedName = formData.get('observed_product_name')
-  const identityMatches = formData.get('identity_matches')
+  const manualIdentityConfirmation = formData.get('manual_identity_confirmation')
   const measuredText = formData.get('measured_quantity')
   const measured = typeof measuredText === 'string' && measuredText.trim() !== ''
     ? Number(measuredText)
@@ -143,7 +154,7 @@ export async function POST(request: NextRequest) {
     || typeof orderItemId !== 'string' || !uuidPattern.test(orderItemId)
     || (decision !== 'approved' && decision !== 'rejected')
     || typeof observedName !== 'string' || !observedName.trim()
-    || (identityMatches !== 'true' && identityMatches !== 'false')
+    || (manualIdentityConfirmation !== 'true' && manualIdentityConfirmation !== 'false')
     || !Number.isFinite(measured) || measured < 0
     || typeof qualityNotes !== 'string' || !qualityNotes.trim()
     || typeof remarks !== 'string' || !remarks.trim()
@@ -175,37 +186,66 @@ export async function POST(request: NextRequest) {
   if (!isRecord(item) || typeof item.product_name !== 'string') {
     return NextResponse.json({ error: 'The product allocation was not found on this order.' }, { status: 404 })
   }
+  if (item.product_name_snapshot_source !== 'order_time'
+    && item.product_name_snapshot_source !== 'legacy_catalog_backfill') {
+    return NextResponse.json({
+      error: 'This allocation has no saved expected-product snapshot and cannot be approved for physical verification.',
+    }, { status: 409 })
+  }
 
-  const requiresModelAssessment = supportedProduce.test(item.product_name)
   let qualityAssessment: Record<string, unknown> | null = null
-  if (requiresModelAssessment) {
-    if (proof === null) {
-      qualityAssessment = {
-        assessment_status: 'independent_validation_unavailable',
-        model_version: 'manual-review-only',
-        automated_summary_authoritative: false,
-        manual_review_required: true,
-      }
-    } else {
-      if (typeof proof !== 'string') {
-        return NextResponse.json({ error: 'The inspection assessment proof is invalid.' }, { status: 400 })
-      }
-      try {
-        const verified = verifyAssessmentProof(proof, identity.userId, imageBytes, 'admin_verification', item.product_name)
-        qualityAssessment = {
-          ...verified.result,
-          image_sha256: verified.imageSha256,
-          assessed_at: verified.assessedAt,
-          automated_summary_authoritative: false,
-        }
-      } catch (proofError) {
-        return NextResponse.json({
-          error: proofError instanceof Error ? proofError.message : 'The inspection assessment proof is invalid.',
-        }, { status: 400 })
-      }
+  let identityOutcome: ProductIdentityOutcome | null = null
+  let assessmentVerified = false
+  if (proof !== null) {
+    if (typeof proof !== 'string') {
+      return NextResponse.json({ error: 'The inspection assessment proof is invalid.' }, { status: 400 })
     }
-  } else if (proof !== null) {
-    return NextResponse.json({ error: 'Unsupported produce must be verified by manual physical inspection.' }, { status: 400 })
+    try {
+      const verified = verifyAssessmentProof(
+        proof,
+        identity.userId,
+        imageBytes,
+        'admin_verification',
+        item.product_name,
+        { orderId, orderItemId },
+      )
+      identityOutcome = verified.result.identity_outcome
+      assessmentVerified = true
+      qualityAssessment = {
+        ...verified.result,
+        image_sha256: verified.imageSha256,
+        assessed_at: verified.assessedAt,
+        assessed_order_id: orderId,
+        assessed_order_item_id: orderItemId,
+        product_name_snapshot_source: item.product_name_snapshot_source,
+        assessment_proof_verified: true,
+        manual_identity_confirmation: manualIdentityConfirmation === 'true',
+        automated_summary_authoritative: false,
+      }
+    } catch (proofError) {
+      return NextResponse.json({
+        error: proofError instanceof Error ? proofError.message : 'The inspection assessment proof is invalid.',
+      }, { status: 400 })
+    }
+  } else if (decision === 'approved') {
+    return NextResponse.json({
+      error: 'Run a current identity assessment for this allocation and inspection image before approval.',
+    }, { status: 409 })
+  }
+
+  const identityMatches = matchesExpectedCommodity(observedName.trim(), item.product_name)
+  if (decision === 'approved') {
+    const identityDecision = evaluateApprovedProductIdentity({
+      expectedCommodity: item.product_name,
+      observedCommodity: observedName.trim(),
+      outcome: identityOutcome,
+      assessmentVerified,
+      manualConfirmation: manualIdentityConfirmation === 'true',
+      requiresManualReview: item.product_name_snapshot_source !== 'order_time',
+    })
+    if (!identityDecision.allowed) {
+      return NextResponse.json({ error: identityDecision.reason }, { status: 409 })
+    }
   }
 
   const verificationId = randomUUID()
@@ -228,7 +268,7 @@ export async function POST(request: NextRequest) {
     p_order_item_id: orderItemId,
     p_decision: decision,
     p_observed_product_name: observedName.trim().slice(0, 120),
-    p_identity_matches: identityMatches === 'true',
+    p_identity_matches: identityMatches,
     p_measured_quantity: measured,
     p_manual_quality_notes: qualityNotes.trim().slice(0, 2000),
     p_remarks: remarks.trim().slice(0, 2000),

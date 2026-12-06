@@ -111,11 +111,11 @@ export default function Home() {
       category: 'vegetables',
       name: 'Hybrid Tomatoes',
       grade: 'Grade A',
-      location: 'Nashik Agri Cluster, MH',
+      location: 'Western Maharashtra Cluster, MH',
       lot: '500 kg',
       price: '₹25 / kg',
       harvest: 'Harvested 10 Sep 2026',
-      farmer: 'Ramesh Kumar'
+      farmer: 'Producer A'
     },
     {
       id: 'onions',
@@ -126,7 +126,7 @@ export default function Home() {
       lot: '400 kg',
       price: '₹18 / kg',
       harvest: 'Harvested 08 Sep 2026',
-      farmer: 'Ramesh Kumar'
+      farmer: 'Producer A'
     },
     {
       id: 'ragi',
@@ -137,18 +137,18 @@ export default function Home() {
       lot: '1,000 kg',
       price: '₹37 / kg',
       harvest: 'Expected 24-28 Sep 2026',
-      farmer: 'Suresh FPO'
+      farmer: 'Producer B'
     },
     {
       id: 'potatoes',
       category: 'tubers',
       name: 'Potatoes (Jyoti Ware)',
       grade: 'Grade A',
-      location: 'Pune Agri Hub, MH',
+      location: 'Western Maharashtra Hub, MH',
       lot: '600 kg',
       price: '₹15 / kg',
       harvest: 'Harvested 09 Sep 2026',
-      farmer: 'Suresh FPO'
+      farmer: 'Producer B'
     },
   ]
 
@@ -273,55 +273,54 @@ export default function Home() {
                       </div>
                       <div>
                         <h3 className="font-heading font-bold text-sm text-white">
-                          {t('calc.title')}
+                          Marketplace network
                         </h3>
                         <p className="text-[10px] text-emerald-300 font-mono">
-                          Illustrative example • not a live order
+                          Public listing activity - anonymized suppliers
                         </p>
                       </div>
                     </div>
                     <span className="text-[11px] bg-emerald-500/20 px-2 py-0.5 rounded font-mono text-emerald-200 border border-emerald-400/30 font-bold">
-                      15% EXAMPLE SAVINGS
+                      {listingsLoading ? 'UPDATING' : listingsError ? 'LIVE DATA UNAVAILABLE' : `${availableListings.length} LIVE LISTINGS`}
                     </span>
                   </div>
 
                   <div className="p-4 sm:p-5 space-y-3.5 text-xs">
-                    {/* Target Requisition */}
                     <div className="flex items-center justify-between pb-2.5 border-b border-neutral-100 dark:border-[#233027]">
-                      <span className="text-neutral-500 dark:text-[#9ea8a0]">{t('calc.buyer_target')}</span>
+                      <span className="text-neutral-500 dark:text-[#9ea8a0]">Public marketplace</span>
                       <span className="font-semibold text-neutral-900 dark:text-[#f4f5f1] font-mono bg-neutral-100 dark:bg-[#1e2a21] px-2 py-0.5 rounded border border-neutral-200 dark:border-neutral-300">
-                        800 kg Grade-A Tomatoes
+                        {listingsLoading ? 'Loading current listings' : listingsError ? 'Live data unavailable' : `${availableListings.length} available listings`}
                       </span>
                     </div>
 
-                    {/* Allocated Producers */}
+                    {/* Public listings only; supplier identity and pickup location stay private. */}
                     <div className="space-y-2">
-                      <div className="p-2.5 rounded-custom bg-neutral-50 dark:bg-[#1e2a21]/50 border border-neutral-200 dark:border-[#233027] flex items-center justify-between">
-                        <div>
-                          <span className="font-bold text-neutral-900 dark:text-[#f4f5f1]">Ramesh Kumar</span>
-                          <p className="text-[11px] text-neutral-500 dark:text-[#9ea8a0]">Nashik Cluster • 500 kg @ ₹25/kg</p>
+                      {availableListings.slice(0, 2).map((listing) => (
+                        <div key={listing.id} className="p-2.5 rounded-custom bg-neutral-50 dark:bg-[#1e2a21]/50 border border-neutral-200 dark:border-[#233027] flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <span className="block truncate font-bold text-neutral-900 dark:text-[#f4f5f1]">{listing.name}{listing.variety ? ' - ' + listing.variety : ''}</span>
+                            <p className="text-[11px] text-neutral-500 dark:text-[#9ea8a0]">Public listing - {listing.quantity.toLocaleString()} {listing.unit} available</p>
+                          </div>
+                          <span className="shrink-0 font-mono font-bold text-forest-900 dark:text-[#8FBF2E] text-sm">Rs. {listing.price_per_unit.toLocaleString('en-IN')} / {listing.unit}</span>
                         </div>
-                        <span className="font-mono font-bold text-forest-900 dark:text-[#8FBF2E] text-sm">₹12,500</span>
-                      </div>
-
-                      <div className="p-2.5 rounded-custom bg-neutral-50 dark:bg-[#1e2a21]/50 border border-neutral-200 dark:border-[#233027] flex items-center justify-between">
-                        <div>
-                          <span className="font-bold text-neutral-900 dark:text-[#f4f5f1]">Suresh FPO</span>
-                          <p className="text-[11px] text-neutral-500 dark:text-[#9ea8a0]">Pune Agri Hub • 300 kg @ ₹22/kg</p>
+                      ))}
+                      {!listingsLoading && availableListings.length === 0 && (
+                        <div className="rounded-custom border border-dashed border-neutral-300 p-3 text-[11px] text-neutral-500 dark:border-[#233027] dark:text-[#9ea8a0]">
+                          {listingsError ? 'Current public listings could not be loaded.' : 'No public listings are currently available.'}
                         </div>
-                        <span className="font-mono font-bold text-forest-900 dark:text-[#8FBF2E] text-sm">₹6,600</span>
-                      </div>
+                      )}
                     </div>
 
-                    {/* Farmgate Total & Route */}
                     <div className="pt-2 border-t border-neutral-200 dark:border-[#233027] flex items-center justify-between">
                       <div>
-                        <span className="text-neutral-500 dark:text-[#9ea8a0] block text-[11px]">{t('calc.net_val_label')}</span>
-                        <span className="text-base font-extrabold text-neutral-950 dark:text-[#f4f5f1] font-mono">₹19,100</span>
+                        <span className="text-neutral-500 dark:text-[#9ea8a0] block text-[11px]">Anonymized suppliers</span>
+                        <span className="text-base font-extrabold text-neutral-950 dark:text-[#f4f5f1] font-mono">
+                          {listingsLoading || listingsError ? '—' : availableSupplierCount}
+                        </span>
                       </div>
                       <div className="text-right">
-                        <span className="text-neutral-500 dark:text-[#9ea8a0] block text-[11px]">Coordinated Route</span>
-                        <span className="font-mono font-bold text-neutral-900 dark:text-[#f4f5f1]">18.21 km Milk Run</span>
+                        <span className="text-neutral-500 dark:text-[#9ea8a0] block text-[11px]">Order routes</span>
+                        <span className="font-mono font-bold text-neutral-900 dark:text-[#f4f5f1]">Private to participants</span>
                       </div>
                     </div>
 
@@ -743,11 +742,11 @@ export default function Home() {
               <div className="space-y-2.5 pt-2 text-xs">
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-forest-800 dark:text-[#8FBF2E]" />
-                  <span>Ramesh Kumar (500 kg @ ₹25/kg) = ₹12,500 direct payout</span>
+                  <span>Producer A (500 kg @ ₹25/kg) = ₹12,500 direct payout</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-forest-800 dark:text-[#8FBF2E]" />
-                  <span>Suresh FPO (300 kg @ ₹22/kg) = ₹6,600 direct payout</span>
+                  <span>Producer B (300 kg @ ₹22/kg) = ₹6,600 direct payout</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-forest-800 dark:text-[#8FBF2E]" />
@@ -775,19 +774,19 @@ export default function Home() {
                     <span className="font-mono font-semibold text-foreground">500 kg + 300 kg = 800 kg</span>
                   </div>
                   <div className="h-2.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-100 overflow-hidden flex">
-                    <div style={{ width: '62.5%' }} className="h-full bg-forest-900 dark:bg-[#8FBF2E]" title="Ramesh Kumar (62.5%)" />
-                    <div style={{ width: '37.5%' }} className="h-full bg-amber-500" title="Suresh FPO (37.5%)" />
+                    <div style={{ width: '62.5%' }} className="h-full bg-forest-900 dark:bg-[#8FBF2E]" title="Producer A (62.5%)" />
+                    <div style={{ width: '37.5%' }} className="h-full bg-amber-500" title="Producer B (37.5%)" />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 text-xs pt-1">
                   <div className="p-3 rounded-custom bg-neutral-50 dark:bg-[#1e2a21]/50 border border-border">
-                    <span className="text-neutral-500 dark:text-[#9ea8a0] text-[11px] block">Ramesh Kumar</span>
+                    <span className="text-neutral-500 dark:text-[#9ea8a0] text-[11px] block">Producer A</span>
                     <span className="font-mono font-bold text-foreground text-sm">500 kg × ₹25</span>
                     <span className="font-mono font-semibold text-forest-900 dark:text-[#8FBF2E] block mt-0.5">₹12,500</span>
                   </div>
                   <div className="p-3 rounded-custom bg-neutral-50 dark:bg-[#1e2a21]/50 border border-border">
-                    <span className="text-neutral-500 dark:text-[#9ea8a0] text-[11px] block">Suresh FPO</span>
+                    <span className="text-neutral-500 dark:text-[#9ea8a0] text-[11px] block">Producer B</span>
                     <span className="font-mono font-bold text-foreground text-sm">300 kg × ₹22</span>
                     <span className="font-mono font-semibold text-forest-900 dark:text-[#8FBF2E] block mt-0.5">₹6,600</span>
                   </div>

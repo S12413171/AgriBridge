@@ -117,6 +117,8 @@ test('the trained potato class stays potato when YOLO and Gemini agree', () => {
   assert.equal(result.detections[0].class_name, 'fresh_potato')
   assert.equal(result.detections[0].vegetable, 'Potato')
   assert.equal(result.assessment_status, 'consistent_assessment')
+  assert.equal(result.identity_outcome, 'matched')
+  assert.equal(result.assessment_source, 'hybrid')
   assert.equal(result.automated_grade_authoritative, false)
   assert.equal(isFarmerListingAssessmentEligible(result), true)
 })
@@ -125,6 +127,7 @@ test('potato declared and seen by Gemini is rejected when YOLO says capsicum', (
   const result = combineQualityAssessment(modelResult([detection(9, 0.77)]), 'Potato', visual('supported', ['potato']))
   assert.equal(result.detections[0].vegetable, 'Capsicum')
   assert.equal(result.assessment_status, 'inconsistent_vegetable_identity')
+  assert.equal(result.identity_outcome, 'mismatched')
   assert.match(result.recommended_action, /models disagree/)
   assert.equal(isFarmerListingAssessmentEligible(result), false)
 })
@@ -132,13 +135,16 @@ test('potato declared and seen by Gemini is rejected when YOLO says capsicum', (
 test('declared unsupported produce is never accepted as a trained class', () => {
   const result = combineQualityAssessment(modelResult([]), 'Cabbage', visual('unsupported', []))
   assert.equal(result.assessment_status, 'unsupported_vegetable')
+  assert.equal(result.identity_outcome, 'unsupported_commodity')
 })
 
 test('zero detections and low detector scores require review', () => {
   const noDetections = combineQualityAssessment(modelResult([]), 'Potato', visual('supported', ['potato']))
   const lowScore = combineQualityAssessment(modelResult([detection(12, 0.43)]), 'Potato', visual('supported', ['potato']))
   assert.equal(noDetections.assessment_status, 'insufficient_detections')
+  assert.equal(noDetections.identity_outcome, 'no_detection')
   assert.equal(lowScore.assessment_status, 'low_confidence_assessment')
+  assert.equal(lowScore.identity_outcome, 'uncertain')
 })
 
 test('mixed produce detections are retained and require manual review', () => {
@@ -149,6 +155,37 @@ test('mixed produce detections are retained and require manual review', () => {
   const result = combineQualityAssessment(modelResult(detections), null, visual('mixed', ['potato', 'capsicum']))
   assert.deepEqual(result.detections.map((item) => item.vegetable), ['Potato', 'Capsicum'])
   assert.equal(result.assessment_status, 'manual_review_required')
+})
+
+test('conflicting YOLO classes cannot produce a matched commodity outcome', () => {
+  const result = combineQualityAssessment(
+    modelResult([detection(12, 0.9), detection(9, 0.88, [5, 5, 9, 9])]),
+    'Potato',
+    visual('supported', ['potato']),
+  )
+  assert.equal(result.identity_outcome, 'conflicting_detections')
+  assert.equal(result.assessment_status, 'manual_review_required')
+  assert.equal(result.detections.length, 2)
+})
+
+test('Gemini cannot override a reliable YOLO mismatch with the expected commodity', () => {
+  const result = combineQualityAssessment(
+    modelResult([detection(9, 0.91)]),
+    'Potato',
+    visual('supported', ['potato']),
+  )
+  assert.equal(result.identity_outcome, 'mismatched')
+  assert.equal(result.detections[0].vegetable, 'Capsicum')
+})
+
+test('one reliable mismatching class remains blocked despite a low-confidence expected-class detection', () => {
+  const result = combineQualityAssessment(
+    modelResult([detection(9, 0.88), detection(12, 0.31, [5, 5, 9, 9])]),
+    'Potato',
+    visual('supported', ['potato']),
+  )
+  assert.equal(result.identity_outcome, 'mismatched')
+  assert.equal(result.assessment_status, 'inconsistent_vegetable_identity')
 })
 
 test('Gemini image unsuitability and identity disagreement are explicit', () => {

@@ -142,7 +142,13 @@ export default function AdminOrderDetailPage() {
                     <p className="text-sm text-foreground">
                       {route.total_distance_km.toFixed(1)} km · {Math.round(route.estimated_duration_minutes)} min · Dispatched {route.dispatch_confirmed_at ? new Date(route.dispatch_confirmed_at).toLocaleString() : 'time unavailable'}
                     </p>
-                    {route.stops.length > 0 && <RouteMap stops={route.stops} routeGeometry={route.route_geometry} />}
+                    {route.stops.length > 0 && (
+                      <RouteMap
+                        stops={route.stops}
+                        routeGeometry={route.route_geometry}
+                        verificationSnapshot={route.verification_snapshot}
+                      />
+                    )}
                   </>
                 ) : (
                   <Alert type="info">The historical route snapshot is unavailable; no route has been recalculated.</Alert>

@@ -1,9 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { normalizeVerificationHistory } from './verification-history'
+import { findStaleApprovedVerificationLocation } from './verification-location'
 import {
   calculateOrderRoute,
   addRoadRouteEstimate,
+  insertVerificationStop,
   parseRouteCoordinates,
   routeInsertionStops,
   selectVerificationPoint,
@@ -251,25 +253,7 @@ export async function prepareOrderRoute(
         verification_point: selected,
       }
       if (selected) {
-        const insertionIndex = route.stops.findIndex((stop) => stop.sequence === selected.insertion_after_sequence)
-        const verificationStop: RouteStop = {
-          sequence: 0,
-          type: 'verification',
-          verification_point_id: selected.id,
-          verification_point_name: selected.name,
-          address: selected.address,
-          location: selected.location,
-          quantity_by_unit: {},
-          products: [],
-          cumulative_load_kg: null,
-        }
-        const stops = [...route.stops]
-        stops.splice(insertionIndex >= 0 ? insertionIndex + 1 : stops.length - 1, 0, verificationStop)
-        route = {
-          ...route,
-          stops: stops.map((stop, index) => ({ ...stop, sequence: index + 1 })),
-          stop_count: stops.length,
-        }
+        route = insertVerificationStop(route, selected)
       }
       if (!verifierUserId) {
         throw new RoutePreparationError('An authenticated administrator is required to retrieve verification history.', 403)
@@ -304,6 +288,51 @@ export async function prepareOrderRoute(
             && String(verification.id || '') > String(existing.id || ''))) {
           latestVerificationByAllocation.set(verification.order_item_id, verification)
         }
+      }
+      const latestVerifications = [...latestVerificationByAllocation.values()]
+      const registeredPointIds = [...new Set(latestVerifications
+        .filter((verification) => verification.decision === 'approved'
+          && verification.location_type === 'registered_point'
+          && typeof verification.verification_point_id === 'string')
+        .map((verification) => verification.verification_point_id as string))]
+      let currentVerificationPoints: Array<{
+        id: string
+        location_lat: number | string | null
+        location_lng: number | string | null
+      }> = []
+      if (registeredPointIds.length > 0) {
+        const { data: currentPoints, error: currentPointsError } = await getSupabaseAdmin()
+          .from('verification_points')
+          .select('id,location_lat,location_lng')
+          .in('id', registeredPointIds)
+        if (currentPointsError) {
+          console.error('Verification location lookup failed:', {
+            order_id: data.order_id,
+            code: currentPointsError.code,
+            message: currentPointsError.message,
+          })
+          throw new RoutePreparationError(
+            'Unable to validate physical verification locations. Retry before dispatch.',
+            503,
+          )
+        }
+        currentVerificationPoints = currentPoints || []
+      }
+      const staleVerificationLocation = findStaleApprovedVerificationLocation(
+        latestVerifications,
+        suppliers,
+        currentVerificationPoints,
+      )
+      if (staleVerificationLocation) {
+        const locationName = staleVerificationLocation === 'farmer_pickup'
+          ? 'farmer pickup location'
+          : staleVerificationLocation === 'registered_point'
+            ? 'registered verification point'
+            : 'verification location'
+        throw new RoutePreparationError(
+          `An approved physical verification is tied to a changed or unavailable ${locationName}. Reverify the affected allocation before dispatch.`,
+          409,
+        )
       }
       route.verification_snapshot = [...latestVerificationByAllocation.entries()]
         .sort(([left], [right]) => left.localeCompare(right))

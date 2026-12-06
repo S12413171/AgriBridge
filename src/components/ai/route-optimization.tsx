@@ -563,8 +563,10 @@ export function RouteOptimization({
               <RouteMap
                 stops={route.stops}
                 routeGeometry={route.routing_method === 'road' ? route.route_geometry : null}
+                verificationSnapshot={verificationSnapshot}
                 verificationPoint={route.verification_point
                   ? {
+                    id: route.verification_point.id,
                     name: route.verification_point.name,
                     address: route.verification_point.address,
                     location: route.verification_point.location,
@@ -572,6 +574,12 @@ export function RouteOptimization({
                   }
                   : null}
               />
+              {user?.role === 'admin' && order?.status === 'ready_for_pickup'
+                  && !route.historical && !route.verification_point && (
+                  <p className="mt-2 text-sm text-muted-foreground" role="status">
+                    No active verification point assigned to this dispatcher was selected. The verification form defaults to the farmer pickup location.
+                  </p>
+              )}
               <p className="mt-2 text-xs text-muted-foreground">
                 Road geometry is an OSRM estimate, not live traffic or vehicle tracking. If routing is unavailable, the dashed line is a labelled Haversine straight-line fallback.
               </p>

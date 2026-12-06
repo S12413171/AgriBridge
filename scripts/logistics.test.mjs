@@ -12,6 +12,10 @@ const dispatchMigration = await readFile(
   new URL('../supabase/migrations/014_dispatch_route_snapshots.sql', import.meta.url),
   'utf8',
 )
+const routeSnapshotFixMigration = await readFile(
+  new URL('../supabase/migrations/021_dispatch_route_verification_stop_snapshot.sql', import.meta.url),
+  'utf8',
+)
 const routeApi = await readFile(new URL('../src/app/api/ai/route-optimization/route.ts', import.meta.url), 'utf8')
 const dispatchApi = await readFile(new URL('../src/app/api/orders/dispatch/route.ts', import.meta.url), 'utf8')
 const routeMapSource = await readFile(new URL('../src/components/logistics/route-map.tsx', import.meta.url), 'utf8')
@@ -87,6 +91,51 @@ test('multi-supplier route insertion selects the lowest-cost verification point 
   assert.equal(base.inspection_time_minutes, 20)
 })
 
+test('verification insertion maps the virtual buyer start to the first actual route stop', () => {
+  const base = routeFor(2)
+  const point = {
+    id: 'verification-1',
+    name: 'Pune verification center',
+    address: 'Pune',
+    location: { lat: 19.2, lng: 73.2 },
+    additional_distance_km: 1,
+    additional_duration_minutes: 2,
+    insertion_after_sequence: 0,
+    selection_methodology: 'test',
+  }
+  const withVerification = route.insertVerificationStop(base, point)
+
+  assert.deepEqual(withVerification.stops.map((stop) => stop.type), [
+    'verification',
+    'pickup',
+    'pickup',
+    'delivery',
+  ])
+  assert.equal(withVerification.stops[0].verification_point_id, point.id)
+  assert.equal(withVerification.stops[0].sequence, 1)
+  assert.equal(withVerification.stop_count, 4)
+})
+
+test('verification insertion follows the selected pickup on a single-supplier route', () => {
+  const base = routeFor()
+  const withVerification = route.insertVerificationStop(base, {
+    id: 'verification-2',
+    name: 'Pune verification center',
+    address: 'Pune',
+    location: { lat: 19.2, lng: 73.2 },
+    additional_distance_km: 1,
+    additional_duration_minutes: 2,
+    insertion_after_sequence: 1,
+    selection_methodology: 'test',
+  })
+
+  assert.deepEqual(withVerification.stops.map((stop) => stop.type), [
+    'pickup',
+    'verification',
+    'delivery',
+  ])
+})
+
 test('uses road geometry and provider distance/duration when OSRM responds', async () => {
   const originalFetch = globalThis.fetch
   const base = routeFor()
@@ -152,6 +201,16 @@ test('allows verification stops in migration 014 and validates an insertion stop
   assert.match(dispatchMigration, /v_expected_stop_count := v_supplier_count \+ 1/i)
   assert.match(dispatchMigration, /verification_point_id UUID/i)
   assert.match(dispatchMigration, /DISPATCH_VERIFICATION_POINT_INVALID/i)
+})
+
+test('dispatch snapshot migration names the verification point route-stop column', () => {
+  const routeStopInsert = routeSnapshotFixMigration.match(
+    /INSERT INTO public\.route_stops\s*\(([\s\S]*?)\)\s*VALUES\s*\(([\s\S]*?)\);/i,
+  )
+  assert.ok(routeStopInsert)
+  assert.match(routeStopInsert[1], /verification_point_id/i)
+  assert.match(routeStopInsert[2], /v_stop->>'verification_point_id'/i)
+  assert.match(routeSnapshotFixMigration, /GRANT EXECUTE ON FUNCTION public\.confirm_marketplace_dispatch_with_route/i)
 })
 
 test('includes configurable proximity validation and order-time evidence snapshots', () => {
@@ -290,6 +349,11 @@ test('route map groups exact shared locations and lets users focus accessible st
   assert.match(routeMapSource, /title=\{title\}[\s\S]*alt=\{title\}/)
   assert.match(routeMapSource, /role="alert"[\s\S]*Route coordinates are missing or invalid/)
   assert.match(routeMapSource, /routeStops\.some\(\(stop\) => stop\.type === 'pickup'/)
+  assert.match(routeMapSource, /route-network-marker__labels/)
+  assert.match(routeMapSource, /labels\.push\(\{ label: 'V', type: 'verification' \}\)/)
+  assert.match(routeMapSource, /Verification status:/)
+  assert.match(routeMapSource, /Physical verification recorded at farmer pickup/)
+  assert.doesNotMatch(routeMapSource, /String\(group\.stops\.length\)/)
 })
 
 test('location picker is safe inside the verification-point form', () => {

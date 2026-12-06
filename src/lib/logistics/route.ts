@@ -154,6 +154,36 @@ export function routeInsertionStops(route: OrderRouteEstimate): RouteStop[] {
   return [{ ...delivery, sequence: 0 }, ...route.stops]
 }
 
+export function insertVerificationStop(
+  route: OrderRouteEstimate,
+  point: RouteVerificationPoint,
+): OrderRouteEstimate {
+  const insertionAfterIndex = point.insertion_after_sequence === 0
+    ? -1
+    : route.stops.findIndex((stop) => stop.sequence === point.insertion_after_sequence)
+  if (point.insertion_after_sequence !== 0 && insertionAfterIndex < 0) {
+    throw new Error('Verification point insertion sequence is not present in the route.')
+  }
+  const insertionIndex = insertionAfterIndex + 1
+  const stops = [...route.stops]
+  stops.splice(insertionIndex, 0, {
+    sequence: 0,
+    type: 'verification',
+    verification_point_id: point.id,
+    verification_point_name: point.name,
+    address: point.address,
+    location: point.location,
+    quantity_by_unit: {},
+    products: [],
+    cumulative_load_kg: null,
+  })
+  return {
+    ...route,
+    stops: stops.map((stop, index) => ({ ...stop, sequence: index + 1 })),
+    stop_count: stops.length,
+  }
+}
+
 function sumQuantities(suppliers: RouteSupplier[]): Record<string, number> {
   const quantities: Record<string, number> = {}
   for (const supplier of suppliers) {

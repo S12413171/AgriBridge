@@ -23,6 +23,22 @@ export const qualityAssessmentStatusSchema = z.enum([
   'manual_review_required',
 ])
 
+export const productIdentityOutcomeSchema = z.enum([
+  'matched',
+  'mismatched',
+  'uncertain',
+  'no_detection',
+  'unsupported_commodity',
+  'conflicting_detections',
+])
+export type ProductIdentityOutcome = z.infer<typeof productIdentityOutcomeSchema>
+
+export const qualityAssessmentSourceSchema = z.enum([
+  'hybrid',
+  'yolo_only',
+  'manual_review',
+])
+
 const expectedClasses = [
   ['defected_Potato', 'Potato', 'defective'],
   ['defected_bitter_gourd', 'Bitter Gourd', 'defective'],
@@ -95,6 +111,8 @@ export const yoloQualityAssessmentSchema = z.object({
 export const qualityAssessmentResultSchema = yoloQualityAssessmentSchema.extend({
   automated_grade_authoritative: z.literal(false),
   assessment_status: qualityAssessmentStatusSchema,
+  identity_outcome: productIdentityOutcomeSchema.default('uncertain'),
+  assessment_source: qualityAssessmentSourceSchema.default('hybrid'),
   declared_vegetable: z.string().nullable(),
   gemini_visual_identification: z.string().nullable(),
   gemini_vegetables: z.array(z.string()).max(supportedQualityVegetables.length),
@@ -117,6 +135,7 @@ export const qualityAssessmentResultSchema = yoloQualityAssessmentSchema.extend(
 export type QualityAssessmentResult = z.infer<typeof qualityAssessmentResultSchema>
 export const qualityAssessmentResponseSchema = qualityAssessmentResultSchema.extend({
   assessment_proof: z.string().min(1).nullable(),
+  assessment_expires_at: z.string().datetime().nullable().optional(),
 })
 export type QualityAssessmentResponse = z.infer<typeof qualityAssessmentResponseSchema>
 

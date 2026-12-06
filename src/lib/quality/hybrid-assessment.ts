@@ -6,6 +6,7 @@ import {
   supportedVegetableLabels,
 } from './identity'
 import {
+  productIdentityOutcomeSchema,
   qualityAssessmentStatusSchema,
   yoloQualityAssessmentSchema,
   type QualityAssessmentResult,
@@ -171,8 +172,13 @@ export function combineQualityAssessment(
   const declaredKey = declaredVegetable ? canonicalSupportedVegetableKey(declaredVegetable) : null
   const maximumDetectionScore = Math.max(0, ...parsed.data.detections.map((detection) => detection.confidence))
 
+  const identityOutcome = classifyProductIdentity(parsed.data.detections, declaredVegetable, validation)
   let assessmentStatus: z.infer<typeof qualityAssessmentStatusSchema>
-  if (!validation.available) {
+  if (identityOutcome === 'mismatched') {
+    assessmentStatus = 'inconsistent_vegetable_identity'
+  } else if (identityOutcome === 'conflicting_detections') {
+    assessmentStatus = 'manual_review_required'
+  } else if (!validation.available) {
     assessmentStatus = 'independent_validation_unavailable'
   } else if (!validation.assessment.imageSuitable) {
     assessmentStatus = 'image_unsuitable'
@@ -222,6 +228,8 @@ export function combineQualityAssessment(
     ...parsed.data,
     automated_grade_authoritative: false,
     assessment_status: assessmentStatus,
+    identity_outcome: identityOutcome,
+    assessment_source: validation.available ? 'hybrid' : 'yolo_only',
     declared_vegetable: declaredVegetable,
     gemini_visual_identification: visualIdentification,
     gemini_vegetables: geminiKeys.map((key) => supportedVegetableLabels[key]),
@@ -231,6 +239,86 @@ export function combineQualityAssessment(
     validation_error: validation.available ? null : validation.error,
     recommended_action: nextActions[assessmentStatus],
   }
+}
+
+export function createManualReviewAssessment(
+  expectedCommodity: string,
+  image: { width: number; height: number },
+): QualityAssessmentResult {
+  const supported = canonicalSupportedVegetableKey(expectedCommodity) !== null
+  const assessmentStatus = supported
+    ? 'independent_validation_unavailable'
+    : 'unsupported_vegetable'
+  return {
+    model_version: 'manual-review-only',
+    detected_vegetables: [],
+    detections: [],
+    total_detected_objects: 0,
+    fresh_count: 0,
+    defective_count: 0,
+    per_vegetable_counts: {},
+    visible_freshness_percentage: null,
+    image,
+    processing_time_ms: 0,
+    warnings: ['Automated assessment was unavailable; manual physical inspection is required.'],
+    automated_grade_authoritative: false,
+    assessment_status: assessmentStatus,
+    identity_outcome: supported ? 'uncertain' : 'unsupported_commodity',
+    assessment_source: 'manual_review',
+    declared_vegetable: expectedCommodity,
+    gemini_visual_identification: null,
+    gemini_vegetables: [],
+    image_suitable: null,
+    visible_damage: [],
+    uncertainty_notes: ['No automated identity assessment is available for this evidence image.'],
+    validation_error: 'upstream',
+    recommended_action: 'Complete and document an authorized manual physical inspection.',
+  }
+}
+
+function classifyProductIdentity(
+  detections: z.infer<typeof yoloQualityAssessmentSchema>['detections'],
+  expectedCommodity: string | null,
+  validation: IndependentVisualValidation,
+): z.infer<typeof productIdentityOutcomeSchema> {
+  const expected = expectedCommodity?.trim() || null
+  if (!expected) return 'uncertain'
+
+  const expectedKey = canonicalSupportedVegetableKey(expected)
+  const detectedKeys = [...new Set(detections.map((detection) =>
+    canonicalSupportedVegetableKey(detection.vegetable),
+  ))].filter((key): key is NonNullable<typeof key> => key !== null)
+  const reliableKeys = [...new Set(detections
+    .filter((detection) => detection.confidence >= reviewConfidenceThreshold)
+    .map((detection) => canonicalSupportedVegetableKey(detection.vegetable)),
+  )].filter((key): key is NonNullable<typeof key> => key !== null)
+
+  if (detections.length === 0) return expectedKey ? 'no_detection' : 'unsupported_commodity'
+  if (!expectedKey) {
+    if (reliableKeys.length > 1) return 'conflicting_detections'
+    if (reliableKeys.length === 1) return 'mismatched'
+    if (detectedKeys.length > 1) return 'conflicting_detections'
+    if (validation.available && validation.assessment.identityStatus !== 'unsupported') {
+      return 'conflicting_detections'
+    }
+    return 'unsupported_commodity'
+  }
+  if (reliableKeys.length > 1) return 'conflicting_detections'
+  if (reliableKeys.length === 0) return 'uncertain'
+
+  const reliableKey = reliableKeys[0]
+  if (reliableKey !== expectedKey) {
+    return 'mismatched'
+  }
+  if (detectedKeys.some((key) => key !== expectedKey)) return 'conflicting_detections'
+  if (!validation.available || !validation.assessment.imageSuitable) return 'uncertain'
+  if (validation.assessment.identityStatus === 'supported') {
+    const geminiKeys = [...new Set(validation.assessment.vegetables)]
+    if (geminiKeys.length === 1 && geminiKeys[0] === expectedKey) return 'matched'
+    return 'conflicting_detections'
+  }
+  if (validation.assessment.identityStatus === 'mixed') return 'conflicting_detections'
+  return 'uncertain'
 }
 
 export function isFarmerListingAssessmentEligible(result: QualityAssessmentResult): boolean {

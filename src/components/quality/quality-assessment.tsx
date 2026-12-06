@@ -389,22 +389,27 @@ export function QualityAssessmentStatus({
   result: QualityAssessmentResult
   declaredVegetable?: string | null
 }) {
-  const inconsistent = result.assessment_status === 'inconsistent_vegetable_identity'
+  const identityNeedsReview = result.identity_outcome === 'mismatched'
+    || result.identity_outcome === 'conflicting_detections'
+    || result.identity_outcome === 'uncertain'
+    || result.identity_outcome === 'no_detection'
+    || result.identity_outcome === 'unsupported_commodity'
   const statusLabel = result.assessment_status.replaceAll('_', ' ')
   return (
     <div
-      className={`rounded-lg border p-3 ${inconsistent
+      className={`rounded-lg border p-3 ${identityNeedsReview
         ? 'border-amber-500/50 bg-amber-500/5'
         : 'border-border bg-surface-elevated/40'}`}
-      role={inconsistent ? 'alert' : 'status'}
-      aria-live={inconsistent ? 'assertive' : 'polite'}
+      role={identityNeedsReview ? 'alert' : 'status'}
+      aria-live={identityNeedsReview ? 'assertive' : 'polite'}
     >
       <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-        {inconsistent && <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />}
+        {identityNeedsReview && <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />}
         Assessment status: <span className="capitalize">{statusLabel}</span>
       </p>
       <dl className="mt-2 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
-        <div><dt className="inline font-semibold">Farmer-declared: </dt><dd className="inline">{result.declared_vegetable || declaredVegetable || 'Not provided'}</dd></div>
+        <div><dt className="inline font-semibold">Expected / declared commodity: </dt><dd className="inline">{result.declared_vegetable || declaredVegetable || 'Not provided'}</dd></div>
+        <div><dt className="inline font-semibold">Identity outcome / source: </dt><dd className="inline capitalize">{result.identity_outcome.replaceAll('_', ' ')} · {result.assessment_source.replaceAll('_', ' ')}</dd></div>
         <div><dt className="inline font-semibold">Gemini visual identification: </dt><dd className="inline">{result.gemini_visual_identification || 'Unavailable'}</dd></div>
         <div className="sm:col-span-2">
           <dt className="inline font-semibold">YOLO detected: </dt>

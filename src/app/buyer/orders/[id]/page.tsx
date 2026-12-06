@@ -397,7 +397,11 @@ export default function OrderDetailPage() {
                 </Alert>
               )}
               {savedRoute && savedRoute.stops.length > 0 && (
-                <RouteMap stops={savedRoute.stops} routeGeometry={savedRoute.route_geometry} />
+                <RouteMap
+                  stops={savedRoute.stops}
+                  routeGeometry={savedRoute.route_geometry}
+                  verificationSnapshot={savedRoute.verification_snapshot}
+                />
               )}
             </CardContent>
           </Card>

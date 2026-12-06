@@ -7,6 +7,7 @@ import type { RouteCoordinates, RouteStop } from '@/lib/logistics/route'
 import { getMapTileConfiguration } from '@/lib/logistics/map-tiles'
 
 export interface VerificationMapPoint {
+  id?: string
   name: string
   address: string
   location: RouteCoordinates
@@ -17,6 +18,7 @@ interface RouteMapProps {
   stops: RouteStop[]
   routeGeometry: RouteCoordinates[] | null
   verificationPoint?: VerificationMapPoint | null
+  verificationSnapshot?: unknown[]
 }
 
 interface RouteStopGroup {
@@ -70,16 +72,52 @@ function MapControls({ bounds }: { bounds: L.LatLngBoundsExpression }) {
   )
 }
 
-function stopIcon(label: string, kind: 'pickup' | 'delivery' | 'verification' | 'combined', selected: boolean) {
+function stopIcon(
+  labels: Array<{ label: string; type: RouteStop['type'] }>,
+  kind: 'pickup' | 'delivery' | 'verification' | 'combined',
+  selected: boolean,
+) {
+  const labelMarkup = labels.length > 1
+    ? `<span class="route-network-marker__labels">${labels.map(({ label, type }) =>
+      `<span class="route-network-marker__label route-network-marker__label--${type}">${label}</span>`,
+    ).join('')}</span>`
+    : `<span class="route-network-marker__label route-network-marker__label--${labels[0].type}">${labels[0].label}</span>`
   return L.divIcon({
     className: 'route-map-marker',
-    html: `<span class="route-network-marker route-network-marker--${kind}${selected ? ' route-network-marker--selected' : ''}" aria-hidden="true"><span class="route-network-marker__dot"></span><span class="route-network-marker__label">${label}</span></span>`,
+    html: `<span class="route-network-marker route-network-marker--${kind}${selected ? ' route-network-marker--selected' : ''}" aria-hidden="true"><span class="route-network-marker__dot"></span>${labelMarkup}</span>`,
     iconSize: [42, 42],
     iconAnchor: [21, 21],
   })
 }
 
-export function RouteMap({ stops, routeGeometry, verificationPoint }: RouteMapProps) {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function verificationRecordsForStop(stop: RouteStop, snapshot: unknown[]): Record<string, unknown>[] {
+  return snapshot.filter((record): record is Record<string, unknown> => {
+    if (!isRecord(record)) return false
+    if (stop.type === 'verification') {
+      return record.location_type === 'registered_point'
+        && record.verification_point_id === stop.verification_point_id
+    }
+    if (stop.type === 'pickup') {
+      return record.location_type === 'farmer_pickup' && record.farmer_id === stop.farmer_id
+    }
+    return false
+  })
+}
+
+function stopLabel(stop: RouteStop): { label: string; type: RouteStop['type'] } {
+  return {
+    label: stop.type === 'verification' ? 'V'
+      : stop.type === 'delivery' ? 'D'
+        : String(stop.sequence),
+    type: stop.type,
+  }
+}
+
+export function RouteMap({ stops, routeGeometry, verificationPoint, verificationSnapshot = [] }: RouteMapProps) {
   const [tileError, setTileError] = useState(false)
   const [tileRetryKey, setTileRetryKey] = useState(0)
   const [selectedStopKey, setSelectedStopKey] = useState<string | null>(null)
@@ -97,13 +135,17 @@ export function RouteMap({ stops, routeGeometry, verificationPoint }: RouteMapPr
   const routeStops = useMemo(() => {
     const afterSequence = verificationPoint?.afterSequence
     if (!verificationPoint || afterSequence === undefined || verificationStopIsPresent) return stops
-    const insertionIndex = stops.findIndex((stop) => stop.sequence === afterSequence)
-    if (insertionIndex < 0) return stops
+    const insertionAfterIndex = afterSequence === 0
+      ? -1
+      : stops.findIndex((stop) => stop.sequence === afterSequence)
+    if (afterSequence !== 0 && insertionAfterIndex < 0) return stops
+    const insertionIndex = insertionAfterIndex + 1
     return [
-      ...stops.slice(0, insertionIndex + 1),
+      ...stops.slice(0, insertionIndex),
       {
         sequence: afterSequence + 0.5,
         type: 'verification' as const,
+        verification_point_id: verificationPoint.id,
         verification_point_name: verificationPoint.name,
         address: verificationPoint.address,
         location: verificationPoint.location,
@@ -111,7 +153,7 @@ export function RouteMap({ stops, routeGeometry, verificationPoint }: RouteMapPr
         products: [],
         cumulative_load_kg: null,
       },
-      ...stops.slice(insertionIndex + 1),
+      ...stops.slice(insertionIndex),
     ]
   }, [stops, verificationPoint, verificationStopIsPresent])
   const routePositions = routeGeometry && routeGeometry.length > 1
@@ -177,16 +219,20 @@ export function RouteMap({ stops, routeGeometry, verificationPoint }: RouteMapPr
           {stopGroups.map((group) => {
             const primaryStop = group.stops[0]
             const kind = group.stops.length > 1 ? 'combined' : primaryStop.type
-            const label = group.stops.length > 1
-              ? String(group.stops.length)
-              : primaryStop.type === 'verification'
-                ? 'V'
-                : primaryStop.type === 'delivery' ? 'D' : String(primaryStop.sequence)
+            const labels = group.stops.map(stopLabel)
+            const farmgateVerificationRecords = group.stops
+              .filter((stop) => stop.type === 'pickup')
+              .flatMap((stop) => verificationRecordsForStop(stop, verificationSnapshot))
+            if (farmgateVerificationRecords.length > 0 && !labels.some((label) => label.type === 'verification')) {
+              labels.push({ label: 'V', type: 'verification' })
+            }
             const title = group.stops.map((stop) =>
               stop.type === 'pickup' ? `${stop.sequence}. Farmer pickup: ${stop.farmer_name || 'Farmer'}`
                 : stop.type === 'verification' ? `Physical verification: ${stop.verification_point_name || 'Location'}`
                   : `${stop.sequence}. Buyer delivery: ${stop.buyer_name || 'Buyer'}`,
-            ).join(' and ')
+            ).concat(farmgateVerificationRecords.length > 0
+              ? ['Physical verification recorded at farmer pickup']
+              : []).join(' and ')
             const groupIsSelected = group.stops.some((stop) =>
               `${stop.type}:${stop.sequence}:${stop.farmer_id || stop.buyer_id || stop.verification_point_id || ''}` === selectedStopKey,
             )
@@ -194,7 +240,7 @@ export function RouteMap({ stops, routeGeometry, verificationPoint }: RouteMapPr
             <Marker
               key={group.key}
               position={[group.location.lat, group.location.lng]}
-              icon={stopIcon(label, kind, groupIsSelected)}
+              icon={stopIcon(labels, kind, groupIsSelected)}
               title={title}
               alt={title}
               keyboard
@@ -217,6 +263,12 @@ export function RouteMap({ stops, routeGeometry, verificationPoint }: RouteMapPr
                       <p className="mt-1">{stop.type === 'pickup' ? stop.farmer_name : stop.type === 'verification' ? stop.verification_point_name || 'Verification location' : stop.buyer_name}</p>
                       <p>{stop.address || 'Address unavailable'}</p>
                       <p className="font-mono text-xs">{stop.location.lat.toFixed(5)}, {stop.location.lng.toFixed(5)}</p>
+                      {verificationRecordsForStop(stop, verificationSnapshot).map((record, index) => (
+                        <p key={`${String(record.id || 'verification')}-${index}`} className="mt-1 font-semibold">
+                          Verification status: {typeof record.decision === 'string' ? record.decision : 'unknown'}
+                          {stop.type === 'pickup' ? ' · Farmer pickup' : ''}
+                        </p>
+                      ))}
                       {stop.products.length > 0 && (
                         <ul className="mt-1 list-disc pl-4">
                           {stop.products.map((product, index) => (
@@ -237,7 +289,7 @@ export function RouteMap({ stops, routeGeometry, verificationPoint }: RouteMapPr
           {verificationPoint && !verificationStopIsPresent && routeStops === stops && (
             <Marker
               position={[verificationPoint.location.lat, verificationPoint.location.lng]}
-              icon={stopIcon('V', 'verification', false)}
+              icon={stopIcon([{ label: 'V', type: 'verification' }], 'verification', false)}
               title={`Verification point: ${verificationPoint.name}`}
               alt={`Verification point: ${verificationPoint.name}`}
               keyboard

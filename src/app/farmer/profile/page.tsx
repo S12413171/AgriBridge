@@ -1,11 +1,19 @@
 'use client'
 
 import React, { useCallback, useMemo, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, Input, Button, Alert, Badge } from '@/components/ui'
 import { User, MapPin, Landmark, Check, Info } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { FARMER_PROFILE_UPDATED_EVENT, useFarmerProfile } from '@/hooks/useCurrentUser'
 import { Reveal } from '@/components/motion'
+import type { RouteCoordinates } from '@/lib/logistics/route'
+import type { GeocodedLocation } from '@/lib/geocoding/nominatim'
+
+const LocationPicker = dynamic(
+  () => import('@/components/logistics/location-picker').then((module) => module.LocationPicker),
+  { ssr: false, loading: () => <div className="h-[320px] animate-pulse rounded-lg bg-surface-elevated" /> },
+)
 
 interface FarmerProfile {
   name: string
@@ -48,9 +56,10 @@ export default function FarmerProfilePage() {
   ])
 
   const [saving, setSaving] = useState(false)
-  const [locating, setLocating] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [locationNeedsConfirmation, setLocationNeedsConfirmation] = useState(false)
+  const [locationMessage, setLocationMessage] = useState('')
   const [profileDraft, setProfileDraft] = useState<FarmerProfile | null>(null)
   const profile = useMemo(
     () => ({ ...defaultProfile, ...profileDraft }),
@@ -61,37 +70,92 @@ export default function FarmerProfilePage() {
     setProfileDraft(nextProfile)
   }, [])
 
-  const useCurrentLocation = () => {
-    setError('')
-    if (!navigator.geolocation) {
-      setError('This browser does not support location access. Enter coordinates manually.')
+  const updateProfile = useCallback((patch: Partial<FarmerProfile>) => {
+    setProfileDraft((previous) => ({ ...defaultProfile, ...previous, ...patch }))
+  }, [defaultProfile])
+
+  const selectedCoordinates = useMemo<RouteCoordinates | null>(() => {
+    const lat = Number(profile.location_lat)
+    const lng = Number(profile.location_lng)
+    return profile.location_lat.trim() && profile.location_lng.trim()
+      && Number.isFinite(lat) && lat >= -90 && lat <= 90
+      && Number.isFinite(lng) && lng >= -180 && lng <= 180
+      ? { lat, lng }
+      : null
+  }, [profile.location_lat, profile.location_lng])
+
+  const handleLocationChange = useCallback((coordinates: RouteCoordinates) => {
+    updateProfile({
+      location_lat: String(coordinates.lat),
+      location_lng: String(coordinates.lng),
+      address: '',
+      district: '',
+      state: '',
+      pincode: '',
+    })
+    setLocationNeedsConfirmation(true)
+    setLocationMessage('Location changed. Review the suggested address, complete any missing fields and confirm before saving.')
+  }, [updateProfile])
+
+  const handleLocationSuggestion = useCallback((location: GeocodedLocation) => {
+    updateProfile({
+      location_lat: String(location.lat),
+      location_lng: String(location.lng),
+      address: location.address,
+      district: location.district,
+      state: location.state,
+      pincode: location.pincode,
+    })
+    const missing = [
+      !location.address && 'address',
+      !location.district && 'district',
+      !location.state && 'state',
+      !location.pincode && 'pincode',
+    ].filter(Boolean)
+    setLocationMessage(missing.length
+      ? `Address lookup left ${missing.join(', ')} blank. Complete those fields manually, then confirm the location.`
+      : 'Address details found. Review them and confirm the location before saving.')
+  }, [updateProfile])
+
+  const confirmLocation = () => {
+    const missing = [
+      !profile.address.trim() && 'address',
+      !profile.district.trim() && 'district',
+      !profile.state.trim() && 'state',
+      !profile.pincode.trim() && 'pincode',
+    ].filter(Boolean)
+    if (!selectedCoordinates) {
+      setLocationMessage('Select a valid latitude and longitude before confirming.')
       return
     }
-    setLocating(true)
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setProfile({
-          ...profile,
-          location_lat: String(coords.latitude),
-          location_lng: String(coords.longitude),
-        })
-        setLocating(false)
-      },
-      (locationError) => {
-        setError(locationError.code === locationError.PERMISSION_DENIED
-          ? 'Location permission was denied. Allow access or enter coordinates manually.'
-          : locationError.code === locationError.TIMEOUT
-            ? 'Location lookup timed out. Try again or enter coordinates manually.'
-            : 'Unable to determine your location. Enter coordinates manually.')
-        setLocating(false)
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-    )
+    if (missing.length) {
+      setLocationMessage(`Complete the missing ${Array.from(new Set(missing)).join(', ')} manually before confirming this location.`)
+      return
+    }
+    setLocationNeedsConfirmation(false)
+    setLocationMessage('Location confirmed. Save Changes to update your farmgate dispatch point.')
+  }
+
+  const handleManualCoordinateChange = (field: 'latitude' | 'longitude', value: string) => {
+    updateProfile({
+      location_lat: field === 'latitude' ? value : profile.location_lat,
+      location_lng: field === 'longitude' ? value : profile.location_lng,
+      address: '',
+      district: '',
+      state: '',
+      pincode: '',
+    })
+    setLocationNeedsConfirmation(true)
+    setLocationMessage('Manual coordinates changed. Confirm them on the map and complete the address before saving.')
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    if (locationNeedsConfirmation) {
+      setError('Confirm the selected farmgate location and complete its address before saving.')
+      return
+    }
     setSaving(true)
 
     try {
@@ -253,62 +317,78 @@ export default function FarmerProfilePage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="p-5 space-y-4">
-              <Input
-                label={t('profile.address')}
-                value={profile.address}
-                onChange={(e) => setProfile({ ...profile, address: e.target.value })}
-                placeholder={t('profile.address_placeholder')}
-                required
+              <LocationPicker
+                value={selectedCoordinates}
+                onChange={handleLocationChange}
+                onLocationSuggestion={handleLocationSuggestion}
+                onConfirmLocation={confirmLocation}
               />
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {locationMessage && (
+                <p role="status" className={`text-xs ${locationNeedsConfirmation ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`}>
+                  {locationMessage}
+                </p>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  label={t('profile.address')}
+                  value={profile.address}
+                  onChange={(e) => updateProfile({ address: e.target.value })}
+                  placeholder={t('profile.address_placeholder')}
+                  required
+                />
                 <Input
                   label={t('profile.district')}
                   value={profile.district}
-                  onChange={(e) => setProfile({ ...profile, district: e.target.value })}
-                  placeholder="District"
+                  onChange={(e) => updateProfile({ district: e.target.value })}
+                  placeholder="District or local administrative area"
+                  required={locationNeedsConfirmation}
                 />
                 <Input
                   label={t('profile.state')}
                   value={profile.state}
-                  onChange={(e) => setProfile({ ...profile, state: e.target.value })}
+                  onChange={(e) => updateProfile({ state: e.target.value })}
                   placeholder="State"
+                  required={locationNeedsConfirmation}
                 />
                 <Input
                   label={t('profile.pincode')}
                   value={profile.pincode}
-                  onChange={(e) => setProfile({ ...profile, pincode: e.target.value })}
-                  placeholder="Pincode"
+                  onChange={(e) => updateProfile({ pincode: e.target.value })}
+                  placeholder="6-digit pincode"
                   pattern="[0-9]{6}"
+                  required={locationNeedsConfirmation}
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <Input
-                  label={t('profile.latitude')}
-                  type="number"
-                  step="any"
-                  min="-90"
-                  max="90"
-                  value={profile.location_lat}
-                  onChange={(e) => setProfile({ ...profile, location_lat: e.target.value })}
-                  placeholder="Farm latitude"
-                />
-                <Input
-                  label={t('profile.longitude')}
-                  type="number"
-                  step="any"
-                  min="-180"
-                  max="180"
-                  value={profile.location_lng}
-                  onChange={(e) => setProfile({ ...profile, location_lng: e.target.value })}
-                  placeholder="Farm longitude"
-                />
-              </div>
-              <Button type="button" variant="outline" size="sm" onClick={useCurrentLocation} isLoading={locating} disabled={locationLoading}>
-                <MapPin className="mr-1.5 h-4 w-4" />
-                Use current location
-              </Button>
+              <details className="rounded-lg border border-border p-3">
+                <summary className="cursor-pointer text-xs font-semibold text-foreground">
+                  Advanced Location Settings — enter coordinates manually
+                </summary>
+                <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Input
+                    label={t('profile.latitude')}
+                    type="number"
+                    step="any"
+                    min="-90"
+                    max="90"
+                    value={profile.location_lat}
+                    onChange={(e) => handleManualCoordinateChange('latitude', e.target.value)}
+                    placeholder="Farm latitude"
+                  />
+                  <Input
+                    label={t('profile.longitude')}
+                    type="number"
+                    step="any"
+                    min="-180"
+                    max="180"
+                    value={profile.location_lng}
+                    onChange={(e) => handleManualCoordinateChange('longitude', e.target.value)}
+                    placeholder="Farm longitude"
+                  />
+                </div>
+              </details>
 
               <div className="p-3 rounded-lg bg-surface-elevated/70 dark:bg-card-bg/60 border border-border flex items-center gap-2 text-xs font-mono text-muted-foreground">
                 <Info className="w-4 h-4 text-primary shrink-0" />
@@ -363,7 +443,7 @@ export default function FarmerProfilePage() {
               variant="primary"
               size="md"
               isLoading={saving}
-              disabled={locationLoading}
+              disabled={locationLoading || locationNeedsConfirmation}
               className="text-xs font-semibold shadow-xs"
             >
               <Check className="w-4 h-4 mr-1.5" />

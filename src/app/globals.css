@@ -514,6 +514,18 @@ a {
   box-shadow: 0 1px 4px #0008;
 }
 
+.route-network-marker__labels {
+  position: absolute;
+  top: -5px;
+  right: -9px;
+  display: flex;
+  gap: 2px;
+}
+
+.route-network-marker__labels .route-network-marker__label {
+  position: static !important;
+}
+
 .route-network-marker--delivery .route-network-marker__label {
   background: #0f766e;
 }
@@ -524,6 +536,18 @@ a {
 
 .route-network-marker--combined .route-network-marker__label {
   background: #713f12;
+}
+
+.route-network-marker__labels .route-network-marker__label--pickup {
+  background: #4d7c0f;
+}
+
+.route-network-marker__labels .route-network-marker__label--delivery {
+  background: #0f766e;
+}
+
+.route-network-marker__labels .route-network-marker__label--verification {
+  background: #b45309;
 }
 
 .route-map-fit {

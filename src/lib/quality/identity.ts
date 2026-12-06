@@ -34,3 +34,23 @@ export function canonicalSupportedVegetableKey(value: string): SupportedVegetabl
   const key = value.toLocaleLowerCase().replace(/[^a-z]/g, '')
   return vegetableIdentityAliases[key] ?? null
 }
+
+export function normalizeCommodityText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ')
+}
+
+export function matchesExpectedCommodity(observed: string, expected: string): boolean {
+  const observedKey = canonicalSupportedVegetableKey(observed)
+  const expectedKey = canonicalSupportedVegetableKey(expected)
+  if (observedKey !== null || expectedKey !== null) {
+    return observedKey !== null && observedKey === expectedKey
+  }
+  const normalizedObserved = normalizeCommodityText(observed)
+  return normalizedObserved.length > 0 && normalizedObserved === normalizeCommodityText(expected)
+}
