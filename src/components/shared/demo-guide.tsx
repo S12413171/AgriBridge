@@ -108,7 +108,7 @@ export function DemoGuide() {
                 <Info className="w-5 h-5 text-primary dark:text-[#8FBF2E] mt-0.5 shrink-0" />
                 <div className="text-sm text-foreground">
                   <p className="font-semibold mb-1">Live Data</p>
-                  <p className="text-neutral-600 dark:text-neutral-800">Order totals, supplier allocations and quantities come from saved order items. Savings are shown only when a value is stored.</p>
+                  <p className="text-neutral-600 dark:text-neutral-200">Order totals, supplier allocations and quantities come from saved order items. Savings are shown only when a value is stored.</p>
                 </div>
               </div>
             </div>
@@ -135,7 +135,7 @@ export function DemoGuide() {
                 <CheckCircle className="w-5 h-5 text-success mt-0.5 shrink-0" />
                 <div className="text-sm text-foreground">
                   <p className="font-semibold mb-1">Quick Reset</p>
-                  <p className="text-neutral-600 dark:text-neutral-800">Reload the dashboard or return to it after placing an order to refresh saved order history.</p>
+                  <p className="text-neutral-600 dark:text-neutral-200">Reload the dashboard or return to it after placing an order to refresh saved order history.</p>
                 </div>
               </div>
             </div>

@@ -570,7 +570,7 @@ export default function AdminDashboardPage() {
         >
           <Package className="w-3.5 h-3.5" />
           <span>{t('admin.tab_orders')}</span>
-          <span className="ml-1 px-1.5 py-0.2 rounded-full bg-neutral-200 dark:bg-neutral-100 text-[10px] font-mono">
+          <span className="ml-1 px-1.5 py-0.2 rounded-full bg-neutral-200 dark:bg-card-hover text-[10px] font-mono">
             {orders.length}
           </span>
         </button>

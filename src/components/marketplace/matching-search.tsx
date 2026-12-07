@@ -298,7 +298,7 @@ export function MatchingSearch({
                     className="rounded-r-none"
                     required
                   />
-                  <div className="px-4 py-2 border border-l-0 border-border rounded-r-lg bg-neutral-100 dark:bg-neutral-100 text-neutral-600 dark:text-neutral-400 font-mono text-xs flex items-center">
+                  <div className="px-4 py-2 border border-l-0 border-border rounded-r-lg bg-neutral-100 dark:bg-card-hover text-neutral-600 dark:text-neutral-400 font-mono text-xs flex items-center">
                     {criteria.unit || '—'}
                   </div>
                 </div>

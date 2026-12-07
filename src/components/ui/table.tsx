@@ -16,7 +16,7 @@ export const Table: React.FC<TableProps> = ({ children, className = '', compact 
           <thead className="border-b border-border">
             <tr>
               {headers.map((header, i) => (
-                <th key={i} className="px-4 py-3 text-xs font-semibold text-neutral-600 dark:text-neutral-800 uppercase tracking-wider bg-neutral-100/70 dark:bg-card-bg whitespace-nowrap">
+                <th key={i} className="px-4 py-3 text-xs font-semibold text-neutral-600 dark:text-neutral-200 uppercase tracking-wider bg-neutral-100/70 dark:bg-card-bg whitespace-nowrap">
                   {header}
                 </th>
               ))}
@@ -67,7 +67,7 @@ export const TableCell: React.FC<{ children: React.ReactNode; className?: string
       className={cn(
         'px-4 py-3 whitespace-nowrap',
         header
-          ? 'text-xs font-semibold text-neutral-600 dark:text-neutral-800 uppercase tracking-wider bg-neutral-100/70 dark:bg-card-bg'
+          ? 'text-xs font-semibold text-neutral-600 dark:text-neutral-200 uppercase tracking-wider bg-neutral-100/70 dark:bg-card-bg'
           : 'text-foreground',
         className
       )}

@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
-import Image from 'next/image'
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react'
 import { Button } from '../ui'
 import { useAuth } from '@/hooks/useAuth'
@@ -93,27 +92,6 @@ export const Navbar: React.FC = () => {
 
   if (isDashboard) return null
 
-  if (loading) {
-    return (
-      <nav className={cn(
-        'sticky top-0 z-50 border-b transition-all duration-300',
-        'border-border/60 bg-background/80 backdrop-blur-xl'
-      )}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <Link href="/" className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-white overflow-hidden flex items-center justify-center">
-                <Image src="/images/agribridge-logo.png" alt="" width={32} height={32} className="w-full h-full object-cover" />
-              </div>
-              <span className="text-lg font-bold font-display text-foreground tracking-tight">AgriBridge</span>
-            </Link>
-            <div className="w-5 h-5 border-2 border-neutral-300 border-t-primary rounded-full animate-spin" />
-          </div>
-        </div>
-      </nav>
-    )
-  }
-
   return (
     <>
       <header className={cn(
@@ -124,26 +102,30 @@ export const Navbar: React.FC = () => {
       )}>
         <div className="w-full max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1680px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-12">
           <AnimatedTopDock
+            className={pathname === '/marketplace' ? 'atd-marketplace' : ''}
             actions={
-            <div className="flex items-center gap-1 sm:gap-3">
+            <div className="flex items-center gap-1 sm:gap-2">
                 {/* Language Selector */}
-                <button
-                  onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')}
-                  className="text-xs font-semibold px-2 sm:px-2.5 py-1.5 rounded-custom border border-neutral-200 dark:border-neutral-300 hover:bg-neutral-100 dark:hover:bg-card-hover text-neutral-700 dark:text-neutral-800 transition duration-150 flex items-center gap-1.5 active:scale-[0.98]"
-                  title={language === 'en' ? 'Switch to हिन्दी' : 'Switch to English'}
-                >
-                  <Globe className="w-3.5 h-3.5 text-neutral-500" />
-                  <span className="font-mono text-[11px]">
-                    <span className="hidden sm:inline">{language === 'en' ? 'EN / हिन्दी' : 'हिन्दी / EN'}</span>
-                    <span className="sm:hidden">{language === 'en' ? 'EN' : 'हि'}</span>
-                  </span>
-                </button>
+                <label className="relative flex items-center">
+                  <Globe className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-neutral-500" />
+                  <span className="sr-only">Language</span>
+                  <select
+                    value={language}
+                    onChange={(event) => setLanguage(event.target.value as 'en' | 'hi' | 'mr')}
+                    aria-label="Select language"
+                    className="h-9 min-w-[92px] rounded-custom border border-neutral-200 bg-transparent pl-7 pr-2 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-card-hover"
+                  >
+                    <option value="en">English</option>
+                    <option value="hi">हिन्दी</option>
+                    <option value="mr">मराठी</option>
+                  </select>
+                </label>
 
                 {/* Dark/Light Theme Toggle */}
                 <button
                   onClick={toggleTheme}
                   aria-label={t('nav.theme_toggle')}
-                  className="p-2 rounded-custom border border-neutral-200 dark:border-neutral-300 hover:bg-neutral-100 dark:hover:bg-card-hover text-neutral-600 dark:text-neutral-400 transition duration-150 active:scale-[0.98]"
+                  className="p-2 rounded-custom border border-neutral-200 dark:border-neutral-600 hover:bg-neutral-100 dark:hover:bg-card-hover text-neutral-600 dark:text-neutral-400 transition duration-150 active:scale-[0.98]"
                 >
                   {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
                 </button>
@@ -153,7 +135,9 @@ export const Navbar: React.FC = () => {
                   <div className="relative">
                     <button
                       onClick={() => setShowNotifications(!showNotifications)}
-                      className="p-2 rounded-custom border border-neutral-200 dark:border-neutral-300 hover:bg-neutral-100 dark:hover:bg-card-hover text-neutral-600 dark:text-neutral-400 transition duration-150 relative active:scale-[0.98]"
+                      aria-label={`Notifications, ${unreadCount} unread`}
+                      aria-expanded={showNotifications}
+                      className="p-2 rounded-custom border border-neutral-200 dark:border-neutral-600 hover:bg-neutral-100 dark:hover:bg-card-hover text-neutral-600 dark:text-neutral-400 transition duration-150 relative active:scale-[0.98]"
                     >
                       <Bell className="w-4 h-4" />
                       <NotificationBadge count={unreadCount} />
@@ -177,7 +161,8 @@ export const Navbar: React.FC = () => {
                     </Link>
                     <button
                       onClick={handleLogout}
-                      className="p-2 rounded-custom border border-neutral-200 dark:border-neutral-300 hover:text-danger hover:bg-red-50 dark:hover:bg-red-950/30 transition duration-150 text-neutral-500 active:scale-[0.98]"
+                      aria-label={t('nav.signout')}
+                      className="p-2 rounded-custom border border-neutral-200 dark:border-neutral-600 hover:text-danger hover:bg-red-50 dark:hover:bg-red-950/30 transition duration-150 text-neutral-500 active:scale-[0.98]"
                       title={t('nav.signout')}
                     >
                       <LogOut className="w-4 h-4" />
@@ -186,7 +171,7 @@ export const Navbar: React.FC = () => {
                 )                 : (
                   <Link
                     href="/login"
-                    className="hidden xl:flex items-center text-xs font-semibold text-neutral-700 dark:text-neutral-800 hover:text-neutral-900 dark:hover:text-white px-2.5 py-1.5 rounded-custom border border-transparent hover:border-neutral-200 dark:hover:border-border transition duration-150 active:scale-[0.98]"
+                    className="hidden xl:flex items-center text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:text-neutral-900 dark:hover:text-white px-2.5 py-1.5 rounded-custom border border-transparent hover:border-neutral-200 dark:hover:border-border transition duration-150 active:scale-[0.98]"
                   >
                     {t('nav.account')}
                   </Link>
@@ -195,8 +180,10 @@ export const Navbar: React.FC = () => {
                 {/* Mobile Menu Toggle */}
                 <button
                   onClick={() => setShowMobileMenu(!showMobileMenu)}
-                  className="xl:hidden p-2 rounded-custom border border-neutral-200 dark:border-neutral-300 text-neutral-600 dark:text-neutral-800 hover:bg-neutral-100 dark:hover:bg-card-hover transition duration-150 active:scale-[0.98]"
+                  className="lg:hidden atd-mobile-toggle p-2 rounded-custom border border-neutral-200 dark:border-neutral-600 text-neutral-600 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-card-hover transition duration-150 active:scale-[0.98]"
                   aria-label="Toggle menu"
+                  aria-expanded={showMobileMenu}
+                  aria-controls="public-navigation-menu"
                 >
                   {showMobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                 </button>
@@ -213,48 +200,48 @@ export const Navbar: React.FC = () => {
               animate={{ opacity: 1, height: 'auto' }}
               exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
               transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.21, 0.47, 0.32, 0.98] }}
-              className="xl:hidden border-t border-neutral-200 dark:border-border bg-white/95 dark:bg-[#111713]/95 backdrop-blur-md overflow-hidden"
+              className="lg:hidden atd-mobile-drawer border-t border-neutral-200 dark:border-border bg-white/95 dark:bg-[#111713]/95 backdrop-blur-md overflow-hidden"
             >
-              <div className="px-4 py-4 space-y-1">
+              <nav id="public-navigation-menu" aria-label="Public navigation" className="px-4 py-4 space-y-1">
                 <Link
                   href="/"
                   onClick={() => setShowMobileMenu(false)}
-                  className="block px-4 py-2.5 rounded-custom text-sm font-medium text-neutral-700 dark:text-neutral-800 hover:bg-neutral-100 dark:hover:bg-card-hover transition-colors"
+                  className="block px-4 py-2.5 rounded-custom text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-card-hover transition-colors"
                 >
                   {t('nav.home')}
                 </Link>
                 <Link
                   href="/marketplace"
                   onClick={() => setShowMobileMenu(false)}
-                  className="block px-4 py-2.5 rounded-custom text-sm font-medium text-neutral-700 dark:text-neutral-800 hover:bg-neutral-100 dark:hover:bg-card-hover transition-colors"
+                  className="block px-4 py-2.5 rounded-custom text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-card-hover transition-colors"
                 >
                   {t('nav.marketplace')}
                 </Link>
                 <Link
+                  href="/market-insights"
+                  onClick={() => setShowMobileMenu(false)}
+                  className="block px-4 py-2.5 rounded-custom text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-card-hover transition-colors"
+                >
+                  {t('nav.market_insights')}
+                </Link>
+                <Link
                   href="/#for-farmers"
                   onClick={() => setShowMobileMenu(false)}
-                  className="block px-4 py-2.5 rounded-custom text-sm font-medium text-neutral-700 dark:text-neutral-800 hover:bg-neutral-100 dark:hover:bg-card-hover transition-colors"
+                  className="block px-4 py-2.5 rounded-custom text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-card-hover transition-colors"
                 >
                   {t('nav.for_farmers')}
                 </Link>
                 <Link
                   href="/#how-it-works"
                   onClick={() => setShowMobileMenu(false)}
-                  className="block px-4 py-2.5 rounded-custom text-sm font-medium text-neutral-700 dark:text-neutral-800 hover:bg-neutral-100 dark:hover:bg-card-hover transition-colors"
+                  className="block px-4 py-2.5 rounded-custom text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-card-hover transition-colors"
                 >
                   {t('nav.how_it_works')}
                 </Link>
                 <Link
-                  href="/#market-insights"
-                  onClick={() => setShowMobileMenu(false)}
-                  className="block px-4 py-2.5 rounded-custom text-sm font-medium text-neutral-700 dark:text-neutral-800 hover:bg-neutral-100 dark:hover:bg-card-hover transition-colors"
-                >
-                  {t('nav.market_insights')}
-                </Link>
-                <Link
                   href="/#about-us"
                   onClick={() => setShowMobileMenu(false)}
-                  className="block px-4 py-2.5 rounded-custom text-sm font-medium text-neutral-700 dark:text-neutral-800 hover:bg-neutral-100 dark:hover:bg-card-hover transition-colors"
+                  className="block px-4 py-2.5 rounded-custom text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-card-hover transition-colors"
                 >
                   {t('nav.about_us')}
                 </Link>
@@ -295,7 +282,7 @@ export const Navbar: React.FC = () => {
                     {t('nav.switch_lang_btn')}
                   </button>
                 </div>
-              </div>
+              </nav>
             </motion.div>
           )}
         </AnimatePresence>

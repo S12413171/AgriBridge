@@ -505,14 +505,14 @@ export default function MarketplacePage() {
                     className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-custom text-xs font-semibold whitespace-nowrap transition-all duration-150 ${
                       isActive
                         ? 'bg-forest-900 text-white dark:bg-[#1B3826] dark:text-[#8FBF2E] dark:border dark:border-[#8FBF2E]/40 shadow-xs'
-                        : 'bg-card-bg border border-border text-neutral-600 dark:text-neutral-800 hover:border-forest-900/40 hover:text-foreground'
+                        : 'bg-card-bg border border-border text-neutral-600 dark:text-neutral-200 hover:border-forest-900/40 hover:text-foreground'
                     }`}
                   >
                     <span>{category === 'all' ? t('market.filter.all') : category}</span>
                     <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
                       isActive 
                         ? 'bg-white/20 text-white dark:bg-[#8FBF2E]/20 dark:text-[#8FBF2E]' 
-                        : 'bg-neutral-100 dark:bg-neutral-100 text-neutral-500'
+                        : 'bg-neutral-100 dark:bg-card-hover text-neutral-500'
                     }`}>
                       {count}
                     </span>
@@ -797,7 +797,7 @@ export default function MarketplacePage() {
                 </span>
                 
                 {selectedCategory !== 'all' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-neutral-100 text-foreground border border-border">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-card-hover text-foreground border border-border">
                     <span>{selectedCategory}</span>
                     <button onClick={() => setSelectedCategory('all')} className="hover:text-red-500">
                       <X className="w-3 h-3" />
@@ -806,7 +806,7 @@ export default function MarketplacePage() {
                 )}
 
                 {selectedCommodity !== 'all' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-neutral-100 text-foreground border border-border">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-card-hover text-foreground border border-border">
                     <span>{selectedCommodity}</span>
                     <button onClick={() => setSelectedCommodity('all')} className="hover:text-red-500">
                       <X className="w-3 h-3" />
@@ -815,7 +815,7 @@ export default function MarketplacePage() {
                 )}
 
                 {selectedSupplier !== 'all' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-neutral-100 text-foreground border border-border">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-card-hover text-foreground border border-border">
                     <span>{supplierList.find(supplier => supplier.id === selectedSupplier)?.name ?? t('market.supplier_unavailable')}</span>
                     <button onClick={() => setSelectedSupplier('all')} className="hover:text-red-500">
                       <X className="w-3 h-3" />
@@ -824,7 +824,7 @@ export default function MarketplacePage() {
                 )}
 
                 {availabilityFilter !== 'all' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-neutral-100 text-foreground border border-border">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-card-hover text-foreground border border-border">
                     <span>{t(`market.status.${availabilityFilter === 'available' ? 'in_stock' : availabilityFilter === 'depleted' ? 'out_of_stock' : 'unavailable'}`)}</span>
                     <button onClick={() => setAvailabilityFilter('all')} className="hover:text-red-500">
                       <X className="w-3 h-3" />
@@ -833,7 +833,7 @@ export default function MarketplacePage() {
                 )}
 
                 {qualityGrade !== 'all' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-neutral-100 text-foreground border border-border font-mono">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-card-hover text-foreground border border-border font-mono">
                     <span>Grade {qualityGrade}</span>
                     <button onClick={() => setQualityGrade('all')} className="hover:text-red-500">
                       <X className="w-3 h-3" />
@@ -842,7 +842,7 @@ export default function MarketplacePage() {
                 )}
 
                 {maxPrice && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-neutral-100 text-foreground border border-border font-mono">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-card-hover text-foreground border border-border font-mono">
                     <span>≤ ₹{maxPrice}/kg</span>
                     <button onClick={() => setMaxPrice('')} className="hover:text-red-500">
                       <X className="w-3 h-3" />
@@ -851,7 +851,7 @@ export default function MarketplacePage() {
                 )}
 
                 {minQuantity && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-neutral-100 text-foreground border border-border font-mono">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-card-hover text-foreground border border-border font-mono">
                     <span>≥ {minQuantity} kg</span>
                     <button onClick={() => setMinQuantity('')} className="hover:text-red-500">
                       <X className="w-3 h-3" />
@@ -860,7 +860,7 @@ export default function MarketplacePage() {
                 )}
 
                 {searchTerm && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-neutral-100 text-foreground border border-border">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-custom bg-neutral-100 dark:bg-card-hover text-foreground border border-border">
                     <span>&quot;{searchTerm}&quot;</span>
                     <button onClick={() => setSearchTerm('')} className="hover:text-red-500">
                       <X className="w-3 h-3" />
@@ -900,14 +900,14 @@ export default function MarketplacePage() {
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((idx) => (
                   <div key={idx} className="border border-border rounded-custom bg-card-bg p-4 space-y-4 animate-pulse">
-                    <div className="aspect-[16/10] bg-neutral-200 dark:bg-neutral-100 rounded-custom" />
-                    <div className="h-5 bg-neutral-200 dark:bg-neutral-100 rounded-sm w-3/4" />
-                    <div className="h-3.5 bg-neutral-200 dark:bg-neutral-100 rounded-sm w-1/2" />
+                    <div className="aspect-[16/10] bg-neutral-200 dark:bg-card-hover rounded-custom" />
+                    <div className="h-5 bg-neutral-200 dark:bg-card-hover rounded-sm w-3/4" />
+                    <div className="h-3.5 bg-neutral-200 dark:bg-card-hover rounded-sm w-1/2" />
                     <div className="grid grid-cols-2 gap-3 pt-2">
-                      <div className="h-12 bg-neutral-200 dark:bg-neutral-100 rounded-custom" />
-                      <div className="h-12 bg-neutral-200 dark:bg-neutral-100 rounded-custom" />
+                      <div className="h-12 bg-neutral-200 dark:bg-card-hover rounded-custom" />
+                      <div className="h-12 bg-neutral-200 dark:bg-card-hover rounded-custom" />
                     </div>
-                    <div className="h-10 bg-neutral-200 dark:bg-neutral-100 rounded-custom mt-2" />
+                    <div className="h-10 bg-neutral-200 dark:bg-card-hover rounded-custom mt-2" />
                   </div>
                 ))}
               </div>
@@ -932,7 +932,7 @@ export default function MarketplacePage() {
             ) : filteredAndSortedProducts.length === 0 ? (
               /* Informative Empty State */
               <div className="text-center py-20 px-4 bg-card-bg rounded-custom border border-border shadow-xs space-y-4 max-w-lg mx-auto my-6">
-                <div className="w-12 h-12 rounded-full bg-neutral-100 dark:bg-neutral-100 text-neutral-400 mx-auto flex items-center justify-center">
+                <div className="w-12 h-12 rounded-full bg-neutral-100 dark:bg-card-hover text-neutral-400 mx-auto flex items-center justify-center">
                   <Package className="w-6 h-6" />
                 </div>
                 <div className="space-y-1.5">
@@ -985,7 +985,7 @@ export default function MarketplacePage() {
                             {/* Commodity & Variety */}
                             <td className="py-3.5 px-4">
                               <div className="flex items-center gap-3">
-                                <div className="relative w-10 h-10 rounded-custom overflow-hidden border border-border shrink-0 bg-neutral-100 dark:bg-neutral-100">
+                                <div className="relative w-10 h-10 rounded-custom overflow-hidden border border-border shrink-0 bg-neutral-100 dark:bg-card-hover">
                                   <Image
                                     src={imageUrl}
                                     alt={getCommodityAlt(product.name, product.variety ?? undefined)}
@@ -1097,7 +1097,7 @@ export default function MarketplacePage() {
                     return (
                       <div key={`tab-mob-${product.id}`} className="p-4 space-y-3">
                         <div className="flex items-center justify-between">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-neutral-100 dark:bg-neutral-100 text-neutral-600 dark:text-neutral-800">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-neutral-100 dark:bg-card-hover text-neutral-600 dark:text-neutral-200">
                             {getProductCategory(product)}
                           </span>
                           <div className="flex items-center gap-1.5">
@@ -1110,7 +1110,7 @@ export default function MarketplacePage() {
                         <QualityAssessmentDisclosure assessment={product.quality_assessment} />
 
                         <div className="flex items-center gap-3">
-                          <div className="relative w-12 h-12 rounded-custom overflow-hidden border border-border shrink-0 bg-neutral-100 dark:bg-neutral-100">
+                          <div className="relative w-12 h-12 rounded-custom overflow-hidden border border-border shrink-0 bg-neutral-100 dark:bg-card-hover">
                             <Image
                               src={imageUrl}
                               alt={getCommodityAlt(product.name, product.variety ?? undefined)}
@@ -1189,7 +1189,7 @@ export default function MarketplacePage() {
                     >
                       {/* Top Section: Media & Badges */}
                       <div>
-                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-neutral-100 dark:bg-neutral-100 border-b border-border">
+                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-neutral-100 dark:bg-card-hover border-b border-border">
                           <Image
                             src={imageUrl}
                             alt={getCommodityAlt(product.name, product.variety ?? undefined)}
@@ -1236,7 +1236,7 @@ export default function MarketplacePage() {
                                 {product.name}
                               </CardTitle>
                               <div className="flex items-center gap-1.5 mt-1">
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-custom text-[11px] font-semibold bg-neutral-100 dark:bg-neutral-100 text-neutral-700 dark:text-neutral-800 border border-border">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-custom text-[11px] font-semibold bg-neutral-100 dark:bg-card-hover text-neutral-700 dark:text-neutral-200 border border-border">
                                   {product.variety || t('market.not_provided')}
                                 </span>
                                 <span className="text-[11px] text-neutral-400 font-medium">lot</span>

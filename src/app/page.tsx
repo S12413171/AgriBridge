@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { useRouter } from 'next/navigation'
 import {
   Layers,
   CheckCircle2,
@@ -32,12 +31,10 @@ import { MarketInsights } from '@/components/marketplace/market-insights'
 import { TextEffect } from '@/components/motion-primitives/text-effect'
 import { Reveal, StaggerContainer, StaggerItem, MotionCard } from '@/components/motion'
 import { useAuth } from '@/hooks/useAuth'
-import { roleDashboardPath } from '@/lib/auth/paths'
 
 export default function Home() {
-  const router = useRouter()
   const { t } = useLanguage()
-  const { user, loading } = useAuth()
+  const { loading } = useAuth()
   const [listings, setListings] = useState<MarketplaceProduct[] | null>(null)
   const [listingsLoading, setListingsLoading] = useState(true)
   const [listingsError, setListingsError] = useState('')
@@ -70,17 +67,13 @@ export default function Home() {
   }, [])
 
   useEffect(() => {
-    if (!loading && user) router.replace(roleDashboardPath(user.role))
-  }, [loading, router, user])
-
-  useEffect(() => {
-    if (loading || user) return
+    if (loading) return
     const controller = new AbortController()
     void Promise.resolve().then(() => {
       if (!controller.signal.aborted) return loadPublicListings(controller.signal)
     })
     return () => controller.abort()
-  }, [listingsRefreshKey, loadPublicListings, loading, user])
+  }, [listingsRefreshKey, loadPublicListings, loading])
 
   const availableListings = useMemo(
     () => (listings ?? []).filter((listing) => getProductAvailability(listing) === 'available'),
@@ -155,10 +148,6 @@ export default function Home() {
   const filteredCrops = activeCategory === 'all'
     ? demoCrops
     : demoCrops.filter(c => c.category === activeCategory)
-
-  if (loading || user) {
-    return <main className="min-h-[60vh] bg-background" aria-label="Opening your workspace" />
-  }
 
   return (
     <div className="flex flex-col bg-background text-foreground transition-colors duration-200">
@@ -288,7 +277,7 @@ export default function Home() {
                   <div className="p-4 sm:p-5 space-y-3.5 text-xs">
                     <div className="flex items-center justify-between pb-2.5 border-b border-neutral-100 dark:border-[#233027]">
                       <span className="text-neutral-500 dark:text-[#9ea8a0]">Public marketplace</span>
-                      <span className="font-semibold text-neutral-900 dark:text-[#f4f5f1] font-mono bg-neutral-100 dark:bg-[#1e2a21] px-2 py-0.5 rounded border border-neutral-200 dark:border-neutral-300">
+                      <span className="font-semibold text-neutral-900 dark:text-[#f4f5f1] font-mono bg-neutral-100 dark:bg-[#1e2a21] px-2 py-0.5 rounded border border-neutral-200 dark:border-neutral-600">
                         {listingsLoading ? 'Loading current listings' : listingsError ? 'Live data unavailable' : `${availableListings.length} available listings`}
                       </span>
                     </div>
@@ -370,7 +359,7 @@ export default function Home() {
                   className={`px-3 py-1.5 rounded-custom font-medium transition duration-150 active:scale-[0.98] ${
                     activeCategory === 'all'
                       ? 'bg-forest-900 text-white dark:bg-[#1e2a21] dark:text-[#8FBF2E] dark:border dark:border-[#8FBF2E]/40'
-                      : 'bg-neutral-100 dark:bg-neutral-100 text-neutral-700 dark:text-neutral-800 hover:bg-neutral-200'
+                      : 'bg-neutral-100 dark:bg-card-hover text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200'
                   }`}
                 >
                   {t('market_prev.all')}
@@ -380,7 +369,7 @@ export default function Home() {
                   className={`px-3 py-1.5 rounded-custom font-medium transition duration-150 active:scale-[0.98] ${
                     activeCategory === 'vegetables'
                       ? 'bg-forest-900 text-white dark:bg-[#1e2a21] dark:text-[#8FBF2E] dark:border dark:border-[#8FBF2E]/40'
-                      : 'bg-neutral-100 dark:bg-neutral-100 text-neutral-700 dark:text-neutral-800 hover:bg-neutral-200'
+                      : 'bg-neutral-100 dark:bg-card-hover text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200'
                   }`}
                 >
                   {t('market_prev.veg')}
@@ -390,7 +379,7 @@ export default function Home() {
                   className={`px-3 py-1.5 rounded-custom font-medium transition duration-150 active:scale-[0.98] ${
                     activeCategory === 'grains'
                       ? 'bg-forest-900 text-white dark:bg-[#1e2a21] dark:text-[#8FBF2E] dark:border dark:border-[#8FBF2E]/40'
-                      : 'bg-neutral-100 dark:bg-neutral-100 text-neutral-700 dark:text-neutral-800 hover:bg-neutral-200'
+                      : 'bg-neutral-100 dark:bg-card-hover text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200'
                   }`}
                 >
                   Grains & Millets
@@ -400,7 +389,7 @@ export default function Home() {
                   className={`px-3 py-1.5 rounded-custom font-medium transition duration-150 active:scale-[0.98] ${
                     activeCategory === 'tubers'
                       ? 'bg-forest-900 text-white dark:bg-[#1e2a21] dark:text-[#8FBF2E] dark:border dark:border-[#8FBF2E]/40'
-                      : 'bg-neutral-100 dark:bg-neutral-100 text-neutral-700 dark:text-neutral-800 hover:bg-neutral-200'
+                      : 'bg-neutral-100 dark:bg-card-hover text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200'
                   }`}
                 >
                   {t('market_prev.tubers')}
@@ -417,7 +406,7 @@ export default function Home() {
                   className="bg-card-bg rounded-custom border border-border p-4.5 shadow-xs hover:border-forest-900/40 dark:hover:border-[#8FBF2E]/40 transition duration-200 flex flex-col justify-between h-full group"
                 >
                   <div>
-                    <div className="relative aspect-[16/10] rounded-custom overflow-hidden border border-border bg-neutral-100 dark:bg-neutral-100 mb-3">
+                    <div className="relative aspect-[16/10] rounded-custom overflow-hidden border border-border bg-neutral-100 dark:bg-card-hover mb-3">
                       <Image
                         src={getCommodityImage(crop.id || crop.name)}
                         alt={getCommodityAlt(crop.name, crop.grade)}
@@ -460,7 +449,7 @@ export default function Home() {
 
                   <Link
                     href="/marketplace"
-                    className="mt-4 w-full block text-center py-2 rounded-custom bg-neutral-100 dark:bg-neutral-100 hover:bg-forest-900 hover:text-white dark:hover:bg-card-hover text-foreground text-xs font-semibold transition duration-150 active:scale-[0.98]"
+                    className="mt-4 w-full block text-center py-2 rounded-custom bg-neutral-100 dark:bg-card-hover hover:bg-forest-900 hover:text-white dark:hover:bg-card-hover text-foreground text-xs font-semibold transition duration-150 active:scale-[0.98]"
                   >
                     See live listings →
                   </Link>
@@ -773,7 +762,7 @@ export default function Home() {
                     <span>Allocation Split</span>
                     <span className="font-mono font-semibold text-foreground">500 kg + 300 kg = 800 kg</span>
                   </div>
-                  <div className="h-2.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-100 overflow-hidden flex">
+                  <div className="h-2.5 w-full rounded-full bg-neutral-200 dark:bg-card-hover overflow-hidden flex">
                     <div style={{ width: '62.5%' }} className="h-full bg-forest-900 dark:bg-[#8FBF2E]" title="Producer A (62.5%)" />
                     <div style={{ width: '37.5%' }} className="h-full bg-amber-500" title="Producer B (37.5%)" />
                   </div>

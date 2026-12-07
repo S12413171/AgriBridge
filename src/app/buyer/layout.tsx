@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
-import { LayoutDashboard, Sparkles, Store, Package, User, Globe, Sun, Moon } from 'lucide-react'
+import { LayoutDashboard, Sparkles, Store, Package, User, Globe, Sun, Moon, BarChart3 } from 'lucide-react'
 import { PortalHeader } from '@/components/shared/portal-header'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useTheme } from '@/contexts/ThemeContext'
@@ -31,6 +31,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
     { name: t('portal.dashboard'), href: '/buyer/dashboard', icon: LayoutDashboard },
     { name: t('portal.supplier_matching'), href: '/buyer/matching', icon: Sparkles },
     { name: t('portal.marketplace'), href: '/marketplace', icon: Store },
+    { name: 'Market Insights', href: '/market-insights', icon: BarChart3 },
     { name: t('portal.my_orders'), href: '/buyer/orders', icon: Package },
     { name: t('portal.profile'), href: '/buyer/profile', icon: User },
   ]
@@ -64,7 +65,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
             </Link>
           </div>
 
-          <nav className="flex-1 mt-6 px-3 space-y-1 overflow-y-auto">
+          <nav aria-label="Buyer navigation" className="flex-1 mt-6 px-3 space-y-1 overflow-y-auto">
             {navigation.map((item) => {
               const isActive = pathname === item.href
               const Icon = item.icon

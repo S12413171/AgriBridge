@@ -125,13 +125,46 @@ const promptLabels = {
       admin: ['लंबित किसान सत्यापन दिखाएँ', 'लंबित खेप जाँच दिखाएँ', 'डिस्पैच के लिए तैयार ऑर्डर दिखाएँ'],
     },
   },
+  mr: {
+    title: 'AgriBridge सहाय्यक',
+    subtitle: 'मान्य मार्गदर्शक आणि तुमच्या अधिकृत पोर्टल डेटावर आधारित उत्तरे',
+    open: 'AgriBridge सहाय्यक उघडा',
+    close: 'सहाय्यक बंद करा',
+    placeholder: 'AgriBridge किंवा कृषी मार्गदर्शनाबद्दल विचारा…',
+    send: 'संदेश पाठवा',
+    loading: 'मान्य स्रोत आणि अधिकृत डेटा तपासत आहोत…',
+    empty: 'प्रश्न विचारा किंवा खालील सूचना निवडा.',
+    error: 'सहाय्यकाने उत्तर देता आले नाही. पुन्हा प्रयत्न करा.',
+    signInError: 'सहाय्यक वापरण्यासाठी लॉगिन करा.',
+    pageRoleError: 'या पृष्ठाचा संदर्भ तुमच्या खाते भूमिकेसाठी उपलब्ध नाही.',
+    requestLimitError: 'सहाय्यक अनुरोध मर्यादा पूर्ण झाली. थोड्या वेळाने पुन्हा प्रयत्न करा.',
+    timeoutError: 'सहाय्यकाला उत्तर देण्यास जास्त वेळ लागला. पुन्हा प्रयत्न करा.',
+    insufficient: 'पुरेसे मान्य पुरावे नाहीत',
+    unsupported: 'सहाय्यकाच्या कार्यक्षेत्राबाहेर',
+    knowledge: 'ज्ञान स्रोत',
+    live: 'लाइव्ह पोर्टल डेटा',
+    pageGuidance: 'AgriBridge पृष्ठ मार्गदर्शन',
+    imageObservation: 'AI प्रतिमा निरीक्षण (अधिकृत मूल्यांकन नाही)',
+    imageAttached: 'प्रतिमा जोडली',
+    attachImage: 'एक प्रतिमा जोडा',
+    removeImage: 'प्रतिमा काढा',
+    imagePrivacy: 'प्रतिमा AI प्रक्रिया करण्यासाठी Gemini ला पाठवल्या जातात; AgriBridge त्या कायमच्या साठवत नाही.',
+    imageInvalid: 'JPEG, PNG किंवा WebP प्रतिमा निवडा.',
+    imageTooLarge: 'प्रतिमा 5 MiB किंवा त्यापेक्षा लहान असावी.',
+    imageOnlyPrompt: 'अपलोड केलेल्या प्रतिमेतील दृश्यमान तपशील सांगा. अनिश्चितता स्पष्ट करा; औपचारिक मूल्यांकन करू नका.',
+    suggestions: {
+      farmer: ['माझ्या उत्पादनांची यादी आणि साठा दाखवा', 'माझ्या येणाऱ्या ऑर्डर्स दाखवा', 'माझ्या गुणवत्ता मूल्यांकनांचा सारांश द्या'],
+      buyer: ['उपलब्ध बाजारातील उत्पादने दाखवा', 'माझ्या ताज्या ऑर्डर्स दाखवा', 'पुरवठादार जुळणी कशी काम करते?'],
+      admin: ['प्रलंबित शेतकरी पडताळण्या दाखवा', 'प्रलंबित मालवाहू तपासण्या दाखवा', 'डिस्पॅचसाठी तयार ऑर्डर्स दाखवा'],
+    },
+  },
 } as const
 
 function getRequestErrorMessage(
   status: number,
   hasImage: boolean,
   hasPageContext: boolean,
-  language: 'en' | 'hi',
+  language: 'en' | 'hi' | 'mr',
 ): string {
   const labels = promptLabels[language]
   if (status === 401) return labels.signInError
@@ -153,14 +186,14 @@ function isSafeSourceUrl(value: string | null | undefined): value is string {
   }
 }
 
-function PlatformRecords({ result, language }: { result: RoleAwarePlatformQueryResult; language: 'en' | 'hi' }) {
+function PlatformRecords({ result, language }: { result: RoleAwarePlatformQueryResult; language: 'en' | 'hi' | 'mr' }) {
   const labels = promptLabels[language]
   return (
     <section className="mt-3 rounded-lg border border-emerald-700/20 bg-emerald-50/70 p-3 text-foreground dark:bg-emerald-950/20">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h4 className="text-xs font-bold">{labels.live}</h4>
         <time className="text-[10px] text-muted-foreground" dateTime={result.retrievedAt}>
-          {new Date(result.retrievedAt).toLocaleString(language === 'hi' ? 'hi-IN' : 'en-IN')}
+          {new Date(result.retrievedAt).toLocaleString(language === 'hi' ? 'hi-IN' : language === 'mr' ? 'mr-IN' : 'en-IN')}
         </time>
       </div>
       <p className="mb-2 text-xs text-muted-foreground">{result.summary}</p>
@@ -181,7 +214,7 @@ function PlatformRecords({ result, language }: { result: RoleAwarePlatformQueryR
   )
 }
 
-function Citations({ citations, language }: { citations: readonly AssistantCitation[]; language: 'en' | 'hi' }) {
+function Citations({ citations, language }: { citations: readonly AssistantCitation[]; language: 'en' | 'hi' | 'mr' }) {
   if (!citations.length) return null
   const label = promptLabels[language]
   return (

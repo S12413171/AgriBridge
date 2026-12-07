@@ -1,0 +1,45 @@
+name: AGMARKNET market price synchronization
+
+on:
+  schedule:
+    - cron: '0 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      confirm_hosted_writes:
+        description: Explicitly authorize this manual run to write to the configured Supabase project
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: agmarknet-market-price-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: ${{ vars.AGMARKNET_SYNC_ENABLED == 'true' && vars.AGMARKNET_ALLOW_HOSTED_WRITES == 'true' && vars.SUPABASE_EXPECTED_PROJECT_REF != '' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.confirm_hosted_writes == true)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 270
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Validate approved Supabase project
+        run: npm run market-prices:check-target
+        env:
+          AGMARKNET_ALLOW_HOSTED_WRITES: ${{ vars.AGMARKNET_ALLOW_HOSTED_WRITES }}
+          SUPABASE_EXPECTED_PROJECT_REF: ${{ vars.SUPABASE_EXPECTED_PROJECT_REF }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      - name: Synchronize verified commodities
+        run: npm run market-prices:sync
+        env:
+          AGMARKNET_API_KEY: ${{ secrets.AGMARKNET_API_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_EXPECTED_PROJECT_REF: ${{ vars.SUPABASE_EXPECTED_PROJECT_REF }}
+          AGMARKNET_ALLOW_HOSTED_WRITES: ${{ vars.AGMARKNET_ALLOW_HOSTED_WRITES }}

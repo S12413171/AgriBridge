@@ -259,7 +259,7 @@ export default function FarmerOrdersPage() {
               className={`px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors ${
                 filter === statusKey 
                   ? 'bg-primary text-white shadow-xs' 
-                  : 'bg-neutral-100 dark:bg-neutral-100 text-muted-foreground hover:text-foreground'
+                  : 'bg-neutral-100 dark:bg-card-hover text-muted-foreground hover:text-foreground'
               }`}
             >
               {statusKey === 'all' ? t('farmer.orders.filter_all') : formatOrderStatus(statusKey)}
@@ -337,7 +337,7 @@ export default function FarmerOrdersPage() {
                         {/* Commodity & Variety with Image */}
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
-                            <div className="relative w-9 h-9 rounded-lg overflow-hidden border border-border shrink-0 bg-neutral-100 dark:bg-neutral-100">
+                            <div className="relative w-9 h-9 rounded-lg overflow-hidden border border-border shrink-0 bg-neutral-100 dark:bg-card-hover">
                               <Image
                                 src={getCommodityImage(row.product_name)}
                                 alt={getCommodityAlt(row.product_name, row.product_variety)}
@@ -490,7 +490,7 @@ export default function FarmerOrdersPage() {
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-border shrink-0 bg-neutral-100 dark:bg-neutral-100">
+                      <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-border shrink-0 bg-neutral-100 dark:bg-card-hover">
                         <Image
                           src={getCommodityImage(row.product_name)}
                           alt={getCommodityAlt(row.product_name, row.product_variety)}

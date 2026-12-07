@@ -1,0 +1,48 @@
+{
+  "version": "v2",
+  "feature_columns": [
+    "district", "market_key", "commodity", "current_price", "lag_1", "lag_3", "lag_7", "lag_14", "lag_30",
+    "rolling_mean_7", "rolling_mean_14", "rolling_mean_30", "rolling_std_7", "rolling_std_14", "rolling_std_30",
+    "reporting_count_7", "reporting_count_14", "reporting_count_30", "change_7", "change_14", "year", "month",
+    "day_of_week", "day_of_year", "month_sin", "month_cos"
+  ],
+  "evaluation_split_policy": {
+    "train_target_before": "2024-01-01",
+    "validation_origin_from": "2024-01-01",
+    "validation_target_before": "2025-01-01",
+    "test_origin_from": "2025-01-01",
+    "production_selection_metric": "validation MAE"
+  },
+  "models": {
+    "1": {
+      "artifact": "xgboost_1d.joblib",
+      "sha256": "01f133eb5bd7726ee6997d2cb4969ed10073172fe6e095e62a51ac3380da247d",
+      "horizon_days": 1,
+      "model_name": "XGBoost",
+      "training_target_end": "2023-12-31",
+      "selection_role": "experimental_ml_candidate",
+      "test_metrics": {"records": 19027, "MAE": 143.51511061089536, "RMSE": 323.3055698008227, "MAPE_percent": 10.218934770916352, "R2": 0.7630271139},
+      "validation_selected": {"model_name": "Persistence", "records": 21430, "MAE": 208.61649510032666, "RMSE": 502.07783946048164, "MAPE_percent": 10.052581862544168, "R2": 0.7850679493463129}
+    },
+    "3": {
+      "artifact": "xgboost_3d.joblib",
+      "sha256": "d6755434363b38df3daeb7704e414b26de822f70bbcc79ffb26e56121ea30fc1",
+      "horizon_days": 3,
+      "model_name": "XGBoost",
+      "training_target_end": "2023-12-31",
+      "selection_role": "experimental_ml_candidate",
+      "test_metrics": {"records": 18504, "MAE": 180.036667671451, "RMSE": 347.0497951067206, "MAPE_percent": 12.926995209798376, "R2": 0.7130793562},
+      "validation_selected": {"model_name": "Persistence", "records": 20829, "MAE": 282.77121009169906, "RMSE": 661.5745297884038, "MAPE_percent": 13.299328205759812, "R2": 0.65244198291894}
+    },
+    "7": {
+      "artifact": "xgboost_regularized_7d.joblib",
+      "sha256": "1f968b509e0eaab5533655629c7310913a05e01662c08cc18172ce60f77c23ba",
+      "horizon_days": 7,
+      "model_name": "XGBoost Regularized",
+      "training_target_end": "2023-12-31",
+      "selection_role": "experimental_ml_candidate",
+      "test_metrics": {"records": 22449, "MAE": 218.65387440682605, "RMSE": 430.9129525651077, "MAPE_percent": 15.556201762276947, "R2": 0.5742491759},
+      "validation_selected": {"model_name": "Persistence", "records": 25493, "MAE": 363.2152367316519, "RMSE": 709.7470052946227, "MAPE_percent": 17.582130449072185, "R2": 0.5891950919048541}
+    }
+  }
+}

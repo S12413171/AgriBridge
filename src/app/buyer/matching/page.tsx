@@ -655,7 +655,7 @@ export default function BuyerMatchingPage() {
                       {t('matching.req_target')}
                     </span>
                   </div>
-                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-neutral-100 dark:bg-neutral-100 text-foreground">
+                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-neutral-100 dark:bg-card-hover text-foreground">
                     {`${criteria.product_name} · ${criteria.required_quantity} ${criteria.unit}`}
                   </span>
                 </div>
@@ -741,7 +741,7 @@ export default function BuyerMatchingPage() {
 
                 {/* Segmented Allocation Bar */}
                 <div className="space-y-2">
-                  <div className="h-5 w-full bg-neutral-200 dark:bg-neutral-100 rounded-lg overflow-hidden flex p-0.5 gap-0.5">
+                  <div className="h-5 w-full bg-neutral-200 dark:bg-card-hover rounded-lg overflow-hidden flex p-0.5 gap-0.5">
                     {optimalCombination.map((match, idx) => {
                       const share = Math.round((match.available_quantity / fulfilledQuantity) * 100)
                       const isPrimary = idx === 0
@@ -977,7 +977,7 @@ export default function BuyerMatchingPage() {
                     {/* Producer Information & Commodity Image */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
                       <div className="flex items-center gap-3">
-                        <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-border bg-neutral-100 dark:bg-neutral-100 shrink-0">
+                        <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-border bg-neutral-100 dark:bg-card-hover shrink-0">
                           <Image
                             src={getMarketplaceImageUrl(match.image_url, getCommodityImage(match.product_name))}
                             alt={getCommodityAlt(match.product_name, match.quality_grade ?? undefined)}
@@ -992,7 +992,7 @@ export default function BuyerMatchingPage() {
                             <h4 className="font-display font-bold text-base text-foreground">
                               {match.farmer_name}
                             </h4>
-                            <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-neutral-100 dark:bg-neutral-100 text-muted-foreground">
+                            <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-neutral-100 dark:bg-card-hover text-muted-foreground">
                               {t('market.table.supplier')}
                             </span>
                           </div>
@@ -1045,27 +1045,27 @@ export default function BuyerMatchingPage() {
                         {t('matching.eval_section_title')} (Real Engine Output):
                       </span>
                       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-xs font-mono">
-                        <div className="p-1.5 rounded bg-neutral-100 dark:bg-neutral-100 border border-border">
+                        <div className="p-1.5 rounded bg-neutral-100 dark:bg-card-hover border border-border">
                           <span className="block text-[9px] text-muted-foreground uppercase">Qty</span>
                           <span className="font-bold text-foreground">{match.score_breakdown.quantity_match}/20</span>
                         </div>
-                        <div className="p-1.5 rounded bg-neutral-100 dark:bg-neutral-100 border border-border">
+                        <div className="p-1.5 rounded bg-neutral-100 dark:bg-card-hover border border-border">
                           <span className="block text-[9px] text-muted-foreground uppercase">Price</span>
                           <span className="font-bold text-foreground">{match.score_breakdown.price_competitiveness}/20</span>
                         </div>
-                        <div className="p-1.5 rounded bg-neutral-100 dark:bg-neutral-100 border border-border">
+                        <div className="p-1.5 rounded bg-neutral-100 dark:bg-card-hover border border-border">
                           <span className="block text-[9px] text-muted-foreground uppercase">Dist</span>
                           <span className="font-bold text-foreground">{match.score_breakdown.proximity}/20</span>
                         </div>
-                        <div className="p-1.5 rounded bg-neutral-100 dark:bg-neutral-100 border border-border">
+                        <div className="p-1.5 rounded bg-neutral-100 dark:bg-card-hover border border-border">
                           <span className="block text-[9px] text-muted-foreground uppercase">Qual</span>
                           <span className="font-bold text-foreground">{match.score_breakdown.quality_match}/15</span>
                         </div>
-                        <div className="p-1.5 rounded bg-neutral-100 dark:bg-neutral-100 border border-border">
+                        <div className="p-1.5 rounded bg-neutral-100 dark:bg-card-hover border border-border">
                           <span className="block text-[9px] text-muted-foreground uppercase">Avail</span>
                           <span className="font-bold text-foreground">{match.score_breakdown.availability}/15</span>
                         </div>
-                        <div className="p-1.5 rounded bg-neutral-100 dark:bg-neutral-100 border border-border">
+                        <div className="p-1.5 rounded bg-neutral-100 dark:bg-card-hover border border-border">
                           <span className="block text-[9px] text-muted-foreground uppercase">Rel</span>
                           <span className="font-bold text-foreground">{match.score_breakdown.farmer_reliability}/10</span>
                         </div>
@@ -1118,7 +1118,7 @@ export default function BuyerMatchingPage() {
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <span className="font-semibold text-foreground text-sm font-display">{match.farmer_name}</span>
-                            <span className="text-xs px-2 py-0.5 rounded font-mono bg-neutral-100 dark:bg-neutral-100 text-foreground">
+                            <span className="text-xs px-2 py-0.5 rounded font-mono bg-neutral-100 dark:bg-card-hover text-foreground">
                               {match.available_quantity} {match.unit}
                             </span>
                             <span className="text-xs font-mono font-bold text-primary dark:text-[#8FBF2E]">

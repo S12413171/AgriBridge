@@ -662,7 +662,7 @@ export default function BuyerDashboardPage() {
                     {/* Background Subtle Reference Gridlines */}
                     <div className="absolute inset-x-0 top-3 bottom-8 flex flex-col justify-between pointer-events-none opacity-40 dark:opacity-20">
                       {[100, 75, 50, 25, 0].map((pct) => (
-                        <div key={pct} className="w-full border-b border-dashed border-neutral-300 dark:border-neutral-300 flex items-center justify-between">
+                        <div key={pct} className="w-full border-b border-dashed border-neutral-300 dark:border-neutral-600 flex items-center justify-between">
                           <span className="text-[9px] font-mono text-neutral-400 pl-1 -translate-y-2">
                             {metricMode === 'volume' 
                               ? Math.round((pct / 100) * Math.max(...commodityChartData.map(c => c.volume))).toLocaleString()
@@ -735,7 +735,7 @@ export default function BuyerDashboardPage() {
                             {/* Bar Visual with Entrance Animation */}
                             <div className="relative w-16 sm:w-24 h-44 sm:h-48 flex items-end justify-center">
                               {/* Track Background */}
-                              <div className="absolute inset-0 bg-neutral-100 dark:bg-neutral-100/30 rounded-t-lg" />
+                              <div className="absolute inset-0 bg-neutral-100 dark:bg-card-hover/30 rounded-t-lg" />
                               
                               {/* Animated Fill Bar */}
                               <motion.div
@@ -788,7 +788,7 @@ export default function BuyerDashboardPage() {
                                   <div className="flex items-center justify-between border-b border-neutral-800 dark:border-border pb-1.5">
                                     <div className="flex items-center gap-1.5 font-bold text-foreground">
                                       <span className="text-white">{item.name}</span>
-                                      <span className="text-[10px] font-normal text-neutral-400 px-1.5 py-0.2 rounded bg-neutral-800 dark:bg-neutral-100 border border-neutral-700 dark:border-border">
+                                      <span className="text-[10px] font-normal text-neutral-400 px-1.5 py-0.2 rounded bg-neutral-800 dark:bg-card-hover border border-neutral-700 dark:border-border">
                                         {item.variety || 'Variety unavailable'}
                                       </span>
                                     </div>
@@ -928,7 +928,7 @@ export default function BuyerDashboardPage() {
                           </div>
 
                           {/* Horizontal Proportional Fill Bar */}
-                          <div className="w-full h-2.5 rounded-full bg-neutral-200 dark:bg-neutral-100/80 overflow-hidden relative">
+                          <div className="w-full h-2.5 rounded-full bg-neutral-200 dark:bg-card-hover/80 overflow-hidden relative">
                             <motion.div
                               initial={{ width: 0 }}
                               whileInView={{ width: `${supplier.spendShare}%` }}

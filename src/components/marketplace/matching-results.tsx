@@ -142,13 +142,13 @@ export function MatchingResults({ result, onSelectCombination, onSelectSingle }:
               <span className="text-neutral-500 font-medium mr-1 flex items-center gap-1">
                 <Filter className="w-3 h-3" /> {t('common.filter')}:
               </span>
-              <button className={cn('px-2.5 py-1 rounded-md border border-border bg-card-bg hover:bg-neutral-100 dark:hover:bg-card-hover flex items-center gap-1 text-[11px]', 'text-neutral-600', 'dark:text-neutral-800')}>
+              <button className={cn('px-2.5 py-1 rounded-md border border-border bg-card-bg hover:bg-neutral-100 dark:hover:bg-card-hover flex items-center gap-1 text-[11px]', 'text-neutral-600', 'dark:text-neutral-200')}>
                 {t('matching.distance')} <ChevronDown className="w-3 h-3" />
               </button>
-              <button className={cn('px-2.5 py-1 rounded-md border border-border bg-card-bg hover:bg-neutral-100 dark:hover:bg-card-hover flex items-center gap-1 text-[11px]', 'text-neutral-600', 'dark:text-neutral-800')}>
+              <button className={cn('px-2.5 py-1 rounded-md border border-border bg-card-bg hover:bg-neutral-100 dark:hover:bg-card-hover flex items-center gap-1 text-[11px]', 'text-neutral-600', 'dark:text-neutral-200')}>
                 {t('common.price')} <ChevronDown className="w-3 h-3" />
               </button>
-              <button className={cn('px-2.5 py-1 rounded-md border border-border bg-card-bg hover:bg-neutral-100 dark:hover:bg-card-hover flex items-center gap-1 text-[11px]', 'text-neutral-600', 'dark:text-neutral-800')}>
+              <button className={cn('px-2.5 py-1 rounded-md border border-border bg-card-bg hover:bg-neutral-100 dark:hover:bg-card-hover flex items-center gap-1 text-[11px]', 'text-neutral-600', 'dark:text-neutral-200')}>
                 {t('market.table.grade')} <ChevronDown className="w-3 h-3" />
               </button>
             </div>
@@ -167,7 +167,7 @@ export function MatchingResults({ result, onSelectCombination, onSelectSingle }:
               </div>
 
               {/* Segmented Bar */}
-              <div className={cn('h-4 rounded-full overflow-hidden flex', 'bg-neutral-200', 'dark:bg-neutral-100')}>
+              <div className={cn('h-4 rounded-full overflow-hidden flex', 'bg-neutral-200', 'dark:bg-card-hover')}>
                 {optimal_combination.map((match, idx) => {
                   const share = (match.available_quantity / total_quantity) * 100
                   const colorClass = idx === 0 ? 'bg-primary dark:bg-primary-500' : 'bg-[#8FBF2E] dark:bg-[#8FBF2E]/90'
@@ -254,7 +254,7 @@ export function MatchingResults({ result, onSelectCombination, onSelectSingle }:
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
                     <div className="flex items-center gap-3.5">
                       {/* Produce thumbnail from Image 10 Screen 03 */}
-                      <div className={cn('relative w-14 h-14 rounded-custom overflow-hidden border border-border shrink-0', 'bg-neutral-100', 'dark:bg-neutral-100')}>
+                      <div className={cn('relative w-14 h-14 rounded-custom overflow-hidden border border-border shrink-0', 'bg-neutral-100', 'dark:bg-card-hover')}>
                         <Image
                           src={getMarketplaceImageUrl(match.image_url, getCommodityImage(match.product_name))}
                           alt={getCommodityAlt(match.product_name, match.quality_grade ?? undefined)}
@@ -319,15 +319,15 @@ export function MatchingResults({ result, onSelectCombination, onSelectSingle }:
                     <span className={cn('px-2.5 py-0.5 rounded-full font-medium border border-primary/20', 'bg-primary/10', 'text-primary', 'dark:text-[#8FBF2E]')}>
                       {match.quality_grade ? `Grade ${match.quality_grade}` : t('market.quality_unprovided')}
                     </span>
-                    <span className={cn('px-2.5 py-0.5 rounded-full font-medium', 'bg-neutral-100', 'dark:bg-neutral-100', 'text-neutral-700', 'dark:text-neutral-800')}>
+                    <span className={cn('px-2.5 py-0.5 rounded-full font-medium', 'bg-neutral-100', 'dark:bg-card-hover', 'text-neutral-700', 'dark:text-neutral-200')}>
                       {t('matching.live_listing')}
                     </span>
-                    <span className={cn('px-2.5 py-0.5 rounded-full font-medium', 'bg-neutral-100', 'dark:bg-neutral-100', 'text-neutral-700', 'dark:text-neutral-800')}>
+                    <span className={cn('px-2.5 py-0.5 rounded-full font-medium', 'bg-neutral-100', 'dark:bg-card-hover', 'text-neutral-700', 'dark:text-neutral-200')}>
                       {match.distance === null
                         ? t('matching.distance_not_evaluated')
                         : t('matching.distance_evaluated')}
                     </span>
-                    <span className={cn('px-2.5 py-0.5 rounded-full font-medium', 'bg-neutral-100', 'dark:bg-neutral-100', 'text-neutral-700', 'dark:text-neutral-800')}>
+                    <span className={cn('px-2.5 py-0.5 rounded-full font-medium', 'bg-neutral-100', 'dark:bg-card-hover', 'text-neutral-700', 'dark:text-neutral-200')}>
                       Reliability considered
                     </span>
                   </div>
@@ -338,27 +338,27 @@ export function MatchingResults({ result, onSelectCombination, onSelectSingle }:
                       Factor Evaluation (100 Points Total):
                     </span>
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px]">
-                      <div className={cn('p-2 rounded font-mono text-center', 'bg-neutral-100', 'dark:bg-neutral-100/70', 'text-neutral-700', 'dark:text-neutral-800')}>
+                      <div className={cn('p-2 rounded font-mono text-center', 'bg-neutral-100', 'dark:bg-card-hover/70', 'text-neutral-700', 'dark:text-neutral-200')}>
                         <span className="block text-[10px] text-neutral-500 uppercase">Quantity</span>
                         <span className="font-bold text-foreground">{match.score_breakdown.quantity_match}/20</span>
                       </div>
-                      <div className={cn('p-2 rounded font-mono text-center', 'bg-neutral-100', 'dark:bg-neutral-100/70', 'text-neutral-700', 'dark:text-neutral-800')}>
+                      <div className={cn('p-2 rounded font-mono text-center', 'bg-neutral-100', 'dark:bg-card-hover/70', 'text-neutral-700', 'dark:text-neutral-200')}>
                         <span className="block text-[10px] text-neutral-500 uppercase">Price</span>
                         <span className="font-bold text-foreground">{match.score_breakdown.price_competitiveness}/20</span>
                       </div>
-                      <div className={cn('p-2 rounded font-mono text-center', 'bg-neutral-100', 'dark:bg-neutral-100/70', 'text-neutral-700', 'dark:text-neutral-800')}>
+                      <div className={cn('p-2 rounded font-mono text-center', 'bg-neutral-100', 'dark:bg-card-hover/70', 'text-neutral-700', 'dark:text-neutral-200')}>
                         <span className="block text-[10px] text-neutral-500 uppercase">Proximity</span>
                         <span className="font-bold text-foreground">{match.score_breakdown.proximity}/20</span>
                       </div>
-                      <div className={cn('p-2 rounded font-mono text-center', 'bg-neutral-100', 'dark:bg-neutral-100/70', 'text-neutral-700', 'dark:text-neutral-800')}>
+                      <div className={cn('p-2 rounded font-mono text-center', 'bg-neutral-100', 'dark:bg-card-hover/70', 'text-neutral-700', 'dark:text-neutral-200')}>
                         <span className="block text-[10px] text-neutral-500 uppercase">Quality</span>
                         <span className="font-bold text-foreground">{match.score_breakdown.quality_match}/15</span>
                       </div>
-                      <div className={cn('p-2 rounded font-mono text-center', 'bg-neutral-100', 'dark:bg-neutral-100/70', 'text-neutral-700', 'dark:text-neutral-800')}>
+                      <div className={cn('p-2 rounded font-mono text-center', 'bg-neutral-100', 'dark:bg-card-hover/70', 'text-neutral-700', 'dark:text-neutral-200')}>
                         <span className="block text-[10px] text-neutral-500 uppercase">Availability</span>
                         <span className="font-bold text-foreground">{match.score_breakdown.availability}/15</span>
                       </div>
-                      <div className={cn('p-2 rounded font-mono text-center', 'bg-neutral-100', 'dark:bg-neutral-100/70', 'text-neutral-700', 'dark:text-neutral-800')}>
+                      <div className={cn('p-2 rounded font-mono text-center', 'bg-neutral-100', 'dark:bg-card-hover/70', 'text-neutral-700', 'dark:text-neutral-200')}>
                         <span className="block text-[10px] text-neutral-500 uppercase">Reliability</span>
                         <span className="font-bold text-foreground">{match.score_breakdown.farmer_reliability}/10</span>
                       </div>
@@ -415,7 +415,7 @@ export function MatchingResults({ result, onSelectCombination, onSelectSingle }:
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <h4 className="font-semibold text-foreground text-sm font-display">{match.farmer_name}</h4>
-                    <span className={cn('text-xs px-2 py-0.5 rounded font-mono', 'bg-neutral-100', 'dark:bg-neutral-100', 'text-neutral-600', 'dark:text-neutral-800')}>
+                    <span className={cn('text-xs px-2 py-0.5 rounded font-mono', 'bg-neutral-100', 'dark:bg-card-hover', 'text-neutral-600', 'dark:text-neutral-200')}>
                       {match.available_quantity} {match.unit}
                     </span>
                     <span className={cn('text-xs font-semibold font-mono', 'text-primary', 'dark:text-[#8FBF2E]')}>

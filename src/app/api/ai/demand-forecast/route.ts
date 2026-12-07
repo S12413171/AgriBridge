@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getAuthenticatedIdentity } from '@/lib/auth/server'
 
 const requestSchema = {
   maxProductNameLength: 100,
@@ -35,6 +36,8 @@ function isForecastResponse(value: unknown, forecastDays: number): value is Reco
 }
 
 export async function POST(request: NextRequest) {
+  const identity = await getAuthenticatedIdentity().catch(() => null)
+  if (!identity) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
   let body: unknown
   try {
     body = await request.json()
@@ -99,6 +102,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: 'Demand forecasting returned an invalid response.' },
         { status: 502 },
+      )
+    }
+
+    if (isRecord(result.model_info) && result.model_info.demo_mode === true) {
+      return NextResponse.json(
+        { error: 'Demand forecasting is unavailable because the configured service returns illustrative demo data.' },
+        { status: 503 },
       )
     }
 

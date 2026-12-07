@@ -113,7 +113,7 @@ export function NotificationPanel({ onClose }: NotificationPanelProps) {
                         <Badge variant="info" size="sm">{t('notifications.new')}</Badge>
                       )}
                     </div>
-                    <p className="text-neutral-600 dark:text-neutral-800 mt-0.5 leading-relaxed">{notification.message}</p>
+                    <p className="text-neutral-600 dark:text-neutral-200 mt-0.5 leading-relaxed">{notification.message}</p>
                     <p className="text-[10px] font-mono text-neutral-400 mt-2">
                       {new Date(notification.created_at).toLocaleString()}
                     </p>

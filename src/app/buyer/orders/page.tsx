@@ -173,7 +173,7 @@ export default function BuyerOrdersPage() {
   const renderStatusBadge = (status: OrderStatus) => {
     const label = t(`order.status.${status}`) || status.replace(/_/g, ' ')
     
-    let colorClasses = 'bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-neutral-100 dark:text-neutral-800 dark:border-neutral-300'
+    let colorClasses = 'bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-card-hover dark:text-neutral-200 dark:border-neutral-600'
     if (status === 'delivered') {
       colorClasses = 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
     } else if (status === 'pending') {

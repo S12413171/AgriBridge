@@ -1,0 +1,10 @@
+# Runtime versions observed in the existing ML research interpreter.
+numpy==2.5.5
+pandas==3.1.2
+scikit-learn==1.9.1
+xgboost==3.4.1
+joblib==1.6.0
+pyarrow==26.0.1
+# FastAPI/Uvicorn use the exact versions pinned by the existing sibling service.
+fastapi==0.115.8
+uvicorn[standard]==0.34.0

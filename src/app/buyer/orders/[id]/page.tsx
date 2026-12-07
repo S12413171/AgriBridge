@@ -199,7 +199,7 @@ export default function OrderDetailPage() {
   // Status Badge Helper
   const renderStatusBadge = (status: OrderStatus) => {
     const label = t(`order.status.${status}`) || status.replace(/_/g, ' ')
-    let colorClasses = 'bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-neutral-100 dark:text-neutral-800 dark:border-neutral-300'
+    let colorClasses = 'bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-card-hover dark:text-neutral-200 dark:border-neutral-600'
     if (status === 'delivered') {
       colorClasses = 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
     } else if (status === 'pending') {
@@ -503,7 +503,7 @@ export default function OrderDetailPage() {
         <Card className="border border-border bg-card-bg shadow-sm overflow-hidden">
           <div className="p-5 sm:p-6 bg-primary/5 dark:bg-primary-950/30 border-b border-border flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex items-center gap-4">
-              <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-border shrink-0 bg-neutral-100 dark:bg-neutral-100">
+              <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-border shrink-0 bg-neutral-100 dark:bg-card-hover">
                 <Image
                   src={getCommodityImage(primaryCommodity)}
                   alt={getCommodityAlt(primaryCommodity)}

@@ -10,15 +10,15 @@ interface BadgeProps {
 
 export const Badge: React.FC<BadgeProps> = ({ children, variant = 'default', size = 'sm', className = '' }) => {
   const variantStyles = {
-    default: 'bg-neutral-100 dark:bg-neutral-100 text-neutral-800 dark:text-neutral-800 border-neutral-200 dark:border-neutral-300',
+    default: 'bg-neutral-100 dark:bg-card-hover text-neutral-800 dark:text-neutral-200 border-neutral-200 dark:border-neutral-600',
     primary: 'bg-forest-50 dark:bg-emerald-950/70 text-forest-900 dark:text-emerald-300 border-forest-200 dark:border-emerald-800/80',
     success: 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/80',
     warning: 'bg-amber-50 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/80',
     danger: 'bg-red-50 dark:bg-red-950/70 text-red-800 dark:text-red-300 border-red-200 dark:border-red-800/80',
     info: 'bg-sky-50 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/80',
     secondary: 'bg-amber-50 dark:bg-amber-950/70 text-harvest-600 dark:text-amber-300 border-amber-200 dark:border-amber-800/80',
-    outline: 'bg-transparent text-neutral-700 dark:text-neutral-800 border-border',
-    mono: 'bg-neutral-100 dark:bg-neutral-100 text-neutral-800 dark:text-neutral-800 border-neutral-200 dark:border-neutral-300 font-mono-data',
+    outline: 'bg-transparent text-neutral-700 dark:text-neutral-200 border-border',
+    mono: 'bg-neutral-100 dark:bg-card-hover text-neutral-800 dark:text-neutral-200 border-neutral-200 dark:border-neutral-600 font-mono-data',
   }
 
   const sizeStyles = {

@@ -475,7 +475,7 @@ export default function FarmerDashboardPage() {
                   >
                     <div className="flex items-center gap-3">
                       {/* Commodity Visual Image */}
-                      <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-border shrink-0 bg-neutral-100 dark:bg-neutral-100">
+                      <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-border shrink-0 bg-neutral-100 dark:bg-card-hover">
                         <Image
                           src={getCommodityImage(alloc.product_name)}
                           alt={getCommodityAlt(alloc.product_name, alloc.product_variety)}

@@ -340,7 +340,7 @@ export default function FarmerProductsPage() {
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   selectedCategory === cat.key 
                     ? 'bg-primary text-white shadow-xs' 
-                    : 'bg-neutral-100 dark:bg-neutral-100 text-muted-foreground hover:text-foreground'
+                    : 'bg-neutral-100 dark:bg-card-hover text-muted-foreground hover:text-foreground'
                 }`}
               >
                 {cat.label}
@@ -413,7 +413,7 @@ export default function FarmerProductsPage() {
                       {/* Produce & Image */}
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-border shrink-0 bg-neutral-100 dark:bg-neutral-100">
+                          <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-border shrink-0 bg-neutral-100 dark:bg-card-hover">
                             <Image
                               src={getMarketplaceImageUrl(product.image_url, getCommodityImage(product.name))}
                               alt={getCommodityAlt(product.name, product.variety)}

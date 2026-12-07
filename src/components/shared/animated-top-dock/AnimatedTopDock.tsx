@@ -111,7 +111,7 @@ export function AnimatedTopDock({
     },
     {
       id: 'market-insights',
-      href: '/#market-insights',
+      href: '/market-insights',
       label: t('nav.market_insights'),
       icon: (
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
@@ -139,6 +139,7 @@ export function AnimatedTopDock({
     if (href === '/marketplace') {
       return pathname === '/marketplace' || pathname.startsWith('/marketplace/')
     }
+    if (href === '/market-insights') return pathname === '/market-insights' || pathname.startsWith('/market-insights/')
     return false
   }
 
@@ -163,7 +164,7 @@ export function AnimatedTopDock({
         {/* Center: Proximity Spring Animated Navigation Dock (Desktop) */}
         <nav
           ref={navRef}
-          className="hidden xl:flex atd-modern__dock"
+          className="hidden lg:flex atd-modern__dock"
           aria-label="Primary Navigation"
           data-dock-state="idle"
           data-dock-max="0.00"
@@ -176,7 +177,7 @@ export function AnimatedTopDock({
                 href={item.href}
                 className="atd-modern__item"
                 data-dock-item="true"
-                aria-pressed={active}
+                aria-current={active ? 'page' : undefined}
                 data-active={active ? 'true' : 'false'}
               >
                 <span className="atd-modern__icon" aria-hidden="true">

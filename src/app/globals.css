@@ -299,6 +299,29 @@ a {
   text-decoration: none;
 }
 
+select {
+  color: var(--foreground);
+  background-color: var(--card-bg);
+}
+
+select option {
+  color: var(--foreground);
+  background-color: var(--card-bg);
+}
+
+.dark select,
+.dark select option {
+  color: var(--foreground);
+  background-color: var(--card-bg);
+}
+
+select:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--primary-500);
+  outline-offset: 2px;
+}
+
 /* ========================================
    SMOOTH TRANSITIONS
    ======================================== */

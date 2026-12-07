@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { LayoutDashboard, Wheat, Package, User, Globe, Sun, Moon, ScanSearch } from 'lucide-react'
+import { LayoutDashboard, Wheat, Package, User, Globe, Sun, Moon, ScanSearch, BarChart3 } from 'lucide-react'
 import { PortalHeader } from '@/components/shared/portal-header'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useTheme } from '@/contexts/ThemeContext'
@@ -41,6 +41,7 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
     { name: t('portal.dashboard'), href: '/farmer/dashboard', icon: LayoutDashboard },
     { name: t('portal.my_products'), href: '/farmer/products', icon: Wheat },
     { name: 'Quality assessment', href: '/farmer/quality', icon: ScanSearch },
+    { name: 'Market Insights', href: '/market-insights', icon: BarChart3 },
     { name: t('portal.orders'), href: '/farmer/orders', icon: Package },
     { name: t('portal.profile'), href: '/farmer/profile', icon: User },
   ]
@@ -74,7 +75,7 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
             </Link>
           </div>
 
-          <nav className="flex-1 mt-6 px-3 space-y-1 overflow-y-auto">
+          <nav aria-label="Farmer navigation" className="flex-1 mt-6 px-3 space-y-1 overflow-y-auto">
             {navigation.map((item) => {
               const isActive = pathname === item.href
               const Icon = item.icon

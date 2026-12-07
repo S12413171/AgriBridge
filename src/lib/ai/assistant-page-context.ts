@@ -18,7 +18,7 @@ export const assistantPageIds = [
 
 export type AssistantPageId = typeof assistantPageIds[number]
 export type AssistantPageRole = 'farmer' | 'buyer' | 'admin'
-export type AssistantLanguage = 'en' | 'hi'
+export type AssistantLanguage = 'en' | 'hi' | 'mr'
 
 export interface AssistantPageDefinition {
   id: AssistantPageId
@@ -33,7 +33,7 @@ export interface AssistantPageDefinition {
   workflow: readonly string[]
   limitations: readonly string[]
   guideSection: string
-  suggestions: Record<AssistantLanguage, readonly string[]>
+  suggestions: Partial<Record<AssistantLanguage, readonly string[]>>
 }
 
 export interface AssistantPageReference {
@@ -348,5 +348,6 @@ export function getPageSuggestions(
 ): readonly string[] {
   if (!reference) return []
   const page = getAssistantPageContext(reference, role)
-  return page?.suggestions[language] ?? []
+  const suggestions = page?.suggestions as Partial<Record<AssistantLanguage, readonly string[]>> | undefined
+  return suggestions?.[language] ?? suggestions?.en ?? []
 }

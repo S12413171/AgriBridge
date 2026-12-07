@@ -33,7 +33,11 @@
     "test:db:seed-idempotency": "node scripts/run-sql-test.mjs seed-idempotency",
     "test:db:logistics": "node scripts/run-sql-logistics-test.mjs",
     "traceability:worker": "npm --prefix blockchain run worker:outbox",
-    "test:blockchain-migration": "node --test scripts/blockchain-migration.test.mjs"
+    "test:blockchain-migration": "node --test scripts/blockchain-migration.test.mjs",
+    "market-prices:sync": "node --conditions=react-server --import tsx scripts/sync-agmarknet.ts",
+    "market-prices:check-target": "node --conditions=react-server --import tsx scripts/check-agmarknet-target.ts",
+    "test:market-prices": "node --conditions=react-server --import tsx --test scripts/agmarknet.test.mjs scripts/market-price-cli.test.mjs scripts/market-price-reliability.test.mjs",
+    "test:i18n": "node --test scripts/i18n-localization-audit.test.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
