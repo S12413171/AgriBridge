@@ -1,7 +1,7 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
-import { COMMODITIES, deduplicateRecords, fetchCommodity, rawCommodityNameFrequency, sourceIdentity } from './agmarknet'
+import { AgmarknetRequestError, COMMODITIES, deduplicateRecords, fetchCommodity, rawCommodityNameFrequency, sourceIdentity } from './agmarknet'
 import { withMarketPriceLease, type MarketPriceLeaseStore } from './lease'
 import { validateMarketPriceWriteTarget } from './hosted-safety'
 
@@ -76,7 +76,7 @@ export async function synchronizeMarketPrices(options: {
     for (const commodity of options.commodities ?? COMMODITIES) {
       const result: Record<string, unknown> = {
         commodity, status: 'running', request_status: 'not_started', fetched: 0, expected: null, missing: null, accepted: 0, rejected: 0, excluded_other_commodity: 0, conflicts: 0,
-        inserted: 0, updated: 0, unchanged: 0, duplicates: 0, pages: 0, truncated: false, error: null,
+        inserted: 0, updated: 0, unchanged: 0, duplicates: 0, pages: 0, truncated: false, request_error_category: null, error: null,
       }
       let runId: string | null = null
       let requestStarted = false
@@ -87,6 +87,7 @@ export async function synchronizeMarketPrices(options: {
         const fetched = await (options.fetcher ?? fetchCommodity)(commodity, { deadlineAt })
         result.fetched = fetched.records.length; result.pages = fetched.pages; result.truncated = fetched.truncated
         result.request_status = fetched.error || fetched.truncated ? 'partial' : 'succeeded'
+        result.request_error_category = fetched.errorCategory ?? null
         result.expected = fetched.total ?? null; result.missing = fetched.missingRecords ?? null
         assertOwned()
         const dedup = deduplicateRecords(fetched.records, commodity)
@@ -120,6 +121,7 @@ export async function synchronizeMarketPrices(options: {
         result.status = result.error ? 'partial' : 'succeeded'
       } catch (error) {
         if (requestStarted && result.request_status === 'not_started') result.request_status = 'failed'
+        if (error instanceof AgmarknetRequestError) result.request_error_category = error.category
         result.error = safeError(error)
         result.status = Number(result.pages) > 0 || Number(result.fetched) > 0 || Number(result.inserted) > 0 || Number(result.updated) > 0 ? 'partial' : 'failed'
       }

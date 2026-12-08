@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { deduplicateRecords, fetchCommodity, inspectRecord, normalizeCommodity, normalizeDistrict, normalizeMarketKey, normalizeRecord, observationFreshness, parseArrivalDate, rawCommodityNameFrequency, sourceIdentity } from '../src/lib/market-prices/agmarknet.ts'
+import { classifyAgmarknetError, classifyAgmarknetHttpStatus, deduplicateRecords, fetchCommodity, inspectRecord, normalizeCommodity, normalizeDistrict, normalizeMarketKey, normalizeRecord, observationFreshness, parseArrivalDate, rawCommodityNameFrequency, sourceIdentity } from '../src/lib/market-prices/agmarknet.ts'
+import { runAgmarknetConnectivityDiagnostics } from '../src/lib/market-prices/connectivity-diagnostics.ts'
 import { synchronizeMarketPrices } from '../src/lib/market-prices/sync.ts'
 import { MarketPriceLeaseLostError, withMarketPriceLease } from '../src/lib/market-prices/lease.ts'
 import { validateMarketPriceWriteTarget } from '../src/lib/market-prices/hosted-safety.ts'
@@ -225,6 +226,93 @@ test('marks a page sequence incomplete when a later request fails', async () => 
   assert.equal(result.missingRecords, 2)
   assert.equal(result.truncated, true)
   assert.match(result.error, /request failed/)
+})
+
+test('classifies nested DNS, timeout, TLS, and connection errors without exposing cause messages', () => {
+  const nested = new Error('Fetch failed for https://user:password@example.test/?api-key=secret', {
+    cause: Object.assign(new Error('getaddrinfo ENOTFOUND api.data.gov.in?api-key=secret'), { code: 'ENOTFOUND' }),
+  })
+  assert.equal(classifyAgmarknetError(nested), 'dns_resolution_failure')
+  assert.equal(classifyAgmarknetError(Object.assign(new Error('timeout'), { code: 'UND_ERR_CONNECT_TIMEOUT' })), 'connection_timeout')
+  assert.equal(classifyAgmarknetError(Object.assign(new Error('timeout'), { code: 'UND_ERR_BODY_TIMEOUT' }), 'response'), 'response_timeout')
+  const responseTimeout = new Error('request aborted')
+  responseTimeout.name = 'TimeoutError'
+  assert.equal(classifyAgmarknetError(responseTimeout, 'response'), 'response_timeout')
+  assert.equal(classifyAgmarknetError(Object.assign(new Error('certificate failed'), { code: 'ERR_TLS_CERT_ALTNAME_INVALID' })), 'tls_failure')
+  assert.equal(classifyAgmarknetError(Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })), 'connection_reset_or_refused')
+  assert.equal(classifyAgmarknetHttpStatus(403), 'http_forbidden')
+  assert.equal(classifyAgmarknetHttpStatus(429), 'http_rate_limited')
+  assert.equal(classifyAgmarknetHttpStatus(503), 'http_server_error')
+  assert.equal(classifyAgmarknetHttpStatus(404), 'http_status_failure')
+})
+
+test('sanitizes transport errors that contain the authenticated request URL', async () => {
+  const apiKey = 'do-not-print-agmarknet-key'
+  process.env.AGMARKNET_API_KEY = apiKey
+  await assert.rejects(fetchCommodity('Tomato', {
+    fetchImpl: async (input) => { throw new Error(`Request failed for ${input.href}`) },
+  }), error => {
+    assert.equal(error.category, 'network_error')
+    assert.doesNotMatch(error.message, new RegExp(apiKey))
+    assert.doesNotMatch(error.message, /api-key|https?:\/\//i)
+    return true
+  })
+  const report = await synchronizeMarketPrices({
+    dryRun: true,
+    commodities: ['Tomato'],
+    fetcher: () => fetchCommodity('Tomato', { fetchImpl: async (input) => { throw new Error(`Request failed for ${input.href}`) } }),
+  })
+  assert.equal(report.results[0].request_error_category, 'network_error')
+  assert.doesNotMatch(report.results[0].error, new RegExp(apiKey))
+})
+
+test('reports invalid JSON and invalid response shapes with distinct categories', async () => {
+  process.env.AGMARKNET_API_KEY = 'unit-test-key'
+  await assert.rejects(fetchCommodity('Tomato', { fetchImpl: async () => new Response('{invalid') }), error => error.category === 'invalid_json')
+  await assert.rejects(fetchCommodity('Tomato', { fetchImpl: async () => Response.json({ records: 'not-an-array' }) }), error => error.category === 'invalid_response')
+})
+
+test('manual cloud diagnostics probe the API only and remain read-only', async () => {
+  const operations = []
+  const report = await runAgmarknetConnectivityDiagnostics('diagnostic-key', {
+    lookup: async hostname => {
+      operations.push(`dns:${hostname}`)
+      return [{ address: '192.0.2.1', family: 4 }, { address: '2001:db8::1', family: 6 }]
+    },
+    probeTls: async (_hostname, family) => { operations.push(`tls:${family}`) },
+    fetchImpl: async (input, init) => {
+      operations.push('api')
+      assert.equal(init.method, 'GET')
+      const requestUrl = new URL(input)
+      assert.equal(requestUrl.searchParams.get('api-key'), 'diagnostic-key')
+      assert.equal(requestUrl.searchParams.get('limit'), '1')
+      return Response.json({ records: [], total: 0 })
+    },
+  })
+  const workflow = await readFile(new URL('../.github/workflows/agmarknet-connectivity-diagnostics.yml', import.meta.url), 'utf8')
+  assert.equal(report.successful, true)
+  assert.equal(report.api_request.status, 200)
+  assert.equal(report.api_request.valid_response, true)
+  assert.deepEqual(operations.map(value => value.split(':')[0]), ['dns', 'tls', 'tls', 'api'])
+  assert.match(workflow, /workflow_dispatch:/)
+  assert.match(workflow, /matrix:[\s\S]*node-version: \[22, 24\]/)
+  assert.match(workflow, /permissions:\s+contents: read/)
+  assert.match(workflow, /timeout-minutes: 3/)
+  assert.match(workflow, /actions\/checkout@v7/)
+  assert.match(workflow, /actions\/setup-node@v7/)
+  assert.match(workflow, /secrets\.AGMARKNET_API_KEY/)
+  assert.doesNotMatch(workflow, /SUPABASE|AGMARKNET_SYNC_ENABLED|AGMARKNET_ALLOW_HOSTED_WRITES|market-prices:sync/)
+})
+
+test('does not report complete diagnostics when direct DNS fails even if the API request works', async () => {
+  const report = await runAgmarknetConnectivityDiagnostics('diagnostic-key', {
+    lookup: async () => { throw Object.assign(new Error('resolver detail'), { code: 'EAI_AGAIN' }) },
+    probeTls: async () => { assert.fail('TLS probes require resolved addresses') },
+    fetchImpl: async () => Response.json({ records: [], total: 0 }),
+  })
+  assert.equal(report.api_successful, true)
+  assert.equal(report.dns.category, 'dns_resolution_failure')
+  assert.equal(report.successful, false)
 })
 
 test('request and synchronization deadlines are bounded below the workflow timeout', async () => {

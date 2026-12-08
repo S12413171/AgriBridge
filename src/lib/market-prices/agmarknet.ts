@@ -15,6 +15,68 @@ const recordSchema = z.object({
 const responseSchema = z.object({ records: z.array(z.unknown()), total: z.union([z.number(), z.string()]).optional() }).passthrough()
 export type AgmarknetRecord = z.infer<typeof recordSchema>
 
+export type AgmarknetFailureCategory =
+  | 'dns_resolution_failure'
+  | 'connection_timeout'
+  | 'response_timeout'
+  | 'tls_failure'
+  | 'connection_reset_or_refused'
+  | 'network_error'
+  | 'http_forbidden'
+  | 'http_rate_limited'
+  | 'http_server_error'
+  | 'http_status_failure'
+  | 'invalid_json'
+  | 'invalid_response'
+
+export class AgmarknetRequestError extends Error {
+  constructor(readonly category: AgmarknetFailureCategory, message: string, readonly status?: number) {
+    super(message)
+    this.name = 'AgmarknetRequestError'
+  }
+}
+
+export function classifyAgmarknetError(error: unknown, phase: 'connection' | 'response' = 'connection'): AgmarknetFailureCategory {
+  const pending: unknown[] = [error], seen = new Set<unknown>(), codes: string[] = [], messages: string[] = [], names: string[] = []
+  while (pending.length) {
+    const current = pending.pop()
+    if (!current || (typeof current !== 'object' && typeof current !== 'function') || seen.has(current)) continue
+    seen.add(current)
+    const item = current as { code?: unknown; message?: unknown; cause?: unknown; errors?: unknown }
+    if (typeof item.code === 'string') codes.push(item.code.toUpperCase())
+    if (typeof item.message === 'string') messages.push(item.message.toLowerCase())
+    if ('name' in item && typeof (item as { name?: unknown }).name === 'string') names.push((item as { name: string }).name)
+    if (item.cause) pending.push(item.cause)
+    if (Array.isArray(item.errors)) pending.push(...item.errors)
+  }
+  const codeText = codes.join(' '), messageText = messages.join(' ')
+  if (/ENOTFOUND|EAI_AGAIN|EAI_FAIL|ESERVFAIL|DNS/.test(codeText) || /getaddrinfo|dns resolution|name resolution/.test(messageText)) return 'dns_resolution_failure'
+  if (/TLS|CERT|SSL|ERR_SSL|ERR_TLS/.test(codeText) || /certificate|tls handshake|ssl handshake/.test(messageText)) return 'tls_failure'
+  if (/UND_ERR_HEADERS_TIMEOUT|UND_ERR_BODY_TIMEOUT|RESPONSE_TIMEOUT/.test(codeText)) return 'response_timeout'
+  if (/UND_ERR_CONNECT_TIMEOUT|ETIMEDOUT|TIMEDOUT/.test(codeText)) return phase === 'response' ? 'response_timeout' : 'connection_timeout'
+  if (/ECONNRESET|ECONNREFUSED|EPIPE|UND_ERR_SOCKET/.test(codeText) || /connection reset|connection refused|socket hang up/.test(messageText)) return 'connection_reset_or_refused'
+  if (names.some((name) => name === 'AbortError' || name === 'TimeoutError')) return phase === 'response' ? 'response_timeout' : 'connection_timeout'
+  return 'network_error'
+}
+
+export function classifyAgmarknetHttpStatus(status: number): AgmarknetFailureCategory {
+  if (status === 403) return 'http_forbidden'
+  if (status === 429) return 'http_rate_limited'
+  if (status >= 500) return 'http_server_error'
+  return 'http_status_failure'
+}
+
+export function isValidAgmarknetResponse(value: unknown): boolean {
+  return responseSchema.safeParse(value).success
+}
+
+function failureMessage(category: AgmarknetFailureCategory, status?: number) {
+  if (status !== undefined) return `AGMARKNET request failed (HTTP ${status}; ${category}).`
+  if (category === 'invalid_json') return 'AGMARKNET returned invalid JSON.'
+  if (category === 'invalid_response') return 'AGMARKNET returned an invalid response.'
+  return `AGMARKNET request failed (${category}).`
+}
+
 export function normalizeText(value: string) { return value.trim().replace(/\s+/g, ' ') }
 const districtAliases: Record<string, string> = {
   sholapur: 'Solapur', solapur: 'Solapur', nasik: 'Nashik', nashik: 'Nashik', ahmednagar: 'Ahilyanagar', ahilyanagar: 'Ahilyanagar',
@@ -189,7 +251,7 @@ export async function fetchCommodity(commodity: string, options: { fetchImpl?: t
   if (!apiKey) throw new Error('AGMARKNET_API_KEY is not configured.')
   const fetchImpl = options.fetchImpl ?? fetch, pageSize = options.pageSize ?? PAGE_SIZE, maxPages = options.maxPages ?? MAX_PAGES_PER_COMMODITY
   const records: unknown[] = []; let pages = 0; let total: number | null = null; let lastPageSize = 0, totalMismatch = false
-  const partialFailure = (error: string) => ({ records, pages, total, missingRecords: total === null ? null : Math.max(0, total - records.length), truncated: true, error })
+  const partialFailure = (error: string, errorCategory: AgmarknetFailureCategory | null = null) => ({ records, pages, total, missingRecords: total === null ? null : Math.max(0, total - records.length), truncated: true, error, errorCategory })
   for (let page = 0; page < maxPages; page++) {
     const remainingMs = options.deadlineAt === undefined ? Number.POSITIVE_INFINITY : options.deadlineAt - Date.now()
     if (remainingMs <= 0) {
@@ -199,7 +261,8 @@ export async function fetchCommodity(commodity: string, options: { fetchImpl?: t
     const url = new URL(AGMARKNET_ENDPOINT)
     url.searchParams.set('api-key', apiKey); url.searchParams.set('format', 'json'); url.searchParams.set('offset', String(page * pageSize)); url.searchParams.set('limit', String(pageSize))
     url.searchParams.set('filters[state]', 'Maharashtra'); url.searchParams.set('filters[commodity]', commodity)
-    let response: Response | undefined, requestTimer: ReturnType<typeof setTimeout> | undefined
+    let response: Response | undefined, requestTimer: ReturnType<typeof setTimeout> | undefined, responseSignal: AbortSignal | undefined
+    let lastFailure: AgmarknetRequestError | undefined
     for (let attempt = 0; attempt < 3; attempt++) {
       const remaining = options.deadlineAt === undefined ? Number.POSITIVE_INFINITY : options.deadlineAt - Date.now()
       if (remaining <= 0) {
@@ -207,15 +270,24 @@ export async function fetchCommodity(commodity: string, options: { fetchImpl?: t
         return partialFailure('Synchronization execution deadline reached after earlier pages.')
       }
       const controller = new AbortController()
-      requestTimer = setTimeout(() => controller.abort(), Math.min(15000, remaining))
+      let requestTimedOut = false
+      const requestStartedAt = Date.now()
+      requestTimer = setTimeout(() => { requestTimedOut = true; controller.abort() }, Math.min(15000, remaining))
       try {
         response = await fetchImpl(url, { signal: controller.signal, headers: { Accept: 'application/json' } })
-        if (response.ok) break
         clearTimeout(requestTimer); requestTimer = undefined
+        if (response.ok) {
+          responseSignal = controller.signal
+          const responseBudget = Math.min(15000, remaining) - (Date.now() - requestStartedAt)
+          requestTimer = setTimeout(() => controller.abort(), Math.max(1, responseBudget))
+          break
+        }
+        lastFailure = new AgmarknetRequestError(classifyAgmarknetHttpStatus(response.status), failureMessage(classifyAgmarknetHttpStatus(response.status), response.status), response.status)
         if (response.status < 500 && response.status !== 429) break
-      } catch {
+      } catch (error) {
         clearTimeout(requestTimer); requestTimer = undefined
-        /* Retry transient transport failures without logging request details. */
+        const category = requestTimedOut ? 'connection_timeout' : classifyAgmarknetError(error)
+        lastFailure = new AgmarknetRequestError(category, failureMessage(category))
       }
       if (attempt < 2) {
         const delay = Math.min(250 * (2 ** attempt), options.deadlineAt === undefined ? Number.POSITIVE_INFINITY : Math.max(0, options.deadlineAt - Date.now()))
@@ -228,19 +300,25 @@ export async function fetchCommodity(commodity: string, options: { fetchImpl?: t
     }
     if (!response?.ok) {
       if (requestTimer) clearTimeout(requestTimer)
-      const message = `AGMARKNET request failed (${response?.status ?? 'network error'}).`
-      if (!pages) throw new Error(message)
-      return partialFailure(message)
+      const failure = lastFailure ?? new AgmarknetRequestError('network_error', failureMessage('network_error'))
+      if (!pages) throw failure
+      return partialFailure(failure.message, failure.category)
     }
     let json: unknown
-    try { json = await response.json() } catch {
-      if (!pages) throw new Error('AGMARKNET returned invalid JSON.')
-      return partialFailure('AGMARKNET returned invalid JSON after earlier pages.')
+    try {
+      json = await response.json()
+    } catch (error) {
+      const category = responseSignal?.aborted ? 'response_timeout' : error instanceof SyntaxError ? 'invalid_json' : classifyAgmarknetError(error, 'response')
+      const message = failureMessage(category)
+      if (!pages) throw new AgmarknetRequestError(category, message)
+      return partialFailure(`${message} Earlier pages were retained.`, category)
     } finally { if (requestTimer) clearTimeout(requestTimer) }
     const body = responseSchema.safeParse(json)
     if (!body.success) {
-      if (!pages) throw new Error('AGMARKNET returned an invalid response shape.')
-      return partialFailure('AGMARKNET returned an invalid response shape after earlier pages.')
+      const category = 'invalid_response'
+      const message = failureMessage(category)
+      if (!pages) throw new AgmarknetRequestError(category, message)
+      return partialFailure(`${message} Earlier pages were retained.`, category)
     }
     pages++; lastPageSize = body.data.records.length; records.push(...body.data.records)
     const rawTotal = body.data.total
@@ -252,5 +330,5 @@ export async function fetchCommodity(commodity: string, options: { fetchImpl?: t
   const truncated = totalMismatch || (total === null
     ? pages === maxPages && lastPageSize === pageSize
     : records.length < total)
-  return { records, pages, total, missingRecords: total === null ? null : Math.max(0, total - records.length), truncated, error: totalMismatch ? 'AGMARKNET total was smaller than the returned record count.' : null }
+  return { records, pages, total, missingRecords: total === null ? null : Math.max(0, total - records.length), truncated, error: totalMismatch ? 'AGMARKNET total was smaller than the returned record count.' : null, errorCategory: null }
 }
