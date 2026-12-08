@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import {
   canRequestPriceForecast,
+  historicalUnavailableMessage,
+  localizedHistoricalUnavailableMessage,
   parseMarketPriceListing,
   resolveMarketSelection,
   selectedMarketObservations,
@@ -62,6 +64,31 @@ test('enables supported current modes and only valid historical experimental rep
   assert.equal(canRequestPriceForecast('Tomato', 'current', 'persistence', '', 0, true), false)
 })
 
+test('historical research errors distinguish access, service, and market-selection failures', () => {
+  assert.match(historicalUnavailableMessage(403, { error: 'Historical research display is disabled pending authorization.' }), /restricted/i)
+  assert.match(historicalUnavailableMessage(503, { error: 'Historical research service authentication failed.' }), /authentication failed/i)
+  assert.match(historicalUnavailableMessage(503, { error: 'Historical research service is not configured.' }), /not configured/i)
+  assert.match(historicalUnavailableMessage(504, { error: 'Historical service timed out.' }), /timed out/i)
+  assert.match(historicalUnavailableMessage(422, { error: 'unsupported_commodity' }), /not available for this commodity/i)
+  assert.match(historicalUnavailableMessage(422, { error: 'unsupported_market_series' }), /exact historical dataset series/i)
+  assert.match(historicalUnavailableMessage(422, { error: 'ambiguous_market_identity' }), /ambiguous/i)
+  assert.match(historicalUnavailableMessage(400, {}), /filters are not supported/i)
+  assert.equal(localizedHistoricalUnavailableMessage(403, { error: 'Historical research display is disabled pending authorization.' }, key => key), 'insights.price.research_restricted')
+  assert.equal(localizedHistoricalUnavailableMessage(422, { error: 'unsupported_market_series' }, key => key), 'insights.price.research_unsupported_market')
+})
+
+test('historical chart series use theme tokens and retain visible legend and point colors', () => {
+  const ui = source('../src/components/marketplace/market-price-intelligence.tsx')
+  const theme = source('../src/app/globals.css')
+  for (const token of ['--chart-modal', '--chart-minimum', '--chart-maximum']) {
+    assert.match(theme, new RegExp(`${token}: #[0-9a-f]{6}`))
+    assert.match(ui, new RegExp(`var\\(${token}\\)`))
+  }
+  assert.doesNotMatch(ui, /dataKey="(?:modal|min|max)" name="(?:Modal|Minimum|Maximum)" stroke="#[0-9a-f]{6}"/i)
+  assert.doesNotMatch(ui, /Research history is temporarily unavailable\./)
+  assert.match(ui, /localizedHistoricalUnavailableMessage\(response\.status, error, t\)/)
+})
+
 test('public forecast proxy validates strict inputs and retrieves observations server-side', () => {
   const route = source('../src/app/api/market-prices/forecast/route.ts')
   assert.match(route, /checkPublicRateLimit\(request, 'forecast'\)/)
@@ -84,9 +111,10 @@ test('service source retains current ML coverage/unit gates and replay-only labe
   assert.match(forecast, /"is_current_forecast": False/)
 })
 
-test('all Market Insights tabs have actions and unsupported tabs explain unavailable data', () => {
+test('all Market Insights tabs expose their functional feature modules', () => {
   const ui = source('../src/components/marketplace/market-insights.tsx')
   for (const tab of ['prices', 'harvest', 'demand']) assert.match(ui, new RegExp(`onClick=\\{\\(\\) => setActiveTab\\('${tab}'\\)\\}`))
-  assert.match(ui, /Live field measurements are not connected/)
-  assert.match(ui, /Demand intelligence is unavailable/)
+  assert.match(ui, /HarvestEstimator/)
+  assert.match(ui, /DemandIntelligence/)
+  assert.doesNotMatch(ui, /Live field measurements are not connected|Demand intelligence is unavailable/)
 })

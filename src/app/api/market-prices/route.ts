@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid market-price filters.' }, { status: 400 })
   }
   const input = parsed.data
-  const rpcLimit = input.mode === 'history' ? Math.min(input.limit, 180) : input.limit
+  const rpcLimit = input.mode === 'history' ? Math.min(input.limit, 365) : input.limit
   const cacheKey = JSON.stringify({
     mode: input.mode,
     commodity: input.commodity ?? null,

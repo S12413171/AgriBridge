@@ -266,7 +266,7 @@ export default function BuyerOrdersPage() {
               <span className="text-[11px] font-bold uppercase tracking-wider">{t('orders.stat_active')}</span>
               <Clock className="w-4 h-4 text-primary" />
             </div>
-            <p className="text-2xl font-bold font-mono text-foreground mt-0.5">{metrics.activeCount}</p>
+            <p className="text-2xl font-bold text-foreground mt-0.5">{metrics.activeCount}</p>
             <span className="text-[10px] text-muted-foreground">In pipeline</span>
           </CardContent>
         </Card>
@@ -277,7 +277,7 @@ export default function BuyerOrdersPage() {
               <span className="text-[11px] font-bold uppercase tracking-wider">{t('orders.stat_completed')}</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             </div>
-            <p className="text-2xl font-bold font-mono text-foreground mt-0.5">{metrics.completedCount}</p>
+            <p className="text-2xl font-bold text-foreground mt-0.5">{metrics.completedCount}</p>
             <span className="text-[10px] text-muted-foreground">Settled farmgate</span>
           </CardContent>
         </Card>
@@ -288,7 +288,7 @@ export default function BuyerOrdersPage() {
               <span className="text-[11px] font-bold uppercase tracking-wider">{t('orders.stat_volume')}</span>
               <Package className="w-4 h-4 text-primary" />
             </div>
-            <p className="text-2xl font-bold font-mono text-foreground mt-0.5">
+            <p className="text-2xl font-bold text-foreground mt-0.5">
               {metrics.totalVolume.toLocaleString()} <span className="text-xs font-normal">kg</span>
             </p>
             <span className="text-[10px] text-muted-foreground">Aggregated produce</span>
@@ -301,7 +301,7 @@ export default function BuyerOrdersPage() {
               <span className="text-[11px] font-bold uppercase tracking-wider">{t('orders.stat_spend')}</span>
               <IndianRupee className="w-4 h-4 text-primary" />
             </div>
-            <p className="text-2xl font-bold font-mono text-foreground mt-0.5">
+            <p className="text-2xl font-bold text-foreground mt-0.5">
               ₹{metrics.totalSpend.toLocaleString()}
             </p>
             <span className="text-[10px] text-muted-foreground font-mono">
@@ -316,7 +316,7 @@ export default function BuyerOrdersPage() {
               <span className="text-[11px] font-bold uppercase tracking-wider">{t('orders.stat_savings_val')}</span>
               <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             </div>
-            <p className="text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400 mt-0.5">
+            <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
               ₹{metrics.totalSavings.toLocaleString()}
             </p>
             <span className="text-[10px] text-emerald-800 dark:text-emerald-300 block">

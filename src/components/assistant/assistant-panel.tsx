@@ -31,7 +31,7 @@ interface ChatMessage {
 
 const responseSchema = z.object({
   status: z.enum(['answered', 'insufficient_evidence', 'unsupported']),
-  queryKind: z.enum(['agricultural_knowledge', 'platform_knowledge', 'live_platform', 'combined', 'image_interpretation', 'unsupported']),
+  queryKind: z.enum(['agricultural_knowledge', 'platform_knowledge', 'live_platform', 'market_prices', 'combined', 'image_interpretation', 'unsupported']),
   answer: z.string().max(4000),
   citations: z.array(z.object({
     evidenceId: z.string(),
@@ -45,7 +45,7 @@ const responseSchema = z.object({
   }).strict()).max(8),
   platformResult: z.object({
     role: z.enum(['farmer', 'buyer', 'admin']),
-    queryKind: z.enum(['agricultural_knowledge', 'platform_knowledge', 'live_platform', 'combined', 'image_interpretation', 'unsupported']),
+    queryKind: z.enum(['agricultural_knowledge', 'platform_knowledge', 'live_platform', 'market_prices', 'combined', 'image_interpretation', 'unsupported']),
     summary: z.string(),
     records: z.array(z.object({
       label: z.string(),
@@ -76,7 +76,7 @@ const promptLabels = {
     insufficient: 'Insufficient approved evidence',
     unsupported: 'Outside assistant scope',
     knowledge: 'Knowledge source',
-    live: 'Live platform data',
+    live: 'Live platform and government market data',
     pageGuidance: 'AgriBridge page guidance',
     imageObservation: 'AI image observation (not an official assessment)',
     imageAttached: 'Image attached',
@@ -109,7 +109,7 @@ const promptLabels = {
     insufficient: 'पर्याप्त स्वीकृत जानकारी नहीं',
     unsupported: 'सहायक के दायरे से बाहर',
     knowledge: 'ज्ञान स्रोत',
-    live: 'लाइव प्लेटफ़ॉर्म डेटा',
+    live: 'लाइव प्लेटफ़ॉर्म और सरकारी मंडी भाव डेटा',
     pageGuidance: 'AgriBridge पेज मार्गदर्शन',
     imageObservation: 'AI चित्र अवलोकन (आधिकारिक आकलन नहीं)',
     imageAttached: 'चित्र संलग्न है',
@@ -142,7 +142,7 @@ const promptLabels = {
     insufficient: 'पुरेसे मान्य पुरावे नाहीत',
     unsupported: 'सहाय्यकाच्या कार्यक्षेत्राबाहेर',
     knowledge: 'ज्ञान स्रोत',
-    live: 'लाइव्ह पोर्टल डेटा',
+    live: 'लाइव्ह पोर्टल आणि सरकारी बाजारभाव डेटा',
     pageGuidance: 'AgriBridge पृष्ठ मार्गदर्शन',
     imageObservation: 'AI प्रतिमा निरीक्षण (अधिकृत मूल्यांकन नाही)',
     imageAttached: 'प्रतिमा जोडली',

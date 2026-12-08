@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { acquireForecastSlot, checkPublicRateLimit } from '@/lib/market-prices/public-access'
+import {
+  historicalResearchRestrictedResponse,
+  isPublicHistoricalResearchEnabled,
+} from '@/lib/market-prices/historical-research-access'
 import { createPublicDataClient } from '@/lib/supabase/public-server'
 
 export const dynamic = 'force-dynamic'
@@ -54,8 +58,6 @@ async function readRequestBody(request: Request, maximum: number) {
 }
 
 export async function POST(request: NextRequest) {
-  const limited = checkPublicRateLimit(request, 'forecast')
-  if (limited) return limited
   let raw: unknown
   try {
     const text = await readRequestBody(request, 8_000)
@@ -64,6 +66,11 @@ export async function POST(request: NextRequest) {
     if (error instanceof RangeError) return NextResponse.json({ error: 'Request is too large.' }, { status: 413 })
     return NextResponse.json({ error: 'A valid JSON request is required.' }, { status: 400 })
   }
+  if (jsonSafe(raw) && raw.mode === 'historical_replay' && !isPublicHistoricalResearchEnabled()) {
+    return historicalResearchRestrictedResponse()
+  }
+  const limited = checkPublicRateLimit(request, 'forecast')
+  if (limited) return limited
   const parsed = schema.safeParse(raw)
   if (!parsed.success) return NextResponse.json({ error: 'Invalid commodity, district, market, method, horizon, or mode.', issues: parsed.error.issues.map((issue) => issue.path.join('.')) }, { status: 400 })
   const input = parsed.data
@@ -131,6 +138,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  if (!isPublicHistoricalResearchEnabled()) return historicalResearchRestrictedResponse()
   const limited = checkPublicRateLimit(request, 'replay-options')
   if (limited) return limited
   const params = request.nextUrl.searchParams
@@ -157,7 +165,23 @@ export async function GET(request: NextRequest) {
     try { text = await readBounded(response, 20_000) } catch { return NextResponse.json({ error: 'Replay options response exceeded the allowed size.' }, { status: 502 }) }
     let result: unknown
     try { result = JSON.parse(text) } catch { return NextResponse.json({ error: 'Forecast service returned an invalid response.' }, { status: 502 }) }
-    if (!response.ok) return NextResponse.json({ error: 'Historical replay is unavailable for this market series.' }, { status: 422 })
+    if (!response.ok) {
+      const detail = jsonSafe(result) && typeof result.detail === 'string' ? result.detail : ''
+      if (response.status === 401) {
+        return NextResponse.json({ error: 'Price forecasting service authentication failed.' }, { status: 503 })
+      }
+      if (response.status === 403) {
+        return NextResponse.json({ error: 'Price forecasting service denied access.' }, { status: 403 })
+      }
+      if (response.status === 422) {
+        return NextResponse.json({
+          error: detail && ['unsupported_commodity', 'unsupported_market_series', 'ambiguous_market_identity'].includes(detail)
+            ? detail
+            : 'Historical replay is unavailable for this market series.',
+        }, { status: 422 })
+      }
+      return NextResponse.json({ error: 'Price forecasting service endpoint is unavailable.' }, { status: 503 })
+    }
     if (!jsonSafe(result) || !Array.isArray(result.dates) || result.dates.length > 180 || !result.dates.every(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))) return NextResponse.json({ error: 'Forecast service returned invalid replay options.' }, { status: 502 })
     replayOptionsCache.set(cacheKey, { expiresAt: Date.now() + 5 * 60_000, payload: result })
     return NextResponse.json(result, { headers: { 'Cache-Control': 'private, s-maxage=300, stale-while-revalidate=600' } })

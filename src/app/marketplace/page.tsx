@@ -528,19 +528,19 @@ export default function MarketplacePage() {
                 <span className="block text-[10px] uppercase tracking-wider text-neutral-500 font-bold">
                   {t('market.stats.listings')}
                 </span>
-                <span className="font-mono font-bold text-lg text-foreground">{marketplaceStats.productCount}</span>
+                <span className="font-bold text-lg text-foreground">{marketplaceStats.productCount}</span>
               </div>
               <div className="rounded-custom border border-border bg-card-bg px-4 py-3">
                 <span className="block text-[10px] uppercase tracking-wider text-neutral-500 font-bold">
                   {t('market.stats.suppliers')}
                 </span>
-                <span className="font-mono font-bold text-lg text-foreground">{marketplaceStats.supplierCount}</span>
+                <span className="font-bold text-lg text-foreground">{marketplaceStats.supplierCount}</span>
               </div>
               <div className="rounded-custom border border-border bg-card-bg px-4 py-3">
                 <span className="block text-[10px] uppercase tracking-wider text-neutral-500 font-bold">
                   {t('market.stats.available_inventory')}
                 </span>
-                <span className="font-mono font-bold text-lg text-foreground">
+                <span className="font-bold text-lg text-foreground">
                   {Object.entries(marketplaceStats.availableQuantityByUnit)
                     .map(([unit, quantity]) => `${quantity.toLocaleString()} ${unit}`)
                     .join(' · ') || t('market.stats.no_available_stock')}
@@ -751,7 +751,7 @@ export default function MarketplacePage() {
                         placeholder="e.g. 30"
                         value={maxPrice}
                         onChange={(e) => setMaxPrice(e.target.value)}
-                        className="w-full pl-7 pr-3 py-2 border border-border rounded-custom bg-background text-foreground text-xs font-mono"
+                        className="w-full pl-7 pr-3 py-2 border border-border rounded-custom bg-background text-foreground text-xs"
                       />
                     </div>
                   </div>
@@ -767,7 +767,7 @@ export default function MarketplacePage() {
                         placeholder="e.g. 500"
                         value={minQuantity}
                         onChange={(e) => setMinQuantity(e.target.value)}
-                        className="w-full px-3 py-2 border border-border rounded-custom bg-background text-foreground text-xs font-mono"
+                        className="w-full px-3 py-2 border border-border rounded-custom bg-background text-foreground text-xs"
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 font-mono text-[11px]">kg</span>
                     </div>
@@ -965,8 +965,8 @@ export default function MarketplacePage() {
                         <th className="py-3 px-4">{t('market.table.category')}</th>
                         <th className="py-3 px-4">{t('market.table.supplier')}</th>
                         <th className="py-3 px-4">{t('market.table.origin')}</th>
-                        <th className="py-3 px-4 font-mono">{t('market.table.volume')}</th>
-                        <th className="py-3 px-4 font-mono">{t('market.table.price')}</th>
+                        <th className="py-3 px-4">{t('market.table.volume')}</th>
+                        <th className="py-3 px-4">{t('market.table.price')}</th>
                         <th className="py-3 px-4">{t('market.table.grade')}</th>
                         <th className="py-3 px-4">{t('market.table.status')}</th>
                         <th className="py-3 px-4 text-right">{t('market.table.action')}</th>
@@ -1040,14 +1040,14 @@ export default function MarketplacePage() {
 
                             {/* Available Stock */}
                             <td className="py-3.5 px-4">
-                              <span className={`font-mono font-bold text-sm ${status === 'depleted' || status === 'unavailable' ? 'text-red-500' : 'text-foreground'}`}>
+                              <span className={`font-bold text-sm ${status === 'depleted' || status === 'unavailable' ? 'text-red-500' : 'text-foreground'}`}>
                                 {product.quantity.toLocaleString()} {product.unit}
                               </span>
                             </td>
 
                             {/* Unit Price */}
                             <td className="py-3.5 px-4">
-                              <span className="font-mono font-bold text-sm text-forest-900 dark:text-[#8FBF2E]">
+                              <span className="font-bold text-sm text-forest-900 dark:text-[#8FBF2E]">
                                 ₹{product.price_per_unit}
                               </span>
                               <span className="text-[10px] text-neutral-400 font-mono">/{product.unit}</span>
@@ -1135,7 +1135,7 @@ export default function MarketplacePage() {
                             </span>
                           </div>
                           <div className="text-right shrink-0">
-                            <span className="font-mono font-bold text-forest-900 dark:text-[#8FBF2E] text-base block">
+                            <span className="font-bold text-forest-900 dark:text-[#8FBF2E] text-base block">
                               ₹{product.price_per_unit}
                             </span>
                             <span className="text-[10px] text-neutral-400 font-mono block">/{product.unit}</span>
@@ -1145,7 +1145,7 @@ export default function MarketplacePage() {
                         <div className="flex items-center justify-between pt-1">
                           <div className="text-xs">
                             <span className="text-muted-foreground block text-[11px]">{t('market.card.available')}:</span>
-                            <span className={`font-mono font-bold ${status === 'depleted' || status === 'unavailable' ? 'text-red-500' : 'text-foreground'}`}>
+                            <span className={`font-bold ${status === 'depleted' || status === 'unavailable' ? 'text-red-500' : 'text-foreground'}`}>
                               {product.quantity.toLocaleString()} {product.unit}
                             </span>
                           </div>
@@ -1201,7 +1201,7 @@ export default function MarketplacePage() {
                           
                           {/* Top-Left Category Overlay Chip */}
                           <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                            <Badge variant="default" size="sm" className="shadow-xs">
+                            <Badge variant="primary" size="sm" className="border-forest-200 bg-forest-50 text-forest-900 shadow-xs dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
                               {getProductCategory(product)}
                             </Badge>
                           </div>
@@ -1277,10 +1277,10 @@ export default function MarketplacePage() {
                                 {t('market.card.available')}
                               </span>
                               <div className="flex items-baseline gap-1 mt-0.5">
-                                <span className={`font-mono text-base font-extrabold ${isOutOfStock || isUnavailable ? 'text-red-500' : 'text-foreground'}`}>
+                                <span className={`text-base font-extrabold ${isOutOfStock || isUnavailable ? 'text-red-500' : 'text-foreground'}`}>
                                   {product.quantity.toLocaleString()}
                                 </span>
-                                <span className="text-[11px] font-mono text-neutral-500 font-bold">{product.unit}</span>
+                                <span className="text-[11px] font-bold text-secondary-foreground">{product.unit}</span>
                               </div>
                             </div>
 
@@ -1290,10 +1290,10 @@ export default function MarketplacePage() {
                                 {t('market.card.unit_price')}
                               </span>
                               <div className="flex items-baseline gap-1 mt-0.5">
-                                <span className="font-mono text-base font-extrabold text-forest-900 dark:text-[#8FBF2E]">
+                                <span className="text-base font-extrabold text-forest-900 dark:text-[#8FBF2E]">
                                   ₹{product.price_per_unit}
                                 </span>
-                                <span className="text-[10px] font-mono text-forest-900/80 dark:text-[#8FBF2E]/80">/{product.unit}</span>
+                                <span className="text-[10px] text-forest-900/80 dark:text-[#8FBF2E]/80">/{product.unit}</span>
                               </div>
                             </div>
                           </div>

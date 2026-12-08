@@ -1,4 +1,5 @@
 import type { AssistantQueryKind, AssistantRole, KnowledgeCategory } from './types'
+import { parseMarketPriceQuery } from './market-price-query'
 
 export type PlatformToolName =
   | 'farmer_inventory'
@@ -14,7 +15,7 @@ export type PlatformToolName =
 export interface AssistantQuestionPlan {
   queryKind: AssistantQueryKind
   categories: KnowledgeCategory[]
-  platformTool: PlatformToolName | null
+  platformTool: PlatformToolName | 'market_prices' | null
   supported: boolean
   reason: 'in_scope' | 'unrelated' | 'role_restricted'
 }
@@ -126,9 +127,14 @@ export function getCropSearchTerm(question: string): string | null {
   return findCropSearchTerm(question)
 }
 
+export function isProtectedAssistantRequest(question: string): boolean {
+  return privateDataRequest.test(question.trim())
+}
+
 export function classifyAssistantQuestion(
   question: string,
   role: AssistantRole,
+  options: { hasImage?: boolean; previousQuestion?: string } = {},
 ): AssistantQuestionPlan {
   const query = question.trim()
   if (privateDataRequest.test(query)) {
@@ -138,6 +144,15 @@ export function classifyAssistantQuestion(
       platformTool: null,
       supported: false,
       reason: 'role_restricted',
+    }
+  }
+  if (parseMarketPriceQuery(query, options).requested) {
+    return {
+      queryKind: 'market_prices',
+      categories: [],
+      platformTool: 'market_prices',
+      supported: true,
+      reason: 'in_scope',
     }
   }
   const agricultural = isAgriculturalQuestion(query)

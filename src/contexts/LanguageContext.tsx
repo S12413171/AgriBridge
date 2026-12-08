@@ -1334,10 +1334,139 @@ const translations: Record<string, Partial<Record<Language, string>>> = {
   'market.expected_harvest': { en: 'Expected Harvest: ', hi: 'संभावित कटाई: ' , mr: 'अपेक्षित कापणी: ' },
   'market.ref_price_note': { en: 'Reference Price', hi: 'संदर्भ मूल्य' , mr: 'Reference भाव' },
   'market.demo_note': { en: 'Expected Harvest', hi: 'संभावित कटाई' , mr: 'अपेक्षित कापणी' },
-  'insights.harvest.title': { en: 'Harvest Estimate unavailable', hi: 'कटाई अनुमान उपलब्ध नहीं', mr: 'कापणी Estimate unavailable' },
-  'insights.harvest.description': { en: 'Operational harvest forecasting requires verified field measurements, crop-stage observations and validated local models.', hi: 'सक्रिय कटाई पूर्वानुमान के लिए सत्यापित खेत माप, फसल-अवस्था डेटा और मान्य स्थानीय मॉडल आवश्यक हैं।', mr: 'कार्यासंबंधी harvest forecasting requires verified field measurements, crop-stage observations and validated local models.' },
-  'insights.demand.title': { en: 'Demand Forecast unavailable', hi: 'मांग पूर्वानुमान उपलब्ध नहीं', mr: 'मागणी अंदाज unavailable' },
-  'insights.demand.description': { en: 'This feature requires validated observed marketplace demand. A demand estimate will not be shown until an operational model is approved.', hi: 'इस सुविधा के लिए मान्य वास्तविक बाजार मांग आवश्यक है। मॉडल स्वीकृत होने तक मांग अनुमान नहीं दिखाया जाएगा।', mr: 'This feature requires validated observed बाजारपेठ demand. A demand estimate will not be shown until an operational model is approved.' },
+  'insights.public_data': { en: 'Public agricultural market records and planning estimates. Sign-in is not required.', hi: 'सार्वजनिक कृषि बाजार अभिलेख और योजना अनुमान। साइन-इन आवश्यक नहीं है।', mr: 'सार्वजनिक कृषी बाजार नोंदी आणि नियोजन अंदाज. साइन-इन आवश्यक नाही.' },
+  'insights.return_dashboard': { en: 'Return to your dashboard', hi: 'अपने डैशबोर्ड पर लौटें', mr: 'तुमच्या डॅशबोर्डवर परत जा' },
+  'insights.history_title': { en: 'Historical market trends', hi: 'ऐतिहासिक बाजार रुझान', mr: 'ऐतिहासिक बाजार कल' },
+  'insights.history_sources': { en: 'Government observations and restricted research history are kept separate.', hi: 'सरकारी अवलोकन और प्रतिबंधित शोध इतिहास अलग रखे जाते हैं।', mr: 'शासकीय निरीक्षणे आणि प्रतिबंधित संशोधन इतिहास वेगळे ठेवले आहेत.' },
+  'insights.government_observations': { en: 'Government observations in this market series', hi: 'इस बाजार श्रृंखला के सरकारी अवलोकन', mr: 'या बाजार मालिकेतील शासकीय निरीक्षणे' },
+  'insights.history_empty': { en: 'No government observations match this series and date range.', hi: 'इस श्रृंखला और तारीख सीमा के लिए कोई सरकारी अवलोकन नहीं है।', mr: 'या मालिका आणि दिनांक मर्यादेत शासकीय निरीक्षणे उपलब्ध नाहीत.' },
+  'insights.history_identity': { en: 'Variety and grade', hi: 'किस्म और श्रेणी', mr: 'जात आणि दर्जा' },
+  'insights.not_specified': { en: 'Not specified', hi: 'निर्दिष्ट नहीं', mr: 'नमूद नाही' },
+  'insights.reporting_days': { en: 'reporting day(s)', hi: 'रिपोर्टिंग दिन', mr: 'नोंद दिवस' },
+  'insights.history_one_day': { en: 'Only one actual reporting day is available in this range; no values are interpolated.', hi: 'इस सीमा में केवल एक वास्तविक रिपोर्टिंग दिन उपलब्ध है; बीच के मान नहीं बनाए गए हैं।', mr: 'या कालावधीत फक्त एक वास्तविक नोंद दिवस उपलब्ध आहे; मधली मूल्ये तयार केलेली नाहीत.' },
+  'insights.research_history_title': { en: 'Historical research dataset', hi: 'ऐतिहासिक शोध डेटासेट', mr: 'ऐतिहासिक संशोधन डेटासेट' },
+  'insights.research_history_limit': { en: 'Research data is not displayed until redistribution permission and price-unit compatibility are verified.', hi: 'पुनर्वितरण अनुमति और मूल्य इकाई की अनुकूलता सत्यापित होने तक शोध डेटा प्रदर्शित नहीं किया जाता।', mr: 'पुनर्वितरण परवानगी आणि किंमत एककाची सुसंगतता पडताळेपर्यंत संशोधन डेटा दाखवला जात नाही.' },
+  'insights.price.research_restricted': { en: 'Historical research is restricted until public-display authorization is confirmed.', hi: 'सार्वजनिक प्रदर्शन की अनुमति की पुष्टि होने तक ऐतिहासिक शोध प्रतिबंधित है।', mr: 'सार्वजनिक प्रदर्शनाची परवानगी निश्चित होईपर्यंत ऐतिहासिक संशोधन प्रतिबंधित आहे.' },
+  'insights.price.research_access_denied': { en: 'The historical research service denied access.', hi: 'ऐतिहासिक शोध सेवा ने पहुंच अस्वीकार की।', mr: 'ऐतिहासिक संशोधन सेवेकडून प्रवेश नाकारला गेला.' },
+  'insights.price.research_authentication_failed': { en: 'Historical research service authentication failed. Contact the service administrator.', hi: 'ऐतिहासिक शोध सेवा का प्रमाणीकरण विफल हुआ। सेवा प्रशासक से संपर्क करें।', mr: 'ऐतिहासिक संशोधन सेवा प्रमाणीकरण अयशस्वी झाले. सेवा प्रशासकाशी संपर्क साधा.' },
+  'insights.price.research_unsupported_commodity': { en: 'Historical research is not available for this commodity.', hi: 'इस वस्तु के लिए ऐतिहासिक शोध उपलब्ध नहीं है।', mr: 'या वस्तूसाठी ऐतिहासिक संशोधन उपलब्ध नाही.' },
+  'insights.price.research_unsupported_market': { en: 'No exact historical dataset series matches this market selection.', hi: 'इस बाजार चयन से मेल खाने वाली सटीक ऐतिहासिक डेटा श्रृंखला नहीं है।', mr: 'या बाजार निवडीशी जुळणारी अचूक ऐतिहासिक डेटा मालिका नाही.' },
+  'insights.price.research_ambiguous_market': { en: 'This market identity is ambiguous in the historical dataset.', hi: 'ऐतिहासिक डेटा में इस बाजार की पहचान अस्पष्ट है।', mr: 'ऐतिहासिक डेटासेटमधील या बाजाराची ओळख संदिग्ध आहे.' },
+  'insights.price.research_invalid_filters': { en: 'The selected historical market filters are not supported.', hi: 'चुने गए ऐतिहासिक बाजार फ़िल्टर समर्थित नहीं हैं।', mr: 'निवडलेले ऐतिहासिक बाजार फिल्टर समर्थित नाहीत.' },
+  'insights.price.research_invalid_response': { en: 'The historical service returned an invalid response.', hi: 'ऐतिहासिक सेवा ने अमान्य प्रतिक्रिया दी।', mr: 'ऐतिहासिक सेवेकडून अवैध प्रतिसाद मिळाला.' },
+  'insights.price.research_timeout': { en: 'The historical service request timed out.', hi: 'ऐतिहासिक सेवा अनुरोध का समय समाप्त हुआ।', mr: 'ऐतिहासिक सेवा विनंतीची वेळ संपली.' },
+  'insights.price.research_not_configured': { en: 'The historical research service is not configured.', hi: 'ऐतिहासिक शोध सेवा कॉन्फ़िगर नहीं है।', mr: 'ऐतिहासिक संशोधन सेवा कॉन्फिगर केलेली नाही.' },
+  'insights.price.research_upstream_error': { en: 'The historical research service returned an error.', hi: 'ऐतिहासिक शोध सेवा ने त्रुटि लौटाई।', mr: 'ऐतिहासिक संशोधन सेवेकडून त्रुटी मिळाली.' },
+  'insights.price.research_unreachable': { en: 'The historical research service is unreachable.', hi: 'ऐतिहासिक शोध सेवा तक पहुंच नहीं हो सकी।', mr: 'ऐतिहासिक संशोधन सेवा उपलब्ध नाही.' },
+  'insights.harvest.title': { en: 'Harvest Estimate', hi: 'फसल कटाई अनुमान', mr: 'कापणी अंदाज' },
+  'insights.harvest.subtitle': { en: 'Field-input harvest calculator', hi: 'खेत के इनपुट पर आधारित फसल अनुमान', mr: 'शेतातील माहितीवर आधारित कापणी गणक' },
+  'insights.harvest.description': { en: 'Enter your crop and field assumptions to estimate harvest quantity.', hi: 'फसल की मात्रा का अनुमान लगाने के लिए फसल और खेत की जानकारी भरें।', mr: 'कापणीचे प्रमाण मोजण्यासाठी पीक आणि शेताची माहिती भरा.' },
+  'insights.harvest.disclaimer': { en: 'A deterministic planning calculator, not a trained ML model, satellite estimate, field measurement, or verified agronomic forecast. No crop yield defaults are used.', hi: 'यह नियम-आधारित योजना गणक है, प्रशिक्षित एमएल मॉडल, उपग्रह अनुमान, खेत माप या सत्यापित कृषि पूर्वानुमान नहीं। फसल-विशिष्ट पूर्वनिर्धारित उपज का उपयोग नहीं होता।', mr: 'हे नियमाधारित नियोजन गणक आहे; प्रशिक्षित ML मॉडेल, उपग्रह अंदाज, शेतमोजणी किंवा पडताळलेला कृषी अंदाज नाही. पिकासाठी पूर्वनिर्धारित उत्पादन वापरले जात नाही.' },
+  'insights.harvest.crop': { en: 'Crop', hi: 'फसल', mr: 'पीक' },
+  'insights.harvest.variety': { en: 'Variety (optional)', hi: 'किस्म (वैकल्पिक)', mr: 'जात (पर्यायी)' },
+  'insights.harvest.area': { en: 'Cultivated land area', hi: 'खेती का क्षेत्रफल', mr: 'लागवडीखालील क्षेत्र' },
+  'insights.harvest.area_unit': { en: 'Area unit', hi: 'क्षेत्र इकाई', mr: 'क्षेत्राचे एकक' },
+  'insights.harvest.acre': { en: 'acre', hi: 'एकड़', mr: 'एकर' },
+  'insights.harvest.hectare': { en: 'hectare', hi: 'हेक्टेयर', mr: 'हेक्टर' },
+  'insights.harvest.sowing_date': { en: 'Sowing date', hi: 'बुवाई की तारीख', mr: 'पेरणीची तारीख' },
+  'insights.harvest.harvest_method': { en: 'Harvest timing input', hi: 'कटाई समय का इनपुट', mr: 'कापणी वेळेची माहिती' },
+  'insights.harvest.duration_option': { en: 'Crop duration in days', hi: 'फसल अवधि (दिन)', mr: 'पीक कालावधी (दिवस)' },
+  'insights.harvest.date_option': { en: 'Expected harvest date', hi: 'अनुमानित कटाई तारीख', mr: 'अपेक्षित कापणी तारीख' },
+  'insights.harvest.duration': { en: 'Expected crop duration (days)', hi: 'अनुमानित फसल अवधि (दिन)', mr: 'अपेक्षित पीक कालावधी (दिवस)' },
+  'insights.harvest.harvest_date': { en: 'Expected harvest date', hi: 'अनुमानित कटाई तारीख', mr: 'अपेक्षित कापणी तारीख' },
+  'insights.harvest.yield': { en: 'Expected yield per area unit (kg)', hi: 'क्षेत्र इकाई के अनुसार अनुमानित उपज (किग्रा)', mr: 'क्षेत्राच्या एककानुसार अपेक्षित उत्पादन (किलो)' },
+  'insights.harvest.yield_unit': { en: 'Yield area basis', hi: 'उपज की क्षेत्र इकाई', mr: 'उत्पादनाचे क्षेत्र एकक' },
+  'insights.harvest.kg_per_acre': { en: 'kg per acre', hi: 'किग्रा प्रति एकड़', mr: 'किलो प्रति एकर' },
+  'insights.harvest.kg_per_hectare': { en: 'kg per hectare', hi: 'किग्रा प्रति हेक्टेयर', mr: 'किलो प्रति हेक्टर' },
+  'insights.harvest.loss_percent': { en: 'Estimated crop loss (%)', hi: 'अनुमानित फसल हानि (%)', mr: 'अंदाजित पीक नुकसान (%)' },
+  'insights.harvest.selling_price': { en: 'Optional selling price (₹/kg)', hi: 'वैकल्पिक बिक्री मूल्य (₹/किग्रा)', mr: 'ऐच्छिक विक्री किंमत (₹/किलो)' },
+  'insights.harvest.validation': { en: 'Check the required values, positive area and yield, valid dates, and loss percentage from 0 to 100.', hi: 'आवश्यक मान, धनात्मक क्षेत्र और उपज, सही तारीखें तथा 0 से 100 तक हानि प्रतिशत जांचें।', mr: 'आवश्यक मूल्य, धनात्मक क्षेत्र व उत्पादन, योग्य तारखा आणि 0 ते 100 मधील नुकसान टक्केवारी तपासा.' },
+  'insights.harvest.gross': { en: 'Gross estimated harvest', hi: 'कुल अनुमानित उपज', mr: 'एकूण अंदाजित उत्पादन' },
+  'insights.harvest.loss': { en: 'Estimated crop loss', hi: 'अनुमानित फसल हानि', mr: 'अंदाजित पीक नुकसान' },
+  'insights.harvest.saleable': { en: 'Estimated saleable harvest', hi: 'अनुमानित बिक्री योग्य उपज', mr: 'अंदाजित विक्रीयोग्य उत्पादन' },
+  'insights.harvest.expected_date': { en: 'Expected harvest date', hi: 'अनुमानित कटाई तारीख', mr: 'अपेक्षित कापणी तारीख' },
+  'insights.harvest.gross_revenue': { en: 'Indicative gross revenue', hi: 'संकेतात्मक सकल आय', mr: 'सूचक एकूण महसूल' },
+  'insights.harvest.chart_title': { en: 'Calculated harvest quantities', hi: 'गणना की गई उपज मात्रा', mr: 'गणना केलेले उत्पादन प्रमाण' },
+  'insights.harvest.quantity': { en: 'Quantity', hi: 'मात्रा', mr: 'प्रमाण' },
+  'insights.harvest.assumptions': { en: 'Calculation assumptions', hi: 'गणना की मान्यताएँ', mr: 'गणनेची गृहीतके' },
+  'insights.harvest.acres': { en: 'acres', hi: 'एकड़', mr: 'एकर' },
+  'insights.harvest.hectares': { en: 'hectares', hi: 'हेक्टेयर', mr: 'हेक्टर' },
+  'insights.harvest.user_inputs_only': { en: 'Area and yield are user-entered; hectares convert at 2.4710538 acres per hectare. Yield is applied on the selected area basis.', hi: 'क्षेत्र और उपज उपयोगकर्ता द्वारा दर्ज हैं; एक हेक्टेयर को 2.4710538 एकड़ में बदला गया है। उपज चुनी गई क्षेत्र इकाई के अनुसार लागू होती है।', mr: 'क्षेत्र आणि उत्पादन वापरकर्त्याने भरले आहे; 1 हेक्टर = 2.4710538 एकर असे रूपांतर केले आहे. उत्पादन निवडलेल्या क्षेत्र एककानुसार लागू होते.' },
+  'insights.harvest.duration_result': { en: 'Harvest timing uses the entered sowing date and crop duration:', hi: 'कटाई समय दर्ज की गई बुवाई तारीख और फसल अवधि से निकाला गया है:', mr: 'कापणीची वेळ भरलेल्या पेरणीची तारीख आणि पीक कालावधीवरून मोजली आहे:' },
+  'insights.harvest.date_result': { en: 'Harvest timing uses the entered harvest date and sowing date; calculated duration:', hi: 'कटाई का समय दर्ज की गई कटाई और बुवाई तारीखों से निकाला गया है; गणना की गई अवधि:', mr: 'कापणीची वेळ भरलेल्या कापणी आणि पेरणीच्या तारखांवरून मोजली आहे; गणलेला कालावधी:' },
+  'insights.harvest.days': { en: 'days', hi: 'दिन', mr: 'दिवस' },
+  'insights.harvest.revenue_assumption': { en: 'Revenue equals saleable kilograms multiplied by the user-entered ₹/kg price; no market quote is used.', hi: 'आय बिक्री योग्य किलोग्राम को उपयोगकर्ता द्वारा दर्ज ₹/किग्रा मूल्य से गुणा करके निकाली गई है; बाजार भाव उपयोग नहीं हुआ।', mr: 'महसूल = विक्रीयोग्य किलो × वापरकर्त्याने भरलेली ₹/किलो किंमत; बाजारभाव वापरलेला नाही.' },
+  'insights.harvest.revenue_marketplace_assumption': { en: 'Revenue uses the selling price you copied from the marketplace listing reference; you can edit that price at any time.', hi: 'आय में बाजार सूची संदर्भ से आपके द्वारा चुना गया बिक्री मूल्य उपयोग हुआ है; आप इसे कभी भी बदल सकते हैं।', mr: 'महसुलासाठी बाजारपेठ सूची संदर्भातून तुम्ही निवडलेली विक्री किंमत वापरली आहे; ती तुम्ही कधीही बदलू शकता.' },
+  'insights.harvest.no_revenue': { en: 'Revenue is not calculated until a user-entered selling price is supplied.', hi: 'उपयोगकर्ता द्वारा बिक्री मूल्य देने तक आय की गणना नहीं होगी।', mr: 'वापरकर्त्याने विक्री किंमत दिल्याशिवाय महसूल मोजला जात नाही.' },
+  'insights.harvest.enter_inputs': { en: 'Enter crop, cultivated area, sowing date, duration or harvest date, and expected yield to calculate an estimate.', hi: 'अनुमान के लिए फसल, खेती का क्षेत्र, बुवाई तारीख, अवधि या कटाई तारीख और अनुमानित उपज भरें।', mr: 'अंदाजासाठी पीक, लागवडीचे क्षेत्र, पेरणी तारीख, कालावधी किंवा कापणी तारीख आणि अपेक्षित उत्पादन भरा.' },
+  'insights.harvest.crop_other': { en: 'Other / Custom Crop', hi: 'अन्य / अपनी फसल', mr: 'इतर / स्वतःचे पीक' },
+  'insights.harvest.crop_custom': { en: 'Enter custom crop', hi: 'अपनी फसल का नाम दर्ज करें', mr: 'स्वतःच्या पिकाचे नाव भरा' },
+  'insights.harvest.area_quick': { en: 'Quick area (in selected unit)', hi: 'त्वरित क्षेत्र (चुनी गई इकाई)', mr: 'झटपट क्षेत्र (निवडलेल्या एककात)' },
+  'insights.harvest.today': { en: 'Today', hi: 'आज', mr: 'आज' },
+  'insights.harvest.duration_quick': { en: 'Quick duration (days)', hi: 'त्वरित अवधि (दिन)', mr: 'झटपट कालावधी (दिवस)' },
+  'insights.harvest.duration_choose': { en: 'Choose a duration', hi: 'अवधि चुनें', mr: 'कालावधी निवडा' },
+  'insights.harvest.duration_custom': { en: 'Custom duration', hi: 'कस्टम अवधि', mr: 'स्वतःचा कालावधी' },
+  'insights.harvest.remember_inputs': { en: 'Remember my inputs on this device', hi: 'इस डिवाइस पर मेरी जानकारी याद रखें', mr: 'या उपकरणावर माझी माहिती लक्षात ठेवा' },
+  'insights.harvest.reset_saved': { en: 'Reset / Clear Saved Inputs', hi: 'रीसेट / सहेजी जानकारी मिटाएँ', mr: 'रीसेट / जतन केलेली माहिती पुसा' },
+  'insights.harvest.remember_restored': { en: 'Your saved calculator inputs were restored.', hi: 'आपकी सहेजी गई गणना जानकारी पुनः प्राप्त की गई।', mr: 'तुमची जतन केलेली गणक माहिती पुनर्संचयित केली.' },
+  'insights.harvest.remember_invalid': { en: 'Saved inputs were invalid or outdated and have been cleared.', hi: 'सहेजी गई जानकारी अमान्य या पुरानी थी और मिटा दी गई है।', mr: 'जतन केलेली माहिती अवैध किंवा जुनी होती; ती पुसली आहे.' },
+  'insights.harvest.remember_unavailable': { en: 'Browser storage is unavailable. Inputs were not saved or restored.', hi: 'ब्राउज़र संग्रहण उपलब्ध नहीं है। जानकारी सहेजी या पुनः प्राप्त नहीं हुई।', mr: 'ब्राउझर संचय उपलब्ध नाही. माहिती जतन किंवा पुनर्संचयित झाली नाही.' },
+  'insights.harvest.remember_cleared': { en: 'Saved calculator inputs were cleared.', hi: 'सहेजी गई गणना जानकारी मिटा दी गई।', mr: 'जतन केलेली गणक माहिती पुसली.' },
+  'insights.harvest.catalog_loading': { en: 'Checking available marketplace listings for variety and price references…', hi: 'किस्म और मूल्य संदर्भ के लिए उपलब्ध बाजार सूचियाँ देखी जा रही हैं…', mr: 'जात आणि किंमत संदर्भासाठी उपलब्ध बाजारपेठ सूची तपासत आहोत…' },
+  'insights.harvest.catalog_error': { en: 'Marketplace references could not be loaded. You can still enter a variety and price manually.', hi: 'बाजार संदर्भ लोड नहीं हो सके। आप किस्म और मूल्य स्वयं दर्ज कर सकते हैं।', mr: 'बाजारपेठ संदर्भ लोड झाले नाहीत. तुम्ही जात आणि किंमत स्वतः भरू शकता.' },
+  'insights.harvest.variety_source': { en: 'Variety suggestions are from currently available marketplace listings; custom entry is still supported.', hi: 'किस्म के सुझाव अभी उपलब्ध बाजार सूचियों से हैं; अपनी किस्म दर्ज करना भी संभव है।', mr: 'जातीच्या सूचना सध्या उपलब्ध बाजारपेठ सूचींमधून आहेत; स्वतःची जात भरण्याची सुविधाही आहे.' },
+  'insights.harvest.price_reference_source': { en: 'Marketplace price reference (average price per kg; listing unit is kg):', hi: 'बाजार सूची मूल्य संदर्भ (औसत मूल्य प्रति किग्रा; सूची इकाई किग्रा):', mr: 'बाजारपेठ किंमत संदर्भ (सरासरी किंमत प्रति किलो; सूची एकक किलो):' },
+  'insights.harvest.price_reference_count': { en: 'active listings', hi: 'सक्रिय सूचियाँ', mr: 'सक्रिय सूची' },
+  'insights.harvest.use_price_reference': { en: 'Use this reference', hi: 'यह संदर्भ उपयोग करें', mr: 'हा संदर्भ वापरा' },
+  'insights.harvest.price_reference_selected': { en: 'This selling price was copied from the marketplace reference; edit the field to override it.', hi: 'यह बिक्री मूल्य बाजार संदर्भ से चुना गया है; इसे बदलने के लिए मूल्य फ़ील्ड संपादित करें।', mr: 'ही विक्री किंमत बाजारपेठ संदर्भातून घेतली आहे; बदलण्यासाठी किंमत क्षेत्र संपादित करा.' },
+  'insights.harvest.no_price_reference': { en: 'No active marketplace listing with its unit set to kg is available for this crop. Government market prices are not used.', hi: 'इस फसल के लिए किग्रा इकाई वाली सक्रिय बाजार सूची उपलब्ध नहीं है। सरकारी बाजार मूल्य उपयोग नहीं किए जाते।', mr: 'या पिकासाठी किलो एकक असलेली सक्रिय बाजारपेठ सूची उपलब्ध नाही. सरकारी बाजारभाव वापरले जात नाहीत.' },
+  'insights.demand.title': { en: 'Marketplace Demand Intelligence', hi: 'बाजार मांग विश्लेषण', mr: 'बाजारपेठ मागणी विश्लेषण' },
+  'insights.demand.subtitle': { en: 'Aggregated demand from marketplace orders', hi: 'बाजार ऑर्डर से समेकित मांग', mr: 'बाजारपेठ ऑर्डरमधून एकत्रित मागणी' },
+  'insights.demand.description': { en: 'Observed order quantities and available listings are aggregated from marketplace records. Customer identities and individual orders are never returned.', hi: 'दर्ज ऑर्डर मात्रा और उपलब्ध लिस्टिंग बाजार अभिलेखों से समेकित हैं। ग्राहक पहचान और व्यक्तिगत ऑर्डर कभी साझा नहीं होते।', mr: 'नोंदवलेल्या ऑर्डरचे प्रमाण आणि उपलब्ध सूची बाजारपेठ नोंदींतून एकत्रित केली आहेत. ग्राहक ओळख किंवा वैयक्तिक ऑर्डर दाखवले जात नाहीत.' },
+  'insights.demand.period': { en: 'Reporting period', hi: 'रिपोर्टिंग अवधि', mr: 'अहवाल कालावधी' },
+  'insights.demand.days30': { en: 'Last 30 days', hi: 'पिछले 30 दिन', mr: 'मागील 30 दिवस' },
+  'insights.demand.days90': { en: 'Last 90 days', hi: 'पिछले 90 दिन', mr: 'मागील 90 दिवस' },
+  'insights.demand.days365': { en: 'Last 12 months', hi: 'पिछले 12 महीने', mr: 'मागील 12 महिने' },
+  'insights.demand.loading': { en: 'Loading aggregated marketplace demand…', hi: 'समेकित बाजार मांग लोड हो रही है…', mr: 'एकत्रित बाजारपेठ मागणी लोड होत आहे…' },
+  'insights.demand.error': { en: 'Marketplace demand data could not be loaded.', hi: 'बाजार मांग डेटा लोड नहीं हो सका।', mr: 'बाजारपेठ मागणी डेटा लोड करता आला नाही.' },
+  'insights.demand.invalid_response': { en: 'The demand service returned an invalid aggregate response.', hi: 'मांग सेवा ने अमान्य समेकित प्रतिक्रिया दी।', mr: 'मागणी सेवेकडून अवैध एकत्रित प्रतिसाद मिळाला.' },
+  'insights.demand.migration_required': { en: 'Demand analytics need owner approval and application of the prepared Supabase migration before the public aggregate can be read.', hi: 'सार्वजनिक समेकित डेटा पढ़ने से पहले मांग विश्लेषण के लिए मालिक की स्वीकृति और तैयार Supabase माइग्रेशन लागू करना आवश्यक है।', mr: 'सार्वजनिक एकत्रित डेटा वाचण्यापूर्वी मागणी विश्लेषणासाठी मालकाची मंजुरी आणि तयार Supabase migration लागू करणे आवश्यक आहे.' },
+  'insights.demand.retry': { en: 'Retry', hi: 'फिर प्रयास करें', mr: 'पुन्हा प्रयत्न करा' },
+  'insights.demand.empty': { en: 'No eligible marketplace order records were found for this period.', hi: 'इस अवधि के लिए कोई पात्र बाजार ऑर्डर अभिलेख नहीं मिला।', mr: 'या कालावधीसाठी पात्र बाजारपेठ ऑर्डर नोंदी आढळल्या नाहीत.' },
+  'insights.demand.empty_detail': { en: 'Demo and test accounts are excluded. This does not imply zero market demand.', hi: 'डेमो और परीक्षण खाते शामिल नहीं हैं। इसका अर्थ बाजार मांग शून्य होना नहीं है।', mr: 'डेमो आणि चाचणी खाती वगळली आहेत. याचा अर्थ बाजारपेठेतील मागणी शून्य आहे असा नाही.' },
+  'insights.demand.eligible_orders': { en: 'Eligible observed orders', hi: 'पात्र दर्ज ऑर्डर', mr: 'पात्र नोंदवलेल्या ऑर्डर' },
+  'insights.demand.completed_orders': { en: 'Orders with completed sales', hi: 'पूर्ण बिक्री वाले ऑर्डर', mr: 'पूर्ण विक्री झालेले ऑर्डर' },
+  'insights.demand.outstanding_orders': { en: 'Orders still outstanding', hi: 'अभी लंबित ऑर्डर', mr: 'अजून प्रलंबित ऑर्डर' },
+  'insights.demand.reporting_period': { en: 'Reporting period', hi: 'रिपोर्टिंग अवधि', mr: 'अहवाल कालावधी' },
+  'insights.demand.coverage': { en: 'Observed order-date coverage', hi: 'दर्ज ऑर्डर तारीख कवरेज', mr: 'नोंदवलेल्या ऑर्डर दिनांकाचा व्याप' },
+  'insights.demand.none': { en: 'None', hi: 'कोई नहीं', mr: 'नाही' },
+  'insights.demand.coverage_verified_from': { en: 'Complete history verified from', hi: 'पूर्ण इतिहास सत्यापित तिथि', mr: 'पूर्ण इतिहास पडताळणीची तारीख' },
+  'insights.demand.coverage_unverified': { en: 'History completeness is not verified. Missing periods are not treated as zero demand and no forecast baseline is enabled.', hi: 'इतिहास की पूर्णता सत्यापित नहीं है। अनुपस्थित अवधियों को शून्य मांग नहीं माना जाता और पूर्वानुमान आधार सक्षम नहीं है।', mr: 'इतिहासाची पूर्णता पडताळलेली नाही. अनुपस्थित कालखंड शून्य मागणी मानले जात नाहीत आणि अंदाज आधार सुरू केलेला नाही.' },
+  'insights.demand.demo_limitations': { en: 'Known demo/test accounts and explicitly excluded orders are omitted; remaining unclassified test records cannot be assumed commercial.', hi: 'ज्ञात डेमो/परीक्षण खाते और स्पष्ट रूप से बहिष्कृत ऑर्डर हटाए गए हैं; अन्य अवर्गीकृत परीक्षण रिकॉर्ड को व्यावसायिक नहीं माना जा सकता।', mr: 'ओळखलेली डेमो/चाचणी खाती आणि स्पष्टपणे वगळलेले ऑर्डर काढले आहेत; इतर अवर्गीकृत चाचणी नोंदी व्यावसायिक मानता येत नाहीत.' },
+  'insights.demand.product_identity_limitations': { en: 'Older product labels are backfilled from the current product record; only order items created after the approved migration retain the captured order-time label.', hi: 'पुराने उत्पाद नाम वर्तमान उत्पाद रिकॉर्ड से भरे गए हैं; केवल स्वीकृत माइग्रेशन के बाद बने ऑर्डर आइटम ऑर्डर-समय का नाम सुरक्षित रखते हैं।', mr: 'जुन्या उत्पादनांची नावे सध्याच्या उत्पादन नोंदीतून घेतली आहेत; मंजूर migration नंतर तयार झालेले ऑर्डर आयटमच ऑर्डरवेळचे नाव जतन करतात.' },
+  'insights.demand.ranking': { en: 'Commodity demand ranking', hi: 'फसल मांग रैंकिंग', mr: 'पीक मागणी क्रमवारी' },
+  'insights.demand.ordered_quantity': { en: 'Ordered quantity', hi: 'ऑर्डर की गई मात्रा', mr: 'ऑर्डर केलेले प्रमाण' },
+  'insights.demand.completed_sales': { en: 'Completed sales quantity', hi: 'पूर्ण बिक्री मात्रा', mr: 'पूर्ण विक्रीचे प्रमाण' },
+  'insights.demand.history': { en: 'Demand history', hi: 'मांग इतिहास', mr: 'मागणी इतिहास' },
+  'insights.demand.history_description': { en: 'Only periods with observed orders are shown unless complete coverage is verified.', hi: 'पूर्ण कवरेज सत्यापित न होने तक केवल दर्ज ऑर्डर वाली अवधि दिखाई जाती है।', mr: 'पूर्ण व्याप पडताळलेला नसल्यास फक्त नोंदवलेल्या ऑर्डरचे कालखंड दाखवले जातात.' },
+  'insights.demand.commodity': { en: 'Commodity', hi: 'फसल', mr: 'पीक' },
+  'insights.demand.granularity': { en: 'Demand history interval', hi: 'मांग इतिहास अंतराल', mr: 'मागणी इतिहास कालावधी' },
+  'insights.demand.weekly': { en: 'Weekly', hi: 'साप्ताहिक', mr: 'साप्ताहिक' },
+  'insights.demand.monthly': { en: 'Monthly', hi: 'मासिक', mr: 'मासिक' },
+  'insights.demand.history_empty': { en: 'No history is available for this commodity and interval.', hi: 'इस फसल और अंतराल के लिए कोई इतिहास उपलब्ध नहीं है।', mr: 'या पिकासाठी आणि कालावधीसाठी इतिहास उपलब्ध नाही.' },
+  'insights.demand.zero_vs_missing': { en: 'A zero is shown only for a complete period inside owner-verified coverage. An absent period or unverified period is missing data, not zero demand.', hi: 'शून्य केवल मालिक द्वारा सत्यापित कवरेज की पूर्ण अवधि में दिखाया जाता है। अनुपस्थित या असत्यापित अवधि लापता डेटा है, शून्य मांग नहीं।', mr: 'शून्य फक्त मालकाने पडताळलेल्या व्यापातील पूर्ण कालखंडासाठी दाखवले जाते. अनुपस्थित किंवा अपडताळलेला कालखंड म्हणजे अपूर्ण डेटा, शून्य मागणी नव्हे.' },
+  'insights.demand.supply_comparison': { en: 'Observed demand and listed supply', hi: 'दर्ज मांग और सूचीबद्ध आपूर्ति', mr: 'नोंदवलेली मागणी आणि सूचीबद्ध पुरवठा' },
+  'insights.demand.ratio_definition': { en: 'Demand-to-supply = eligible ordered quantity ÷ currently available listed quantity; units are normalized only within compatible measures.', hi: 'मांग-आपूर्ति अनुपात = पात्र ऑर्डर मात्रा ÷ वर्तमान उपलब्ध सूची मात्रा; केवल संगत इकाइयों को सामान्यीकृत किया जाता है।', mr: 'मागणी-पुरवठा गुणोत्तर = पात्र ऑर्डर प्रमाण ÷ सध्या उपलब्ध सूचीबद्ध प्रमाण; फक्त सुसंगत एकके रूपांतरित केली जातात.' },
+  'insights.demand.outstanding_quantity': { en: 'Outstanding demand', hi: 'लंबित मांग', mr: 'प्रलंबित मागणी' },
+  'insights.demand.available_supply': { en: 'Available listed supply', hi: 'उपलब्ध सूचीबद्ध आपूर्ति', mr: 'उपलब्ध सूचीबद्ध पुरवठा' },
+  'insights.demand.ratio': { en: 'Demand / supply', hi: 'मांग / आपूर्ति', mr: 'मागणी / पुरवठा' },
+  'insights.demand.not_comparable': { en: 'Not comparable', hi: 'तुलनीय नहीं', mr: 'तुलना शक्य नाही' },
+  'insights.demand.orders': { en: 'orders', hi: 'ऑर्डर', mr: 'ऑर्डर' },
+  'insights.demand.baseline': { en: 'Moving-average baseline', hi: 'चल औसत आधार', mr: 'चल सरासरी आधार' },
+  'insights.demand.baseline_suffix': { en: 'forecast per week from the latest four complete weeks', hi: 'नवीनतम चार पूर्ण सप्ताहों के आधार पर प्रति सप्ताह पूर्वानुमान', mr: 'अलीकडील चार पूर्ण आठवड्यांवर आधारित साप्ताहिक अंदाज' },
+  'insights.demand.baseline_coverage_required': { en: 'Forecast disabled until continuous order-history coverage is owner-verified.', hi: 'निरंतर ऑर्डर इतिहास कवरेज की मालिक द्वारा पुष्टि होने तक पूर्वानुमान बंद है।', mr: 'सातत्यपूर्ण ऑर्डर इतिहासाचा व्याप मालकाने पडताळेपर्यंत अंदाज बंद आहे.' },
+  'insights.demand.baseline_history_required': { en: 'At least eight consecutive complete weeks are required; currently complete', hi: 'कम से कम आठ लगातार पूर्ण सप्ताह आवश्यक हैं; अभी पूर्ण', mr: 'किमान आठ सलग पूर्ण आठवडे आवश्यक आहेत; सध्या पूर्ण' },
+  'insights.demand.weeks': { en: 'weeks', hi: 'सप्ताह', mr: 'आठवडे' },
   'insights.commodity': { en: 'Commodity', hi: 'कृषि उपज', mr: 'शेतमाल' },
   'insights.district': { en: 'District', hi: 'ज़िला', mr: 'जिल्हा' },
   'insights.market': { en: 'Market', hi: 'मंडी', mr: 'बाजार' },
@@ -1348,6 +1477,103 @@ const translations: Record<string, Partial<Record<Language, string>>> = {
   'insights.forecast_method': { en: 'Forecast method', hi: 'पूर्वानुमान विधि', mr: 'अंदाज method' },
   'insights.persistence': { en: 'Persistence baseline', hi: 'स्थिरता आधारभूत अनुमान', mr: 'स्थिरता आधारभूत अनुमान' },
   'insights.historical_replay': { en: 'Historical model replay', hi: 'ऐतिहासिक मॉडल पुनरावृत्ति', mr: 'ऐतिहासिक model replay' },
+  'insights.price.market_intelligence': { en: 'Market intelligence', hi: 'बाजार जानकारी', mr: 'बाजार माहिती' },
+  'insights.price.government_observations_title': { en: 'Government market observations', hi: 'सरकारी बाजार अवलोकन', mr: 'शासकीय बाजार निरीक्षणे' },
+  'insights.price.selection_help': { en: 'Select a commodity, district and market to inspect reported prices and generate a clearly labeled estimate.', hi: 'रिपोर्ट किए गए भाव देखने और स्पष्ट रूप से चिह्नित अनुमान बनाने के लिए फसल, जिला और बाजार चुनें।', mr: 'नोंदवलेले भाव पाहण्यासाठी आणि स्पष्टपणे दर्शवलेला अंदाज तयार करण्यासाठी पीक, जिल्हा आणि बाजार निवडा.' },
+  'insights.price.government_data': { en: 'Government data', hi: 'सरकारी डेटा', mr: 'शासकीय डेटा' },
+  'insights.price.last_updated': { en: 'Last updated', hi: 'अंतिम अपडेट', mr: 'शेवटचे अद्यतन' },
+  'insights.price.select_district': { en: 'Select district', hi: 'जिला चुनें', mr: 'जिल्हा निवडा' },
+  'insights.price.select_market': { en: 'Select market', hi: 'बाजार चुनें', mr: 'बाजार निवडा' },
+  'insights.price.loading_observations': { en: 'Loading public market observations…', hi: 'सार्वजनिक बाजार अवलोकन लोड हो रहे हैं…', mr: 'सार्वजनिक बाजार निरीक्षणे लोड होत आहेत…' },
+  'insights.price.retry': { en: 'Retry', hi: 'फिर से प्रयास करें', mr: 'पुन्हा प्रयत्न करा' },
+  'insights.price.no_observations_stored': { en: 'No government observations are stored yet.', hi: 'अभी तक कोई सरकारी अवलोकन संग्रहीत नहीं है।', mr: 'अद्याप कोणतीही शासकीय निरीक्षणे साठवलेली नाहीत.' },
+  'insights.price.no_selection_match': { en: 'No observations match this commodity, district and market selection.', hi: 'इस फसल, जिले और बाजार चयन से कोई अवलोकन मेल नहीं खाता।', mr: 'या पीक, जिल्हा आणि बाजार निवडीशी कोणतीही निरीक्षणे जुळत नाहीत.' },
+  'insights.price.source_unit': { en: 'Source price unit', hi: 'स्रोत मूल्य इकाई', mr: 'स्रोत किंमत एकक' },
+  'insights.price.unverified': { en: 'unverified', hi: 'सत्यापित नहीं', mr: 'पडताळलेले नाही' },
+  'insights.price.reported_range': { en: 'Reported price range', hi: 'रिपोर्ट किया गया मूल्य दायरा', mr: 'नोंदवलेली किंमत श्रेणी' },
+  'insights.price.recent_report': { en: 'Recent report', hi: 'हाल की रिपोर्ट', mr: 'अलीकडील नोंद' },
+  'insights.price.older_report': { en: 'Older report', hi: 'पुरानी रिपोर्ट', mr: 'जुनी नोंद' },
+  'insights.price.days_old': { en: 'day(s) old', hi: 'दिन पुरानी', mr: 'दिवस जुनी' },
+  'insights.price.freshness_unreported': { en: 'Freshness not reported', hi: 'ताजगी की जानकारी उपलब्ध नहीं', mr: 'ताजेपणाची माहिती उपलब्ध नाही' },
+  'insights.price.source_coverage_details': { en: 'Source and coverage details', hi: 'स्रोत और कवरेज विवरण', mr: 'स्रोत आणि व्याप्ती तपशील' },
+  'insights.price.source_label': { en: 'Source', hi: 'स्रोत', mr: 'स्रोत' },
+  'insights.price.not_specified': { en: 'Not specified', hi: 'निर्दिष्ट नहीं', mr: 'नमूद केलेले नाही' },
+  'insights.price.historical_date_range': { en: 'Historical date range', hi: 'ऐतिहासिक तारीख सीमा', mr: 'ऐतिहासिक दिनांक श्रेणी' },
+  'insights.price.year': { en: '1 year', hi: '1 वर्ष', mr: '1 वर्ष' },
+  'insights.price.days': { en: 'days', hi: 'दिन', mr: 'दिवस' },
+  'insights.price.loading_government_history': { en: 'Loading government observations…', hi: 'सरकारी अवलोकन लोड हो रहे हैं…', mr: 'शासकीय निरीक्षणे लोड होत आहेत…' },
+  'insights.price.loading_research_history': { en: 'Loading authorized research history…', hi: 'अधिकृत शोध इतिहास लोड हो रहा है…', mr: 'अधिकृत संशोधन इतिहास लोड होत आहे…' },
+  'insights.price.no_authorized_research': { en: 'No authorized research observations match this market series.', hi: 'इस बाजार श्रृंखला से कोई अधिकृत शोध अवलोकन मेल नहीं खाता।', mr: 'या बाजार मालिकेशी कोणतीही अधिकृत संशोधन निरीक्षणे जुळत नाहीत.' },
+  'insights.price.no_research_in_range': { en: 'No research observations are available in this date range.', hi: 'इस तारीख सीमा में कोई शोध अवलोकन उपलब्ध नहीं है।', mr: 'या दिनांक श्रेणीत संशोधन निरीक्षणे उपलब्ध नाहीत.' },
+  'insights.price.one_research_observation': { en: 'Limited coverage: only one research observation is in this range.', hi: 'सीमित कवरेज: इस सीमा में केवल एक शोध अवलोकन है।', mr: 'मर्यादित व्याप्ती: या श्रेणीत फक्त एक संशोधन निरीक्षण आहे.' },
+  'insights.price.market_comparison': { en: 'Market comparison', hi: 'बाजार तुलना', mr: 'बाजार तुलना' },
+  'insights.price.comparable_on': { en: 'Comparable modal prices on', hi: 'इस तारीख के तुलनीय मॉडल भाव', mr: 'या दिवशीच्या तुलनीय मोडल किंमती' },
+  'insights.price.modal': { en: 'Modal', hi: 'मोडल', mr: 'मोडल' },
+  'insights.price.variety_grade': { en: 'Variety / grade', hi: 'किस्म / ग्रेड', mr: 'जात / दर्जा' },
+  'insights.price.variety_unspecified': { en: 'Variety not specified', hi: 'किस्म निर्दिष्ट नहीं', mr: 'जात नमूद केलेली नाही' },
+  'insights.price.grade_unspecified': { en: 'Grade not specified', hi: 'ग्रेड निर्दिष्ट नहीं', mr: 'दर्जा नमूद केलेला नाही' },
+  'insights.price.no_comparable_reports': { en: 'No comparable reports exist for the latest reporting date.', hi: 'नवीनतम रिपोर्ट तिथि के लिए कोई तुलनीय रिपोर्ट नहीं है।', mr: 'नवीनतम नोंद दिनांकासाठी तुलनीय नोंदी उपलब्ध नाहीत.' },
+  'insights.price.price_forecast': { en: 'Price forecast', hi: 'मूल्य पूर्वानुमान', mr: 'किंमत अंदाज' },
+  'insights.price.estimate_replay': { en: 'Estimate and historical replay', hi: 'अनुमान और ऐतिहासिक पुनरावृत्ति', mr: 'अंदाज आणि ऐतिहासिक पुनर्प्रदर्शन' },
+  'insights.price.historical_demo_only': { en: 'Historical demonstration only', hi: 'केवल ऐतिहासिक प्रदर्शन', mr: 'फक्त ऐतिहासिक प्रात्यक्षिक' },
+  'insights.price.experimental_ml': { en: 'Experimental ML', hi: 'प्रायोगिक एमएल', mr: 'प्रायोगिक एमएल' },
+  'insights.price.no_replay_series': { en: 'No historical replay series are available for this commodity.', hi: 'इस फसल के लिए कोई ऐतिहासिक पुनरावृत्ति श्रृंखला उपलब्ध नहीं है।', mr: 'या पिकासाठी ऐतिहासिक पुनर्प्रदर्शन मालिका उपलब्ध नाही.' },
+  'insights.price.current_prediction_unavailable': { en: 'Current prediction unavailable', hi: 'वर्तमान पूर्वानुमान उपलब्ध नहीं', mr: 'सध्याचा अंदाज उपलब्ध नाही' },
+  'insights.price.forecast_unavailable': { en: 'Forecast unavailable', hi: 'पूर्वानुमान उपलब्ध नहीं', mr: 'अंदाज उपलब्ध नाही' },
+  'insights.price.unusable_prediction': { en: 'The service did not provide a usable prediction for this request.', hi: 'सेवा ने इस अनुरोध के लिए उपयोगी पूर्वानुमान नहीं दिया।', mr: 'सेवेने या विनंतीसाठी वापरण्यायोग्य अंदाज दिला नाही.' },
+  'insights.price.source_unit_unverified': { en: 'Source unit unverified', hi: 'स्रोत इकाई सत्यापित नहीं', mr: 'स्रोत एकक पडताळलेले नाही' },
+  'insights.price.historical_model_performance': { en: 'Historical model performance', hi: 'ऐतिहासिक मॉडल प्रदर्शन', mr: 'ऐतिहासिक मॉडेल कामगिरी' },
+  'insights.price.model_forecast_details': { en: 'Model and forecast details', hi: 'मॉडल और पूर्वानुमान विवरण', mr: 'मॉडेल आणि अंदाज तपशील' },
+  'insights.price.days_word': { en: 'days', hi: 'दिन', mr: 'दिवस' },
+  'insights.price.forecast_target_note': { en: 'The 3-day and 7-day targets remain outside the research dataset, which ends on 20 April 2026. Those target observations cannot be evaluated here.', hi: '3-दिन और 7-दिन के लक्ष्य शोध डेटासेट से बाहर हैं, जो 20 अप्रैल 2026 को समाप्त होता है। यहां उन लक्ष्यों के अवलोकनों का मूल्यांकन नहीं किया जा सकता।', mr: '3-दिवस आणि 7-दिवस लक्ष्ये 20 एप्रिल 2026 रोजी संपणाऱ्या संशोधन डेटासेटच्या बाहेर आहेत. त्या लक्ष्य निरीक्षणांचे येथे मूल्यमापन करता येत नाही.' },
+  'insights.price.chart_actual_estimate_note': { en: 'Solid = actual observation · Dashed = returned estimate · Connecting segments are visual guides, not extra predictions.', hi: 'ठोस रेखा = वास्तविक अवलोकन · धराशायी रेखा = लौटाया गया अनुमान · जोड़ने वाले खंड दृश्य मार्गदर्शक हैं, अतिरिक्त पूर्वानुमान नहीं।', mr: 'अखंड रेषा = प्रत्यक्ष निरीक्षण · तुटक रेषा = परत केलेला अंदाज · जोडणारे भाग दृश्य मार्गदर्शक आहेत, अतिरिक्त अंदाज नाहीत.' },
+  'insights.price.current_ml_restricted': { en: 'Current experimental ML is unavailable until recent market coverage and source-unit compatibility are verified. Persistence remains the supported current forecast.', hi: 'हाल के बाजार कवरेज और स्रोत-मूल्य इकाई की संगतता सत्यापित होने तक वर्तमान प्रायोगिक एमएल उपलब्ध नहीं है। स्थिरता वर्तमान में समर्थित पूर्वानुमान है।', mr: 'अलीकडील बाजार व्याप्ती आणि स्रोत-किंमत एककाची सुसंगतता पडताळेपर्यंत सध्याचे प्रायोगिक एमएल उपलब्ध नाही. पर्सिस्टन्स हा सध्या समर्थित अंदाज आहे.' },
+  'insights.price.research_restricted_description': { en: 'Historical research replay and data are restricted until redistribution authorization is confirmed. Current persistence forecasting remains available.', hi: 'पुनर्वितरण की अनुमति की पुष्टि होने तक ऐतिहासिक शोध पुनरावृत्ति और डेटा प्रतिबंधित हैं। वर्तमान स्थिरता पूर्वानुमान उपलब्ध है।', mr: 'पुनर्वितरणाची परवानगी निश्चित होईपर्यंत ऐतिहासिक संशोधन पुनर्प्रदर्शन आणि डेटा प्रतिबंधित आहेत. सध्याचा पर्सिस्टन्स अंदाज उपलब्ध आहे.' },
+  'insights.price.persistence_explanation': { en: 'Persistence carries the latest observed modal price forward for 1, 3 and 7 days. Identical values are a baseline estimate, not a learned trend or artificial growth.', hi: 'स्थिरता नवीनतम देखे गए मॉडल भाव को 1, 3 और 7 दिनों तक आगे बढ़ाती है। समान मान आधारभूत अनुमान हैं, सीखा हुआ रुझान या कृत्रिम वृद्धि नहीं।', mr: 'पर्सिस्टन्स नवीनतम निरीक्षित मोडल किंमत 1, 3 आणि 7 दिवस पुढे नेते. समान मूल्ये आधारभूत अंदाज आहेत; शिकलेला कल किंवा कृत्रिम वाढ नाही.' },
+  'insights.price.replay_explanation': { en: 'Actual trained XGBoost replay for available historical origins. Never displayed as a current forecast.', hi: 'उपलब्ध ऐतिहासिक आरंभ तिथियों के लिए वास्तविक प्रशिक्षित XGBoost पुनरावृत्ति। इसे वर्तमान पूर्वानुमान के रूप में कभी नहीं दिखाया जाता।', mr: 'उपलब्ध ऐतिहासिक प्रारंभ दिनांकांसाठी प्रशिक्षित XGBoost चे प्रत्यक्ष पुनर्प्रदर्शन. हे कधीही सध्याचा अंदाज म्हणून दाखवले जात नाही.' },
+  'insights.price.details': { en: 'Details', hi: 'विवरण', mr: 'तपशील' },
+  'insights.price.available': { en: 'Available', hi: 'उपलब्ध', mr: 'उपलब्ध' },
+  'insights.price.unavailable': { en: 'Unavailable', hi: 'अनुपलब्ध', mr: 'अनुपलब्ध' },
+  'insights.price.not_supplied': { en: 'Not supplied', hi: 'प्रदान नहीं किया गया', mr: 'दिलेला नाही' },
+  'insights.price.latest_observed': { en: 'Latest observed', hi: 'नवीनतम अवलोकन', mr: 'नवीनतम निरीक्षण' },
+  'insights.price.predicted_days': { en: 'day predicted', hi: 'दिन पूर्वानुमानित', mr: 'दिवस अंदाजित' },
+  'insights.price.forecast_origin': { en: 'Forecast origin', hi: 'पूर्वानुमान आरंभ', mr: 'अंदाज प्रारंभ' },
+  'insights.price.method': { en: 'Method', hi: 'विधि', mr: 'पद्धत' },
+  'insights.price.availability': { en: 'Availability', hi: 'उपलब्धता', mr: 'उपलब्धता' },
+  'insights.price.model': { en: 'Model', hi: 'मॉडल', mr: 'मॉडेल' },
+  'insights.price.actual_observed': { en: 'Actual observed', hi: 'वास्तव में देखा गया', mr: 'प्रत्यक्ष निरीक्षित' },
+  'insights.price.actual_target_date': { en: 'Actual target date', hi: 'वास्तविक लक्ष्य तिथि', mr: 'प्रत्यक्ष लक्ष्य दिनांक' },
+  'insights.price.forecast_estimate': { en: 'Forecast estimate', hi: 'पूर्वानुमान अनुमान', mr: 'अंदाज अनुमान' },
+  'insights.price.historical_replay_chart': { en: 'Historical model replay chart', hi: 'ऐतिहासिक मॉडल पुनरावृत्ति चार्ट', mr: 'ऐतिहासिक मॉडेल पुनर्प्रदर्शन आलेख' },
+  'insights.price.forecast_result_chart': { en: 'Forecast result chart', hi: 'पूर्वानुमान परिणाम चार्ट', mr: 'अंदाज परिणाम आलेख' },
+  'insights.price.estimate_days': { en: 'day estimate', hi: 'दिन का अनुमान', mr: 'दिवस अंदाज' },
+  'insights.price.target': { en: 'Target', hi: 'लक्ष्य', mr: 'लक्ष्य' },
+  'insights.price.status': { en: 'Status', hi: 'स्थिति', mr: 'स्थिती' },
+  'insights.price.origin': { en: 'Origin', hi: 'आरंभ', mr: 'प्रारंभ' },
+  'insights.price.source': { en: 'Source', hi: 'स्रोत', mr: 'स्रोत' },
+  'insights.price.actual_target_note': { en: 'Actual target date', hi: 'वास्तविक लक्ष्य तिथि', mr: 'प्रत्यक्ष लक्ष्य दिनांक' },
+  'insights.price.forecast_origin_label': { en: 'Forecast origin', hi: 'पूर्वानुमान आरंभ', mr: 'अंदाज प्रारंभ' },
+  'insights.price.service_forecast_error': { en: 'The forecast service could not complete this request.', hi: 'पूर्वानुमान सेवा इस अनुरोध को पूरा नहीं कर सकी।', mr: 'अंदाज सेवा ही विनंती पूर्ण करू शकली नाही.' },
+  'insights.price.market_observation_error': { en: 'Public market observations could not be loaded.', hi: 'सार्वजनिक बाजार अवलोकन लोड नहीं किए जा सके।', mr: 'सार्वजनिक बाजार निरीक्षणे लोड करता आली नाहीत.' },
+  'insights.price.history_error': { en: 'Government market history could not be loaded.', hi: 'सरकारी बाजार इतिहास लोड नहीं किया जा सका।', mr: 'शासकीय बाजार इतिहास लोड करता आला नाही.' },
+  'insights.price.research_authorization_required': { en: 'Historical research is restricted until public-display authorization is confirmed.', hi: 'सार्वजनिक प्रदर्शन की अनुमति की पुष्टि होने तक ऐतिहासिक शोध प्रतिबंधित है।', mr: 'सार्वजनिक प्रदर्शनाची परवानगी निश्चित होईपर्यंत ऐतिहासिक संशोधन प्रतिबंधित आहे.' },
+  'insights.price.research_authentication_error': { en: 'Historical research service authentication failed. Please contact the service administrator.', hi: 'ऐतिहासिक शोध सेवा प्रमाणीकरण विफल हुआ। सेवा प्रशासक से संपर्क करें।', mr: 'ऐतिहासिक संशोधन सेवा प्रमाणीकरण अयशस्वी झाले. सेवा प्रशासकाशी संपर्क साधा.' },
+  'insights.price.research_unavailable': { en: 'Historical research is unavailable.', hi: 'ऐतिहासिक शोध उपलब्ध नहीं है।', mr: 'ऐतिहासिक संशोधन उपलब्ध नाही.' },
+  'insights.price.rate_limited': { en: 'Too many requests. Retry in', hi: 'बहुत अधिक अनुरोध। पुनः प्रयास करें', mr: 'खूप विनंत्या झाल्या. पुन्हा प्रयत्न करा' },
+  'insights.price.seconds': { en: 'seconds.', hi: 'सेकंड में।', mr: 'सेकंदांनी.' },
+  'insights.price.detailed_comparison': { en: 'Detailed comparison', hi: 'विस्तृत तुलना', mr: 'तपशीलवार तुलना' },
+  'insights.price.replay_district': { en: 'Replay district', hi: 'पुनरावृत्ति जिला', mr: 'पुनर्प्रदर्शन जिल्हा' },
+  'insights.price.replay_market': { en: 'Replay market', hi: 'पुनरावृत्ति बाजार', mr: 'पुनर्प्रदर्शन बाजार' },
+  'insights.price.replay_origin': { en: 'Replay origin', hi: 'पुनरावृत्ति आरंभ', mr: 'पुनर्प्रदर्शन प्रारंभ' },
+  'insights.price.select_date': { en: 'Select date', hi: 'तारीख चुनें', mr: 'दिनांक निवडा' },
+  'insights.price.generating': { en: 'Generating…', hi: 'बनाया जा रहा है…', mr: 'तयार होत आहे…' },
+  'insights.price.run_replay': { en: 'Run 1 / 3 / 7-day replay', hi: '1 / 3 / 7-दिन पुनरावृत्ति चलाएं', mr: '1 / 3 / 7-दिवस पुनर्प्रदर्शन चालवा' },
+  'insights.price.generate_forecast': { en: 'Generate forecast', hi: 'पूर्वानुमान बनाएं', mr: 'अंदाज तयार करा' },
+  'insights.price.method_replay': { en: 'Historical replay · XGBoost', hi: 'ऐतिहासिक पुनरावृत्ति · XGBoost', mr: 'ऐतिहासिक पुनर्प्रदर्शन · XGBoost' },
+  'insights.price.method_persistence': { en: 'Persistence baseline', hi: 'स्थिरता आधारभूत अनुमान', mr: 'पर्सिस्टन्स आधारभूत अंदाज' },
+  'insights.price.replay_series_unavailable': { en: 'No historical replay series are available for this commodity.', hi: 'इस फसल के लिए कोई ऐतिहासिक पुनरावृत्ति श्रृंखला उपलब्ध नहीं है।', mr: 'या पिकासाठी ऐतिहासिक पुनर्प्रदर्शन मालिका उपलब्ध नाही.' },
+  'insights.price.forecast_error': { en: 'The forecast service could not complete this request.', hi: 'पूर्वानुमान सेवा इस अनुरोध को पूरा नहीं कर सकी।', mr: 'अंदाज सेवा ही विनंती पूर्ण करू शकली नाही.' },
+  'insights.price.actual_target': { en: 'Actual target date', hi: 'वास्तविक लक्ष्य तिथि', mr: 'प्रत्यक्ष लक्ष्य दिनांक' },
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined)
@@ -1372,77 +1598,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem('app_language', lang)
     document.documentElement.lang = lang
   }
-
-  useEffect(() => {
-    if (!mounted) return
-    const textOrigins = new WeakMap<Text, string>()
-    const attributeOrigins = new WeakMap<Element, Map<string, string>>()
-    const excludedElements = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'OPTION'])
-
-    const translationMap = new Map<string, string>()
-    for (const entry of Object.values(translations)) {
-      const english = entry.en
-      const translated = language === 'en' ? english : entry[language] || english
-      if (!english || typeof english !== 'string' || !translated) continue
-      if (english === 'Tomato' || english === 'Onion' || english === 'Potato') continue
-      translationMap.set(english.trim(), translated.trim())
-    }
-
-    const applyTranslations = (root: Node) => {
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
-      const visit = (node: Node) => {
-        if (node.nodeType === Node.TEXT_NODE) {
-          const textNode = node as Text
-          const parent = textNode.parentElement
-          if (!parent || excludedElements.has(parent.tagName)) return
-          const original = textOrigins.get(textNode) ?? textNode.textContent ?? ''
-          if (!textOrigins.has(textNode)) textOrigins.set(textNode, original)
-          const trimmed = original.trim()
-          if (translationMap.has(trimmed)) {
-            const prefix = original.match(/^\s*/)?.[0] ?? ''
-            const suffix = original.match(/\s*$/)?.[0] ?? ''
-            textNode.textContent = `${prefix}${translationMap.get(trimmed)}${suffix}`
-          } else if (language === 'en') {
-            textNode.textContent = original
-          }
-          return
-        }
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          const element = node as Element
-          if (excludedElements.has(element.tagName)) return
-          let originals = attributeOrigins.get(element)
-          if (!originals) {
-            originals = new Map()
-            attributeOrigins.set(element, originals)
-          }
-          for (const attribute of ['placeholder', 'title', 'aria-label']) {
-            const original = originals.get(attribute) ?? element.getAttribute(attribute)
-            if (original !== null) {
-              if (!originals.has(attribute)) originals.set(attribute, original)
-              if (language === 'en') element.setAttribute(attribute, original)
-              else if (translationMap.has(original.trim())) element.setAttribute(attribute, translationMap.get(original.trim())!)
-            }
-          }
-        }
-      }
-      let current: Node | null
-      visit(root)
-      while ((current = walker.nextNode())) visit(current)
-    }
-
-    applyTranslations(document.body)
-    const observer = new MutationObserver((records) => {
-      for (const record of records) {
-        if (record.addedNodes.length) {
-          record.addedNodes.forEach(node => applyTranslations(node))
-        } else if (record.type === 'characterData' && record.target instanceof Text) {
-          applyTranslations(record.target)
-        }
-      }
-    })
-    observer.observe(document.body, { childList: true, characterData: true, subtree: true, attributes: true })
-    return () => observer.disconnect()
-  }, [language, mounted])
 
   const t = (key: string): string => {
     const entry = translations[key]

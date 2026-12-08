@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { readBoundedFormData } from '@/lib/http/bounded-form-data'
-import { assistantPageIds } from './assistant-page-context'
+import { assistantPageIds, type AssistantLanguage } from './assistant-page-context'
 
 export const maxAssistantBodyBytes = 12 * 1024
 export const maxAssistantImageBytes = 5 * 1024 * 1024
@@ -13,7 +13,7 @@ const pageContextSchema = z.object({
 
 export const assistantRequestSchema = z.object({
   question: z.string().trim().min(1).max(1600),
-  language: z.enum(['en', 'hi']),
+  language: z.enum(['en', 'hi', 'mr']),
   history: z.array(z.object({
     role: z.enum(['user', 'assistant']),
     content: z.string().trim().min(1).max(900),
@@ -32,9 +32,10 @@ export const assistantRequestSchema = z.object({
 export class AssistantBodyTooLargeError extends Error {}
 export class AssistantMultipartError extends Error {}
 
-const imageOnlyQuestion: Record<'en' | 'hi', string> = {
+const imageOnlyQuestion: Record<AssistantLanguage, string> = {
   en: 'Describe visible details in the uploaded image. State uncertainty clearly; do not make a formal assessment.',
   hi: 'अपलोड किए गए चित्र में दिखाई देने वाली जानकारी बताएँ। अनिश्चितता स्पष्ट करें; औपचारिक आकलन न करें।',
+  mr: 'अपलोड केलेल्या प्रतिमेतील दिसणारे तपशील सांगा. अनिश्चितता स्पष्ट करा; औपचारिक मूल्यांकन करू नका.',
 }
 
 export async function readBoundedAssistantMultipart(
@@ -67,7 +68,7 @@ export async function readBoundedAssistantMultipart(
   if (image.size > maxAssistantImageBytes) throw new AssistantBodyTooLargeError()
 
   const language = bounded.formData.get('language')
-  if (language !== 'en' && language !== 'hi') throw new AssistantMultipartError()
+  if (language !== 'en' && language !== 'hi' && language !== 'mr') throw new AssistantMultipartError()
   const questionValue = bounded.formData.get('question')
   if (questionValue !== null && typeof questionValue !== 'string') {
     throw new AssistantMultipartError()

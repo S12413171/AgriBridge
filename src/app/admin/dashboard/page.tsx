@@ -420,7 +420,7 @@ export default function AdminDashboardPage() {
               <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 {t('admin.stat_procurement_val')}
               </CardDescription>
-              <CardTitle className="text-2xl sm:text-3xl font-bold font-mono text-foreground mt-0.5">
+              <CardTitle className="text-2xl sm:text-3xl font-bold text-foreground mt-0.5">
                 ₹{metrics.totalProcurementValue.toLocaleString()}
               </CardTitle>
             </CardHeader>
@@ -440,7 +440,7 @@ export default function AdminDashboardPage() {
               <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 {t('admin.stat_active_orders')}
               </CardDescription>
-              <CardTitle className="text-2xl sm:text-3xl font-bold font-mono text-foreground mt-0.5">
+              <CardTitle className="text-2xl sm:text-3xl font-bold text-foreground mt-0.5">
                 {metrics.activeOrders}
               </CardTitle>
             </CardHeader>
@@ -460,12 +460,12 @@ export default function AdminDashboardPage() {
               <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 {t('admin.stat_produce_lots')}
               </CardDescription>
-              <CardTitle className="text-2xl sm:text-3xl font-bold font-mono text-foreground mt-0.5">
+              <CardTitle className="text-2xl sm:text-3xl font-bold text-foreground mt-0.5">
                 {metrics.activeProduceLots}
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="flex items-center text-xs text-muted-foreground font-mono truncate">
+              <div className="flex items-center text-xs text-muted-foreground truncate">
                 <Package className="w-3.5 h-3.5 mr-1 shrink-0" />
                 <span>{metrics.totalAvailableStock.toLocaleString()} kg {t('admin.stat_available_stock')}</span>
               </div>
@@ -480,7 +480,7 @@ export default function AdminDashboardPage() {
               <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 {t('admin.stat_farmers')}
               </CardDescription>
-              <CardTitle className="text-2xl sm:text-3xl font-bold font-mono text-foreground mt-0.5">
+              <CardTitle className="text-2xl sm:text-3xl font-bold text-foreground mt-0.5">
                 {metrics.totalRegisteredProducers}
               </CardTitle>
             </CardHeader>
@@ -813,7 +813,7 @@ export default function AdminDashboardPage() {
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-neutral-100/70 dark:bg-card-bg/80 border-b border-border text-muted-foreground uppercase tracking-wider font-semibold text-[10px]">
-                      <th className="py-3 px-4 font-mono">{t('admin.col_order_id')}</th>
+                      <th className="py-3 px-4">{t('admin.col_order_id')}</th>
                       <th className="py-3 px-4">{t('admin.col_commodity')}</th>
                       <th className="py-3 px-4">{t('admin.col_buyer')}</th>
                       <th className="py-3 px-4">{t('admin.col_producer')}</th>

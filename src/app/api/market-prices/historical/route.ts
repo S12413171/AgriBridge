@@ -1,8 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { checkPublicRateLimit } from '@/lib/market-prices/public-access'
+import {
+  historicalResearchRestrictedResponse,
+  isPublicHistoricalResearchEnabled,
+} from '@/lib/market-prices/historical-research-access'
 
 export const dynamic = 'force-dynamic'
+
+const supportedCommodities = ['Tomato', 'Onion', 'Potato']
+const safeServiceErrors = new Set([
+  'unsupported_commodity',
+  'unsupported_market_series',
+  'ambiguous_market_identity',
+  'invalid_date_range',
+])
 
 const querySchema = z.object({
   mode: z.enum(['series', 'observations']),
@@ -15,17 +27,17 @@ const querySchema = z.object({
 }).strict()
 
 export async function GET(request: NextRequest) {
-  if (process.env.HISTORICAL_RESEARCH_PUBLIC_ACCESS !== 'true') {
-    return NextResponse.json({
-      error: 'Historical research data access is restricted pending redistribution authorization.',
-    }, { status: 403 })
-  }
+  if (!isPublicHistoricalResearchEnabled()) return historicalResearchRestrictedResponse()
   const limited = checkPublicRateLimit(request, 'read')
   if (limited) return limited
   const entries = [...request.nextUrl.searchParams.entries()]
   const allowed = new Set(['mode', 'commodity', 'district', 'market', 'from', 'to', 'limit'])
   if (entries.some(([key]) => !allowed.has(key)) || new Set(entries.map(([key]) => key)).size !== entries.length) {
     return NextResponse.json({ error: 'Invalid historical market query.' }, { status: 400 })
+  }
+  const requestedCommodity = request.nextUrl.searchParams.get('commodity')
+  if (requestedCommodity && !supportedCommodities.includes(requestedCommodity)) {
+    return NextResponse.json({ error: 'unsupported_commodity' }, { status: 422 })
   }
   const parsed = querySchema.safeParse(Object.fromEntries(entries))
   if (!parsed.success) return NextResponse.json({ error: 'Invalid historical market filters.' }, { status: 400 })
@@ -40,7 +52,7 @@ export async function GET(request: NextRequest) {
   const serviceUrl = process.env.PRICE_FORECAST_SERVICE_URL
   const serviceToken = process.env.PRICE_FORECAST_SERVICE_TOKEN
   if (!serviceUrl || !serviceToken || serviceToken.length < 32) {
-    return NextResponse.json({ error: 'Historical research data service is unavailable.' }, { status: 503 })
+    return NextResponse.json({ error: 'Historical research service is not configured.' }, { status: 503 })
   }
   const upstream = new URL(`${serviceUrl.replace(/\/+$/, '')}/${input.mode === 'series' ? 'historical-series' : 'historical-observations'}`)
   upstream.searchParams.set('commodity', input.commodity)
@@ -62,10 +74,31 @@ export async function GET(request: NextRequest) {
     if (text.length > 256_000) return NextResponse.json({ error: 'Historical response exceeded the allowed size.' }, { status: 502 })
     let payload: unknown
     try { payload = JSON.parse(text) } catch { return NextResponse.json({ error: 'Historical service returned an invalid response.' }, { status: 502 }) }
-    if (!response.ok) return NextResponse.json({ error: 'Historical research observations are unavailable.' }, { status: response.status === 422 ? 422 : 503 })
+    if (!response.ok) {
+      const detail = payload && typeof payload === 'object' && 'detail' in payload && typeof payload.detail === 'string'
+        ? payload.detail
+        : ''
+      if (response.status === 401) {
+        return NextResponse.json({ error: 'Historical research service authentication failed.' }, { status: 503 })
+      }
+      if (response.status === 403) {
+        return NextResponse.json({ error: 'Historical research service denied access.' }, { status: 403 })
+      }
+      if (response.status === 422) {
+        return NextResponse.json({
+          error: safeServiceErrors.has(detail) ? detail : 'invalid_historical_selection',
+        }, { status: 422 })
+      }
+      return NextResponse.json({
+        error: response.status >= 500 ? 'Historical research service returned an error.' : 'Historical research service endpoint is unavailable.',
+      }, { status: 503 })
+    }
     return NextResponse.json(payload, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error && error.name === 'AbortError' ? 'Historical service timed out.' : 'Historical service is unavailable.' }, { status: 504 })
+    const timedOut = error instanceof Error && error.name === 'AbortError'
+    return NextResponse.json({
+      error: timedOut ? 'Historical service timed out.' : 'Historical research service is unreachable.',
+    }, { status: timedOut ? 504 : 503 })
   } finally {
     clearTimeout(timeout)
   }

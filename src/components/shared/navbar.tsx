@@ -277,7 +277,7 @@ export const Navbar: React.FC = () => {
                   <span>{t('nav.lang_label')}</span>
                   <button
                     onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')}
-                    className="font-mono font-semibold text-forest-900 dark:text-[#8FBF2E] hover:underline"
+                    className="font-semibold text-forest-900 dark:text-[#8FBF2E] hover:underline"
                   >
                     {t('nav.switch_lang_btn')}
                   </button>

@@ -369,7 +369,7 @@ export default function BuyerDashboardPage() {
                 <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
                   {t('buyer.kpi_total_orders')}
                 </CardDescription>
-                <CardTitle className="text-2xl sm:text-3xl font-bold font-mono text-foreground mt-0.5">
+                <CardTitle className="text-2xl sm:text-3xl font-bold text-foreground mt-0.5">
                   {loading ? '—' : metrics.totalOrders}
                 </CardTitle>
               </CardHeader>
@@ -389,7 +389,7 @@ export default function BuyerDashboardPage() {
                 <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
                   {t('buyer.kpi_total_volume')}
                 </CardDescription>
-                <CardTitle className="text-2xl sm:text-3xl font-bold font-mono text-foreground mt-0.5">
+                <CardTitle className="text-2xl sm:text-3xl font-bold text-foreground mt-0.5">
                   {loading ? '—' : Object.entries(metrics.volumeByUnit).length > 0
                     ? Object.entries(metrics.volumeByUnit)
                       .map(([unit, quantity]) => `${quantity.toLocaleString()} ${unit}`)
@@ -413,7 +413,7 @@ export default function BuyerDashboardPage() {
                 <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
                   {t('buyer.kpi_total_spend')}
                 </CardDescription>
-                <CardTitle className="text-2xl sm:text-3xl font-bold font-mono text-foreground mt-0.5">
+                <CardTitle className="text-2xl sm:text-3xl font-bold text-foreground mt-0.5">
                   {loading ? '—' : `₹${metrics.totalSpendRupees.toLocaleString()}`}
                 </CardTitle>
               </CardHeader>
@@ -433,7 +433,7 @@ export default function BuyerDashboardPage() {
                 <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 font-semibold">
                   {t('buyer.kpi_savings')}
                 </CardDescription>
-                <CardTitle className="text-2xl sm:text-3xl font-bold font-mono text-emerald-700 dark:text-emerald-400 mt-0.5">
+                <CardTitle className="text-2xl sm:text-3xl font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
                   {loading ? '—' : metrics.savingsOrderCount > 0
                     ? `₹${metrics.totalIntermediarySavings.toLocaleString()}`
                     : 'Not recorded'}

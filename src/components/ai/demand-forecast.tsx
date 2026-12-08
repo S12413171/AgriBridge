@@ -190,7 +190,7 @@ export function DemandForecast() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <span className="text-xs text-neutral-500 font-mono">Region: {region}</span>
+            <span className="text-xs text-neutral-500">Region: {region}</span>
           </CardContent>
         </Card>
 
@@ -199,12 +199,12 @@ export function DemandForecast() {
             <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
               {t('forecast.current_base_demand')}
             </CardDescription>
-            <CardTitle className="text-2xl font-bold font-mono text-foreground mt-0.5">
+            <CardTitle className="text-2xl font-bold text-foreground mt-0.5">
               {result?.current_demand ? `${result.current_demand.toLocaleString()} kg` : '—'}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <span className="text-xs text-neutral-500 font-mono">{t('forecast.simulated_baseline')}</span>
+            <span className="text-xs text-neutral-500">{t('forecast.simulated_baseline')}</span>
           </CardContent>
         </Card>
 
@@ -213,12 +213,12 @@ export function DemandForecast() {
             <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
               {t('forecast.peak_forecast_demand')}
             </CardDescription>
-            <CardTitle className="text-2xl font-bold font-mono text-foreground mt-0.5">
+            <CardTitle className="text-2xl font-bold text-foreground mt-0.5">
               {result?.predicted_demand?.length ? `${Math.max(...result.predicted_demand).toLocaleString()} kg` : '—'}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <span className="text-xs text-primary dark:text-[#8FBF2E] font-mono">
+            <span className="text-xs text-primary dark:text-[#8FBF2E]">
               {t('forecast.trajectory')}: {result?.trend ? result.trend.toUpperCase() : '—'}
             </span>
           </CardContent>
@@ -229,12 +229,12 @@ export function DemandForecast() {
             <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
               {t('forecast.model_confidence')}
             </CardDescription>
-            <CardTitle className="text-2xl font-bold font-mono text-foreground mt-0.5">
+            <CardTitle className="text-2xl font-bold text-foreground mt-0.5">
               {result?.confidence_level == null ? 'Not available' : `${result.confidence_level}%`}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <span className="text-xs text-neutral-500 font-mono">Confidence is unavailable unless estimated by a validated model.</span>
+            <span className="text-xs text-neutral-500">Confidence is unavailable unless estimated by a validated model.</span>
           </CardContent>
         </Card>
       </div>
@@ -253,7 +253,7 @@ export function DemandForecast() {
                   {t('forecast.chart_desc')}
                 </CardDescription>
               </div>
-              <div className="flex items-center gap-3 text-xs font-mono">
+              <div className="flex items-center gap-3 text-xs">
                 <span className="flex items-center gap-1.5 text-neutral-500">
                   <span className="w-2.5 h-2.5 rounded-full bg-neutral-400" /> {t('forecast.actual_legend')}
                 </span>
@@ -290,10 +290,9 @@ export function DemandForecast() {
                           x={chart.padding.left - 10} 
                           y={chart.y(tick) + 4} 
                           textAnchor="end" 
-                          fill="currentColor" 
-                          fillOpacity="0.6" 
+                          fill="var(--muted-foreground)"
                           fontSize="10" 
-                          fontFamily="monospace"
+                          fontFamily="var(--font-sans)"
                         >
                           {Math.round(tick)}
                         </text>
@@ -344,13 +343,13 @@ export function DemandForecast() {
                     ))}
 
                     {/* X-axis date labels */}
-                    <text x={chart.padding.left} y={chart.height - 8} fill="currentColor" fillOpacity="0.6" fontSize="10" fontFamily="monospace">
+                    <text x={chart.padding.left} y={chart.height - 8} fill="var(--muted-foreground)" fontSize="10" fontFamily="var(--font-sans)">
                       Day 1 ({new Date(`${result.forecast_dates[0]}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })})
                     </text>
-                    <text x={chart.width / 2} y={chart.height - 8} textAnchor="middle" fill="currentColor" fillOpacity="0.6" fontSize="10" fontFamily="monospace">
+                    <text x={chart.width / 2} y={chart.height - 8} textAnchor="middle" fill="var(--muted-foreground)" fontSize="10" fontFamily="var(--font-sans)">
                       Day {Math.ceil(result.forecast_dates.length / 2)} ({new Date(`${result.forecast_dates[Math.floor((result.forecast_dates.length - 1) / 2)]}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })})
                     </text>
-                    <text x={chart.width - chart.padding.right} y={chart.height - 8} textAnchor="end" fill="currentColor" fillOpacity="0.6" fontSize="10" fontFamily="monospace">
+                    <text x={chart.width - chart.padding.right} y={chart.height - 8} textAnchor="end" fill="var(--muted-foreground)" fontSize="10" fontFamily="var(--font-sans)">
                       Day {result.forecast_dates.length} ({new Date(`${result.forecast_dates[result.forecast_dates.length - 1]}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })})
                     </text>
                   </svg>
@@ -372,7 +371,7 @@ export function DemandForecast() {
                     </span>
                     {result.confidence_level === null
                       ? <span className="text-neutral-500">Confidence not estimated</span>
-                      : <Badge variant="success" size="sm" className="font-mono">
+                      : <Badge variant="success" size="sm">
                         {result.confidence_level}% {t('forecast.confidence')}
                       </Badge>}
                   </div>
@@ -482,11 +481,11 @@ export function DemandForecast() {
                 >
                   <div>
                     <strong className="text-foreground block">{item.name}</strong>
-                    <span className="text-[10px] text-neutral-400 font-mono">{t('forecast.simulated_baseline')}</span>
+                    <span className="text-[10px] text-neutral-400">{t('forecast.simulated_baseline')}</span>
                   </div>
                   <div className="text-right">
-                    <span className="font-mono font-bold text-foreground block">{item.base}</span>
-                    <span className="text-[10px] text-primary dark:text-[#8FBF2E] font-mono">{item.trend}</span>
+                    <span className="font-bold text-foreground block">{item.base}</span>
+                    <span className="text-[10px] text-primary dark:text-[#8FBF2E]">{item.trend}</span>
                   </div>
                 </div>
               ))}

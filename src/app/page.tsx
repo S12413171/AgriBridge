@@ -264,12 +264,12 @@ export default function Home() {
                         <h3 className="font-heading font-bold text-sm text-white">
                           Marketplace network
                         </h3>
-                        <p className="text-[10px] text-emerald-300 font-mono">
+                        <p className="text-[10px] text-emerald-300">
                           Public listing activity - anonymized suppliers
                         </p>
                       </div>
                     </div>
-                    <span className="text-[11px] bg-emerald-500/20 px-2 py-0.5 rounded font-mono text-emerald-200 border border-emerald-400/30 font-bold">
+                    <span className="text-[11px] bg-emerald-500/20 px-2 py-0.5 rounded text-emerald-200 border border-emerald-400/30 font-bold">
                       {listingsLoading ? 'UPDATING' : listingsError ? 'LIVE DATA UNAVAILABLE' : `${availableListings.length} LIVE LISTINGS`}
                     </span>
                   </div>
@@ -277,7 +277,7 @@ export default function Home() {
                   <div className="p-4 sm:p-5 space-y-3.5 text-xs">
                     <div className="flex items-center justify-between pb-2.5 border-b border-neutral-100 dark:border-[#233027]">
                       <span className="text-neutral-500 dark:text-[#9ea8a0]">Public marketplace</span>
-                      <span className="font-semibold text-neutral-900 dark:text-[#f4f5f1] font-mono bg-neutral-100 dark:bg-[#1e2a21] px-2 py-0.5 rounded border border-neutral-200 dark:border-neutral-600">
+                      <span className="font-semibold text-neutral-900 dark:text-[#f4f5f1] bg-neutral-100 dark:bg-[#1e2a21] px-2 py-0.5 rounded border border-neutral-200 dark:border-neutral-600">
                         {listingsLoading ? 'Loading current listings' : listingsError ? 'Live data unavailable' : `${availableListings.length} available listings`}
                       </span>
                     </div>
@@ -290,7 +290,7 @@ export default function Home() {
                             <span className="block truncate font-bold text-neutral-900 dark:text-[#f4f5f1]">{listing.name}{listing.variety ? ' - ' + listing.variety : ''}</span>
                             <p className="text-[11px] text-neutral-500 dark:text-[#9ea8a0]">Public listing - {listing.quantity.toLocaleString()} {listing.unit} available</p>
                           </div>
-                          <span className="shrink-0 font-mono font-bold text-forest-900 dark:text-[#8FBF2E] text-sm">Rs. {listing.price_per_unit.toLocaleString('en-IN')} / {listing.unit}</span>
+                          <span className="shrink-0 font-bold text-forest-900 dark:text-[#8FBF2E] text-sm">Rs. {listing.price_per_unit.toLocaleString('en-IN')} / {listing.unit}</span>
                         </div>
                       ))}
                       {!listingsLoading && availableListings.length === 0 && (
@@ -303,13 +303,13 @@ export default function Home() {
                     <div className="pt-2 border-t border-neutral-200 dark:border-[#233027] flex items-center justify-between">
                       <div>
                         <span className="text-neutral-500 dark:text-[#9ea8a0] block text-[11px]">Anonymized suppliers</span>
-                        <span className="text-base font-extrabold text-neutral-950 dark:text-[#f4f5f1] font-mono">
+                        <span className="text-base font-extrabold text-neutral-950 dark:text-[#f4f5f1]">
                           {listingsLoading || listingsError ? '—' : availableSupplierCount}
                         </span>
                       </div>
                       <div className="text-right">
                         <span className="text-neutral-500 dark:text-[#9ea8a0] block text-[11px]">Order routes</span>
-                        <span className="font-mono font-bold text-neutral-900 dark:text-[#f4f5f1]">Private to participants</span>
+                        <span className="font-bold text-neutral-900 dark:text-[#f4f5f1]">Private to participants</span>
                       </div>
                     </div>
 
@@ -338,7 +338,7 @@ export default function Home() {
           <Reveal>
             <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
               <div>
-                <span className="text-xs font-mono font-bold tracking-widest uppercase text-forest-900 dark:text-[#8FBF2E]">
+                <span className="text-xs font-bold tracking-widest uppercase text-forest-900 dark:text-[#8FBF2E]">
                   {t('market_prev.tag')}
                 </span>
                 <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-neutral-950 dark:text-[#f4f5f1] mt-1">
@@ -414,7 +414,7 @@ export default function Home() {
                         sizes="(max-width: 640px) 100vw, 25vw"
                         className="object-cover group-hover:scale-105 transition-transform duration-300"
                       />
-                      <span className="absolute top-2 left-2 text-[10px] font-mono font-semibold bg-black/70 text-white px-2 py-0.5 rounded backdrop-blur-xs">
+                      <span className="absolute top-2 left-2 text-[10px] font-semibold bg-black/70 text-white px-2 py-0.5 rounded backdrop-blur-xs">
                         {crop.grade}
                       </span>
                     </div>
@@ -432,11 +432,11 @@ export default function Home() {
                     <div className="mt-3 pt-2.5 border-t border-border space-y-1.5 text-xs">
                       <div className="flex justify-between">
                         <span className="text-neutral-500 dark:text-[#9ea8a0]">{t('market_prev.lot')}</span>
-                        <span className="font-mono font-bold text-foreground">{crop.lot}</span>
+                        <span className="font-bold text-foreground">{crop.lot}</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-neutral-500 dark:text-[#9ea8a0]">{t('market_prev.price')}</span>
-                        <span className="font-mono font-bold text-forest-900 dark:text-[#8FBF2E]">{crop.price}</span>
+                        <span className="font-bold text-forest-900 dark:text-[#8FBF2E]">{crop.price}</span>
                       </div>
                       <div className="flex justify-between text-[11px] text-neutral-500 pt-0.5">
                         <span className="flex items-center gap-1">
@@ -478,7 +478,7 @@ export default function Home() {
             <Reveal>
               <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                  <span className="text-xs font-mono font-bold tracking-widest uppercase text-forest-900 dark:text-[#8FBF2E]">
+                  <span className="text-xs font-bold tracking-widest uppercase text-forest-900 dark:text-[#8FBF2E]">
                     Live marketplace
                   </span>
                   <h3 className="mt-1 font-heading text-xl font-extrabold text-neutral-950 dark:text-[#f4f5f1]">
@@ -559,15 +559,15 @@ export default function Home() {
                           <div className="mt-3 space-y-1.5 border-t border-border pt-2.5 text-xs">
                             <div className="flex justify-between gap-2">
                               <span className="text-neutral-500 dark:text-[#9ea8a0]">Available lot</span>
-                              <span className="font-mono font-bold text-foreground">{product.quantity.toLocaleString()} {product.unit}</span>
+                              <span className="font-bold text-foreground">{product.quantity.toLocaleString()} {product.unit}</span>
                             </div>
                             <div className="flex justify-between gap-2">
                               <span className="text-neutral-500 dark:text-[#9ea8a0]">Minimum order</span>
-                              <span className="font-mono font-bold text-foreground">{product.min_order_quantity.toLocaleString()} {product.unit}</span>
+                              <span className="font-bold text-foreground">{product.min_order_quantity.toLocaleString()} {product.unit}</span>
                             </div>
                             <div className="flex justify-between gap-2">
                               <span className="text-neutral-500 dark:text-[#9ea8a0]">Current offer</span>
-                              <span className="font-mono font-bold text-forest-900 dark:text-[#8FBF2E]">
+                              <span className="font-bold text-forest-900 dark:text-[#8FBF2E]">
                                 ₹{product.price_per_unit.toLocaleString('en-IN')} / {product.unit}
                               </span>
                             </div>
@@ -609,7 +609,7 @@ export default function Home() {
           
           <Reveal>
             <div className="text-center max-w-2xl mx-auto mb-12">
-              <span className="text-xs font-mono font-bold tracking-widest uppercase text-forest-900 dark:text-[#8FBF2E]">
+              <span className="text-xs font-bold tracking-widest uppercase text-forest-900 dark:text-[#8FBF2E]">
                 {t('how.tag')}
               </span>
               <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-neutral-950 dark:text-[#f4f5f1] mt-1">
@@ -626,7 +626,7 @@ export default function Home() {
             <StaggerItem>
               <MotionCard className="p-5 rounded-custom bg-[#fafaf8] dark:bg-[#1e2a21]/50 border border-border flex flex-col justify-between h-full">
                 <div>
-                  <div className="w-8 h-8 rounded-full bg-forest-900 text-white font-mono font-bold text-xs flex items-center justify-center mb-3.5 shadow-xs">
+                  <div className="w-8 h-8 rounded-full bg-forest-900 text-white font-bold text-xs flex items-center justify-center mb-3.5 shadow-xs">
                     01
                   </div>
                   <h3 className="font-heading font-bold text-base text-foreground mb-1.5">
@@ -646,7 +646,7 @@ export default function Home() {
             <StaggerItem>
               <MotionCard className="p-5 rounded-custom bg-[#fafaf8] dark:bg-[#1e2a21]/50 border border-border flex flex-col justify-between h-full">
                 <div>
-                  <div className="w-8 h-8 rounded-full bg-forest-900 text-white font-mono font-bold text-xs flex items-center justify-center mb-3.5 shadow-xs">
+                  <div className="w-8 h-8 rounded-full bg-forest-900 text-white font-bold text-xs flex items-center justify-center mb-3.5 shadow-xs">
                     02
                   </div>
                   <h3 className="font-heading font-bold text-base text-foreground mb-1.5">
@@ -666,7 +666,7 @@ export default function Home() {
             <StaggerItem>
               <MotionCard className="p-5 rounded-custom bg-[#fafaf8] dark:bg-[#1e2a21]/50 border border-border flex flex-col justify-between h-full">
                 <div>
-                  <div className="w-8 h-8 rounded-full bg-forest-900 text-white font-mono font-bold text-xs flex items-center justify-center mb-3.5 shadow-xs">
+                  <div className="w-8 h-8 rounded-full bg-forest-900 text-white font-bold text-xs flex items-center justify-center mb-3.5 shadow-xs">
                     03
                   </div>
                   <h3 className="font-heading font-bold text-base text-foreground mb-1.5">
@@ -686,7 +686,7 @@ export default function Home() {
             <StaggerItem>
               <MotionCard className="p-5 rounded-custom bg-[#fafaf8] dark:bg-[#1e2a21]/50 border border-border flex flex-col justify-between h-full">
                 <div>
-                  <div className="w-8 h-8 rounded-full bg-forest-900 text-white font-mono font-bold text-xs flex items-center justify-center mb-3.5 shadow-xs">
+                  <div className="w-8 h-8 rounded-full bg-forest-900 text-white font-bold text-xs flex items-center justify-center mb-3.5 shadow-xs">
                     04
                   </div>
                   <h3 className="font-heading font-bold text-base text-foreground mb-1.5">
@@ -715,7 +715,7 @@ export default function Home() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             
             <Reveal className="lg:col-span-6 space-y-4">
-              <span className="text-xs font-mono font-bold tracking-widest uppercase text-forest-900 dark:text-[#8FBF2E]">
+              <span className="text-xs font-bold tracking-widest uppercase text-forest-900 dark:text-[#8FBF2E]">
                 {t('calc.tag')}
               </span>
               <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-neutral-950 dark:text-[#f4f5f1]">
@@ -752,7 +752,7 @@ export default function Home() {
               <div className="bg-white dark:bg-[#111713] rounded-custom border border-border shadow-md overflow-hidden p-5 sm:p-6 space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-border">
                   <span className="font-bold text-foreground text-sm">{t('calc.title')}</span>
-                  <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                     15.0% Illustrative Savings
                   </span>
                 </div>
@@ -760,7 +760,7 @@ export default function Home() {
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs text-neutral-500 dark:text-[#9ea8a0]">
                     <span>Allocation Split</span>
-                    <span className="font-mono font-semibold text-foreground">500 kg + 300 kg = 800 kg</span>
+                    <span className="font-semibold text-foreground">500 kg + 300 kg = 800 kg</span>
                   </div>
                   <div className="h-2.5 w-full rounded-full bg-neutral-200 dark:bg-card-hover overflow-hidden flex">
                     <div style={{ width: '62.5%' }} className="h-full bg-forest-900 dark:bg-[#8FBF2E]" title="Producer A (62.5%)" />
@@ -771,13 +771,13 @@ export default function Home() {
                 <div className="grid grid-cols-2 gap-3 text-xs pt-1">
                   <div className="p-3 rounded-custom bg-neutral-50 dark:bg-[#1e2a21]/50 border border-border">
                     <span className="text-neutral-500 dark:text-[#9ea8a0] text-[11px] block">Producer A</span>
-                    <span className="font-mono font-bold text-foreground text-sm">500 kg × ₹25</span>
-                    <span className="font-mono font-semibold text-forest-900 dark:text-[#8FBF2E] block mt-0.5">₹12,500</span>
+                    <span className="font-bold text-foreground text-sm">500 kg × ₹25</span>
+                    <span className="font-semibold text-forest-900 dark:text-[#8FBF2E] block mt-0.5">₹12,500</span>
                   </div>
                   <div className="p-3 rounded-custom bg-neutral-50 dark:bg-[#1e2a21]/50 border border-border">
                     <span className="text-neutral-500 dark:text-[#9ea8a0] text-[11px] block">Producer B</span>
-                    <span className="font-mono font-bold text-foreground text-sm">300 kg × ₹22</span>
-                    <span className="font-mono font-semibold text-forest-900 dark:text-[#8FBF2E] block mt-0.5">₹6,600</span>
+                    <span className="font-bold text-foreground text-sm">300 kg × ₹22</span>
+                    <span className="font-semibold text-forest-900 dark:text-[#8FBF2E] block mt-0.5">₹6,600</span>
                   </div>
                 </div>
 
@@ -805,7 +805,7 @@ export default function Home() {
                   )}
                 </div>
 
-                <div className="text-center text-[10px] text-neutral-400 font-mono">
+                <div className="text-center text-[10px] text-neutral-400">
                   Direct Farmgate Fulfillment Model
                 </div>
               </div>
@@ -824,7 +824,7 @@ export default function Home() {
           
           <Reveal>
             <div className="max-w-3xl mb-12">
-              <span className="text-xs font-mono font-bold tracking-widest uppercase text-forest-900 dark:text-[#8FBF2E]">
+              <span className="text-xs font-bold tracking-widest uppercase text-forest-900 dark:text-[#8FBF2E]">
                 {t('farmers.tag')}
               </span>
               <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-neutral-950 dark:text-[#f4f5f1] mt-1">
@@ -840,7 +840,7 @@ export default function Home() {
             {/* F1 */}
             <StaggerItem>
               <MotionCard className="p-4.5 rounded-custom bg-card-bg border border-border space-y-2 h-full">
-                <span className="text-xs font-mono font-bold text-forest-900 dark:text-[#8FBF2E]">01</span>
+                <span className="text-xs font-bold text-forest-900 dark:text-[#8FBF2E]">01</span>
                 <h4 className="font-heading font-bold text-sm text-foreground">{t('farmers.f1_title')}</h4>
                 <p className="text-xs text-neutral-600 dark:text-[#9ea8a0] leading-relaxed">{t('farmers.f1_desc')}</p>
               </MotionCard>
@@ -849,7 +849,7 @@ export default function Home() {
             {/* F2 */}
             <StaggerItem>
               <MotionCard className="p-4.5 rounded-custom bg-card-bg border border-border space-y-2 h-full">
-                <span className="text-xs font-mono font-bold text-forest-900 dark:text-[#8FBF2E]">02</span>
+                <span className="text-xs font-bold text-forest-900 dark:text-[#8FBF2E]">02</span>
                 <h4 className="font-heading font-bold text-sm text-foreground">{t('farmers.f2_title')}</h4>
                 <p className="text-xs text-neutral-600 dark:text-[#9ea8a0] leading-relaxed">{t('farmers.f2_desc')}</p>
               </MotionCard>
@@ -858,7 +858,7 @@ export default function Home() {
             {/* F3 */}
             <StaggerItem>
               <MotionCard className="p-4.5 rounded-custom bg-card-bg border border-border space-y-2 h-full">
-                <span className="text-xs font-mono font-bold text-forest-900 dark:text-[#8FBF2E]">03</span>
+                <span className="text-xs font-bold text-forest-900 dark:text-[#8FBF2E]">03</span>
                 <h4 className="font-heading font-bold text-sm text-foreground">{t('farmers.f3_title')}</h4>
                 <p className="text-xs text-neutral-600 dark:text-[#9ea8a0] leading-relaxed">{t('farmers.f3_desc')}</p>
               </MotionCard>
@@ -867,7 +867,7 @@ export default function Home() {
             {/* F4 */}
             <StaggerItem>
               <MotionCard className="p-4.5 rounded-custom bg-card-bg border border-border space-y-2 h-full">
-                <span className="text-xs font-mono font-bold text-forest-900 dark:text-[#8FBF2E]">04</span>
+                <span className="text-xs font-bold text-forest-900 dark:text-[#8FBF2E]">04</span>
                 <h4 className="font-heading font-bold text-sm text-foreground">{t('farmers.f4_title')}</h4>
                 <p className="text-xs text-neutral-600 dark:text-[#9ea8a0] leading-relaxed">{t('farmers.f4_desc')}</p>
               </MotionCard>
@@ -876,7 +876,7 @@ export default function Home() {
             {/* F5 */}
             <StaggerItem>
               <MotionCard className="p-4.5 rounded-custom bg-card-bg border border-border space-y-2 h-full">
-                <span className="text-xs font-mono font-bold text-forest-900 dark:text-[#8FBF2E]">05</span>
+                <span className="text-xs font-bold text-forest-900 dark:text-[#8FBF2E]">05</span>
                 <h4 className="font-heading font-bold text-sm text-foreground">{t('farmers.f5_title')}</h4>
                 <p className="text-xs text-neutral-600 dark:text-[#9ea8a0] leading-relaxed">{t('farmers.f5_desc')}</p>
               </MotionCard>
@@ -906,7 +906,7 @@ export default function Home() {
           <Reveal>
             <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
               <div>
-                <span className="text-xs font-mono font-bold tracking-wider uppercase text-forest-900 dark:text-[#8FBF2E]">
+                <span className="text-xs font-bold tracking-wider uppercase text-forest-900 dark:text-[#8FBF2E]">
                   {t('compare.tag')}
                 </span>
                 <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-neutral-950 dark:text-[#f4f5f1] mt-1">
@@ -928,7 +928,7 @@ export default function Home() {
                     <XCircle className="w-5 h-5 text-red-500" />
                     <h3 className="font-heading font-bold text-base text-foreground">{t('compare.mandi_title')}</h3>
                   </div>
-                  <span className="text-[10px] font-mono font-semibold text-red-600 bg-red-50 dark:bg-red-950/40 px-2 py-0.5 rounded border border-red-200 dark:border-red-900">
+                  <span className="text-[10px] font-semibold text-red-600 bg-red-50 dark:bg-red-950/40 px-2 py-0.5 rounded border border-red-200 dark:border-red-900">
                     {t('compare.mandi_badge')}
                   </span>
                 </div>
@@ -958,7 +958,7 @@ export default function Home() {
                     <CheckCheck className="w-5 h-5 text-forest-900 dark:text-[#8FBF2E]" />
                     <h3 className="font-heading font-bold text-base text-foreground">{t('compare.agri_title')}</h3>
                   </div>
-                  <span className="text-[10px] font-mono font-semibold text-forest-900 dark:text-[#8FBF2E] bg-emerald-50 dark:bg-[#1e2a21] px-2 py-0.5 rounded border border-emerald-200 dark:border-[#233027]">
+                  <span className="text-[10px] font-semibold text-forest-900 dark:text-[#8FBF2E] bg-emerald-50 dark:bg-[#1e2a21] px-2 py-0.5 rounded border border-emerald-200 dark:border-[#233027]">
                     {t('compare.agri_badge')}
                   </span>
                 </div>
@@ -992,7 +992,7 @@ export default function Home() {
           
           <Reveal>
             <div className="max-w-3xl mb-12">
-              <span className="text-xs font-mono font-bold tracking-widest uppercase text-forest-900 dark:text-[#8FBF2E]">
+              <span className="text-xs font-bold tracking-widest uppercase text-forest-900 dark:text-[#8FBF2E]">
                 {t('about.tag')}
               </span>
               <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-neutral-950 dark:text-[#f4f5f1] mt-1">
@@ -1043,7 +1043,7 @@ export default function Home() {
       <section className="py-14 bg-forest-950 text-white relative overflow-hidden border-b border-emerald-900/60" id="cta">
         <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 space-y-5">
           <Reveal>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded text-xs font-mono font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
               <span>{t('cta.tag')}</span>
             </div>
 
@@ -1051,7 +1051,7 @@ export default function Home() {
               {t('cta.title')}
             </h2>
 
-            <p className="text-xs sm:text-sm text-neutral-300 max-w-xl mx-auto leading-relaxed mt-2">
+            <p className="text-xs sm:text-sm text-neutral-300 dark:text-neutral-700 max-w-xl mx-auto leading-relaxed mt-2">
               {t('cta.desc')}
             </p>
 
@@ -1072,7 +1072,7 @@ export default function Home() {
               </Link>
             </div>
 
-            <div className="pt-4 flex flex-wrap items-center justify-center gap-4 text-xs text-emerald-400/80 font-mono">
+            <div className="pt-4 flex flex-wrap items-center justify-center gap-4 text-xs text-emerald-200">
               <span>✓ {t('cta.p1')}</span>
               <span>•</span>
               <span>✓ {t('cta.p2')}</span>

@@ -17,7 +17,7 @@ export const Input: React.FC<InputProps> = ({ label, error, helperText, classNam
       )}
       <input
         className={cn(
-          'w-full px-3.5 py-2.5 text-sm border border-border rounded-custom focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary bg-card-bg text-foreground placeholder:text-muted-foreground/60 transition-all duration-150 disabled:bg-neutral-100 dark:disabled:bg-card-bg disabled:text-muted-foreground disabled:cursor-not-allowed',
+          'w-full px-3.5 py-2.5 text-sm border border-border rounded-custom focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary bg-card-bg text-foreground placeholder:text-muted-foreground transition-all duration-150 disabled:bg-neutral-100 dark:disabled:bg-card-bg disabled:text-muted-foreground disabled:cursor-not-allowed',
           error && 'border-danger focus:ring-danger focus:border-danger',
           className
         )}
@@ -43,7 +43,7 @@ export const Textarea: React.FC<React.TextareaHTMLAttributes<HTMLTextAreaElement
       )}
       <textarea
         className={cn(
-          'w-full px-3.5 py-2.5 text-sm border border-border rounded-custom focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary bg-card-bg text-foreground placeholder:text-muted-foreground/60 transition-all duration-150 resize-none disabled:bg-neutral-100 dark:disabled:bg-card-bg disabled:text-muted-foreground disabled:cursor-not-allowed',
+          'w-full px-3.5 py-2.5 text-sm border border-border rounded-custom focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary bg-card-bg text-foreground placeholder:text-muted-foreground transition-all duration-150 resize-none disabled:bg-neutral-100 dark:disabled:bg-card-bg disabled:text-muted-foreground disabled:cursor-not-allowed',
           error && 'border-danger focus:ring-danger focus:border-danger',
           className
         )}

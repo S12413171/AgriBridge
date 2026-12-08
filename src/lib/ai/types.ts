@@ -12,6 +12,7 @@ export type AssistantQueryKind =
   | 'live_platform'
   | 'combined'
   | 'image_interpretation'
+  | 'market_prices'
   | 'unsupported'
 
 export type AssistantRole = 'anonymous' | 'buyer' | 'farmer' | 'admin'

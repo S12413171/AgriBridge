@@ -28,6 +28,18 @@ test('Marathi translations do not duplicate their English source value', () => {
   assert.deepEqual(copiedEnglish, [])
 })
 
+test('localization is React-driven and does not mutate rendered DOM globally', async () => {
+  assert.match(source, /const t = \(key: string\): string =>/)
+  assert.doesNotMatch(source, /MutationObserver|TreeWalker|textContent\s*=|setAttribute\(/)
+  const component = await readFile(new URL('../src/components/marketplace/market-insights.tsx', import.meta.url), 'utf8')
+  const harvest = await readFile(new URL('../src/components/marketplace/harvest-estimator.tsx', import.meta.url), 'utf8')
+  const demand = await readFile(new URL('../src/components/marketplace/demand-intelligence.tsx', import.meta.url), 'utf8')
+  for (const ui of [component, harvest, demand]) {
+    assert.match(ui, /useLanguage\(\)/)
+    assert.match(ui, /\bt\(/)
+  }
+})
+
 test('Audit reports remaining hardcoded JSX text candidates', async () => {
   const root = path.resolve(fileURLToPath(new URL('../src', import.meta.url)))
   const files = []

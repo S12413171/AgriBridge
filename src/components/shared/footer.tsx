@@ -28,7 +28,7 @@ export const Footer: React.FC = () => {
 
   return (
     <footer
-      className="relative bg-[#050b07] dark:bg-[#030704] text-neutral-400 text-xs border-t border-[#14261b] dark:border-[#0e1d14] mt-auto overflow-hidden"
+      className="relative bg-[#050b07] dark:bg-[#030704] text-neutral-300 dark:text-neutral-600 text-xs border-t border-[#14261b] dark:border-[#0e1d14] mt-auto overflow-hidden"
       id="site-footer"
     >
       {/* Restrained Ambient Visual Accents */}
@@ -66,7 +66,7 @@ export const Footer: React.FC = () => {
             {/* Left Narrative */}
             <div className="max-w-2xl space-y-4">
               <Reveal delay={0.05} y={16}>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-semibold bg-emerald-950/60 text-emerald-400 border border-emerald-800/40">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-950/60 text-emerald-400 border border-emerald-800/40">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   <span>{t('footer.infrastructure')}</span>
                 </div>
@@ -80,7 +80,7 @@ export const Footer: React.FC = () => {
               </Reveal>
 
               <Reveal delay={0.16} y={16}>
-                <p className="text-sm sm:text-base text-neutral-400 max-w-xl font-sans leading-relaxed">
+                <p className="text-sm sm:text-base text-neutral-300 dark:text-neutral-600 max-w-xl font-sans leading-relaxed">
                   {t('footer.substatement')}
                 </p>
               </Reveal>
@@ -123,7 +123,7 @@ export const Footer: React.FC = () => {
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 <span>{t('footer.nav_marketplace')}</span>
               </h3>
-              <ul className="space-y-2.5 text-xs text-neutral-400">
+              <ul className="space-y-2.5 text-xs text-neutral-300 dark:text-neutral-600">
                 <li>
                   <Link href="/marketplace" className="hover:text-white transition">
                     {t('footer.market_link')}
@@ -148,7 +148,7 @@ export const Footer: React.FC = () => {
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 <span>{t('footer.nav_farmers')}</span>
               </h3>
-              <ul className="space-y-2.5 text-xs text-neutral-400">
+              <ul className="space-y-2.5 text-xs text-neutral-300 dark:text-neutral-600">
                 <li>
                   <Link href="/farmer/dashboard" className="hover:text-white transition">
                     {t('footer.farmer_portal')}
@@ -173,7 +173,7 @@ export const Footer: React.FC = () => {
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 <span>{t('footer.platform')}</span>
               </h3>
-              <ul className="space-y-2.5 text-xs text-neutral-400">
+              <ul className="space-y-2.5 text-xs text-neutral-300 dark:text-neutral-600">
                 <li>
                   <Link href="/#how-it-works" className="hover:text-white transition">
                     {t('footer.nav_how_it_works')}
@@ -198,7 +198,7 @@ export const Footer: React.FC = () => {
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 <span>{t('footer.standards')}</span>
               </h3>
-              <ul className="space-y-2.5 text-xs text-neutral-400">
+              <ul className="space-y-2.5 text-xs text-neutral-300 dark:text-neutral-600">
                 <li>{t('footer.agmark')}</li>
                 <li>{t('footer.enam')}</li>
                 <li>{t('footer.routing')}</li>
@@ -214,11 +214,11 @@ export const Footer: React.FC = () => {
               <div className="p-3 rounded-custom bg-[#09150d] border border-[#14261b] space-y-1.5 text-[11px]">
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="font-mono text-neutral-200 font-medium">
+                  <span className="text-neutral-200 font-medium">
                     {t('footer.operational')}
                   </span>
                 </div>
-                <p className="text-[10px] text-neutral-400 font-mono">
+                <p className="text-[10px] text-neutral-300 dark:text-neutral-600">
                   {t('footer.fallback')}
                 </p>
               </div>
@@ -229,7 +229,7 @@ export const Footer: React.FC = () => {
         {/* ===================================================================== */}
         {/* 3. BOTTOM BAR (COPYRIGHT, LANGUAGE, THEME, BACK TO TOP) */}
         {/* ===================================================================== */}
-        <div className="py-8 flex flex-col sm:flex-row items-center justify-between gap-5 text-xs text-neutral-400">
+        <div className="py-8 flex flex-col sm:flex-row items-center justify-between gap-5 text-xs text-neutral-300 dark:text-neutral-600">
           <div className="flex items-center gap-2 text-center sm:text-left">
             <span>{t('footer.rights')}</span>
           </div>
@@ -238,7 +238,7 @@ export const Footer: React.FC = () => {
             {/* Language Switch */}
             <button
               onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-custom border border-[#1d3525] bg-[#09150d] text-neutral-300 hover:text-white transition text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-custom border border-[#1d3525] bg-[#09150d] text-neutral-300 dark:text-neutral-600 hover:text-white transition text-xs font-medium cursor-pointer"
               title={language === 'en' ? 'Switch to हिन्दी' : 'Switch to English'}
               aria-label="Toggle language"
             >
@@ -249,7 +249,7 @@ export const Footer: React.FC = () => {
             {/* Theme Toggle */}
             <button
               onClick={toggleTheme}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-custom border border-[#1d3525] bg-[#09150d] text-neutral-300 hover:text-white transition text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-custom border border-[#1d3525] bg-[#09150d] text-neutral-300 dark:text-neutral-600 hover:text-white transition text-xs font-medium cursor-pointer"
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               aria-label="Toggle color theme"
             >
@@ -269,7 +269,7 @@ export const Footer: React.FC = () => {
             {/* Back to Top */}
             <button
               onClick={scrollToTop}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-custom border border-[#1d3525] bg-[#09150d] text-neutral-300 hover:text-white hover:-translate-y-0.5 active:scale-95 transition-all text-xs font-medium cursor-pointer group"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-custom border border-[#1d3525] bg-[#09150d] text-neutral-300 dark:text-neutral-600 hover:text-white hover:-translate-y-0.5 active:scale-95 transition-all text-xs font-medium cursor-pointer group"
               aria-label="Back to top"
             >
               <span>{t('footer.back_to_top')}</span>

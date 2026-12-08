@@ -194,7 +194,7 @@ export default function FarmerOrdersPage() {
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
               {t('farmer.orders.stat_total')}
             </span>
-            <p className="text-2xl font-bold font-mono text-foreground mt-1">
+            <p className="text-2xl font-bold text-foreground mt-1">
               {stats.total}
             </p>
             <span className="text-[10px] text-muted-foreground block mt-0.5">
@@ -208,7 +208,7 @@ export default function FarmerOrdersPage() {
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
               {t('farmer.orders.stat_pending')}
             </span>
-            <p className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1">
+            <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
               {stats.pending}
             </p>
             <span className="text-[10px] text-muted-foreground block mt-0.5">
@@ -222,7 +222,7 @@ export default function FarmerOrdersPage() {
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
               {t('farmer.orders.stat_progress')}
             </span>
-            <p className="text-2xl font-bold font-mono text-primary dark:text-[#8FBF2E] mt-1">
+            <p className="text-2xl font-bold text-primary dark:text-[#8FBF2E] mt-1">
               {stats.inProgress}
             </p>
             <span className="text-[10px] text-muted-foreground block mt-0.5">
@@ -236,7 +236,7 @@ export default function FarmerOrdersPage() {
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
               {t('farmer.orders.stat_completed')}
             </span>
-            <p className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
+            <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
               {stats.completed}
             </p>
             <span className="text-[10px] text-muted-foreground block mt-0.5">

@@ -251,7 +251,7 @@ export default function FarmerDashboardPage() {
               <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 {t('farmer.dashboard.kpi_revenue')}
               </CardDescription>
-              <CardTitle className="text-2xl font-bold font-mono text-foreground mt-0.5">
+              <CardTitle className="text-2xl font-bold text-foreground mt-0.5">
                 ₹{metrics.realizedEarnings.toLocaleString()}
               </CardTitle>
             </CardHeader>
@@ -271,7 +271,7 @@ export default function FarmerDashboardPage() {
               <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 {t('farmer.dashboard.kpi_allocations')}
               </CardDescription>
-              <CardTitle className="text-2xl font-bold font-mono text-foreground mt-0.5">
+              <CardTitle className="text-2xl font-bold text-foreground mt-0.5">
                 {metrics.activeAllocationsCount}
               </CardTitle>
             </CardHeader>
@@ -291,7 +291,7 @@ export default function FarmerDashboardPage() {
               <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 {t('farmer.dashboard.kpi_available_stock')}
               </CardDescription>
-              <CardTitle className="text-2xl font-bold font-mono text-foreground mt-0.5">
+              <CardTitle className="text-2xl font-bold text-foreground mt-0.5">
                 {Object.keys(metrics.availableStockByUnit).length === 0
                   ? '0'
                   : Object.entries(metrics.availableStockByUnit)
@@ -315,7 +315,7 @@ export default function FarmerDashboardPage() {
               <CardDescription className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 {t('farmer.dashboard.kpi_active_lots')}
               </CardDescription>
-              <CardTitle className="text-2xl font-bold font-mono text-foreground mt-0.5">
+              <CardTitle className="text-2xl font-bold text-foreground mt-0.5">
                 {metrics.activeLotsCount}
               </CardTitle>
             </CardHeader>
