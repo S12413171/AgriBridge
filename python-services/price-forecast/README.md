@@ -18,6 +18,12 @@ $env:PRICE_FORECAST_MODEL_DIR = 'D:\AgriBridge\AgriBridge\models\price-forecast'
 
 Keep the generated token in the trusted server environment. Do not put it in browser code, source control, or logs. The service validates artifact SHA256 and model metadata during startup. `GET /health` is public and reports readiness without paths or secrets. `/capabilities`, `/forecast`, and `/readiness` require `Authorization: Bearer <PRICE_FORECAST_SERVICE_TOKEN>`.
 
+## Local historical-research demonstration
+
+The Next.js historical proxy accepts `HISTORICAL_RESEARCH_LOCAL_DEMO=true` only while `NODE_ENV=development`. The repository's `npm run dev` binds Next.js to `127.0.0.1`; keep the Python service on `127.0.0.1` as shown above. Do not expose either service through a LAN bind, reverse proxy, tunnel, or port forward. This is a local development demonstration gate, not evidence of dataset redistribution rights or source-unit verification.
+
+Set the flag and the same service token in the Next.js server environment (for example, in the developer's ignored `.env.local` or the PowerShell process that starts Next.js). The flag does not enable historical access in production. `HISTORICAL_RESEARCH_PUBLIC_ACCESS` remains a separate setting with its existing public authorization requirements. Browser-controlled headers and query parameters are not used to establish local access. Service-token authentication remains mandatory between Next.js and Python.
+
 ## API behavior
 
 - Supported identity: historical V2 market series in the Maharashtra historical artifact, and only Tomato, Onion, and Potato.
@@ -84,8 +90,12 @@ Send this to `POST /readiness` with `Authorization: Bearer <PRICE_FORECAST_SERVI
 - `PRICE_FORECAST_MAX_STALENESS_DAYS` — provisional current observation age bound, default `3`, allowed `0..14`.
 - `PRICE_FORECAST_PERSISTENCE_MIN_DAYS` — provisional distinct reporting-day minimum, default `1`, allowed `1..30`.
 - `PRICE_FORECAST_EXPERIMENTAL_MIN_DAYS` — provisional distinct reporting-day minimum, default `21`, allowed `7..90`.
+- `HISTORICAL_RESEARCH_LOCAL_DEMO` — set to `true` only for local Next.js development bound to loopback; ignored unless `NODE_ENV=development`.
+- `HISTORICAL_RESEARCH_PUBLIC_ACCESS` — existing public-display authorization gate; do not enable without the required authorization.
 
 These are conservative operational gates, not scientifically validated thresholds. The default experimental threshold plus the current unit guard blocks today's single-report live series from ML inference.
+
+The local historical graph uses recorded modal prices from the external V2 parquet only. It does not derive or fill missing minimum/maximum prices. Its unit remains unverified. Historical XGBoost inference is replay-only, uses the selected origin and earlier rows, and must not be presented as a current forecast. Current persistence behavior remains unchanged.
 
 ## Local tests
 

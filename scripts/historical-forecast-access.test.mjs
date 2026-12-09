@@ -29,8 +29,8 @@ async function withEnv(values, callback) {
   }
 }
 
-function optionsRequest() {
-  return new NextRequest('http://localhost/api/market-prices/forecast?commodity=Tomato&district=Pune&market_key=pune')
+function optionsRequest(district = 'Pune', marketKey = 'pune') {
+  return new NextRequest(`http://localhost/api/market-prices/forecast?commodity=Tomato&district=${encodeURIComponent(district)}&market_key=${encodeURIComponent(marketKey)}`)
 }
 
 function postRequest(body) {
@@ -62,7 +62,7 @@ test('replay-options access is gated before cached or upstream responses can be 
       upstreamCalls += 1
       return Response.json({ dates: ['2026-12-01'] })
     }, async () => {
-      const allowed = await GET(optionsRequest())
+      const allowed = await GET(optionsRequest('Local Demo District', 'local-demo-market'))
       assert.equal(allowed.status, 200)
       assert.deepEqual((await allowed.json()).dates, ['2026-12-01'])
 
@@ -96,6 +96,32 @@ test('historical replay POST is rejected before the research service is called',
       assert.deepEqual(await response.json(), { error: 'historical_research_restricted' })
       assert.equal(response.headers.get('Cache-Control'), 'no-store')
       assert.equal(upstreamCalls, 0)
+    })
+  })
+})
+
+test('local replay access is enabled only in development and production cannot reuse an options cache', async () => {
+  await withEnv({
+    NODE_ENV: 'development',
+    HISTORICAL_RESEARCH_PUBLIC_ACCESS: '',
+    HISTORICAL_RESEARCH_LOCAL_DEMO: 'true',
+    PRICE_FORECAST_SERVICE_URL: 'http://127.0.0.1:8004',
+    PRICE_FORECAST_SERVICE_TOKEN: token,
+  }, async () => {
+    let upstreamCalls = 0
+    await withFetch(async () => {
+      upstreamCalls += 1
+      return Response.json({ dates: ['2025-01-02'] })
+    }, async () => {
+      const allowed = await GET(optionsRequest())
+      assert.equal(allowed.status, 200)
+      assert.deepEqual((await allowed.json()).dates, ['2025-01-02'])
+
+      process.env.NODE_ENV = 'production'
+      const blocked = await GET(optionsRequest('Local Demo District', 'local-demo-market'))
+      assert.equal(blocked.status, 403)
+      assert.equal(blocked.headers.get('Cache-Control'), 'no-store')
+      assert.equal(upstreamCalls, 1)
     })
   })
 })
@@ -166,6 +192,8 @@ test('restricted UI state disables replay controls, avoids permanent retries and
   assert.match(ui, /replayState === 'error' && replay && !researchAccessRestricted/)
   assert.match(ui, /replaySeriesState === 'error' && !researchAccessRestricted/)
   assert.match(ui, /research_restricted_description/)
+  assert.match(ui, /targetActual: targetRow\?\.modal_price \?\? null/)
+  assert.match(ui, /type="number"[\s\S]*dataKey="timestamp"/)
   assert.match(translations, /'insights\.price\.research_restricted_description':\s*\{ en:/)
   assert.match(translations, /'insights\.price\.current_ml_restricted':\s*\{ en:[^\n]*hi:[^\n]*mr:/)
   assert.match(service, /@app\.get\("\/replay-options", dependencies=\[Depends\(require_service_token\)\]\)/)

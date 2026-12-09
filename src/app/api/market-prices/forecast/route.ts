@@ -3,11 +3,12 @@ import { z } from 'zod'
 import { acquireForecastSlot, checkPublicRateLimit } from '@/lib/market-prices/public-access'
 import {
   historicalResearchRestrictedResponse,
-  isPublicHistoricalResearchEnabled,
+  isHistoricalResearchAccessEnabled,
 } from '@/lib/market-prices/historical-research-access'
 import { createPublicDataClient } from '@/lib/supabase/public-server'
 
 export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 const schema = z.object({
   mode: z.enum(['current', 'historical_replay']).default('current'),
   commodity: z.enum(['Tomato', 'Onion', 'Potato']),
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof RangeError) return NextResponse.json({ error: 'Request is too large.' }, { status: 413 })
     return NextResponse.json({ error: 'A valid JSON request is required.' }, { status: 400 })
   }
-  if (jsonSafe(raw) && raw.mode === 'historical_replay' && !isPublicHistoricalResearchEnabled()) {
+  if (jsonSafe(raw) && raw.mode === 'historical_replay' && !isHistoricalResearchAccessEnabled()) {
     return historicalResearchRestrictedResponse()
   }
   const limited = checkPublicRateLimit(request, 'forecast')
@@ -138,7 +139,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!isPublicHistoricalResearchEnabled()) return historicalResearchRestrictedResponse()
+  if (!isHistoricalResearchAccessEnabled()) return historicalResearchRestrictedResponse()
   const limited = checkPublicRateLimit(request, 'replay-options')
   if (limited) return limited
   const params = request.nextUrl.searchParams

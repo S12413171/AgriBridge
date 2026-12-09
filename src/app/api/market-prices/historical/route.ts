@@ -3,10 +3,11 @@ import { z } from 'zod'
 import { checkPublicRateLimit } from '@/lib/market-prices/public-access'
 import {
   historicalResearchRestrictedResponse,
-  isPublicHistoricalResearchEnabled,
+  isHistoricalResearchAccessEnabled,
 } from '@/lib/market-prices/historical-research-access'
 
 export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 
 const supportedCommodities = ['Tomato', 'Onion', 'Potato']
 const safeServiceErrors = new Set([
@@ -27,7 +28,7 @@ const querySchema = z.object({
 }).strict()
 
 export async function GET(request: NextRequest) {
-  if (!isPublicHistoricalResearchEnabled()) return historicalResearchRestrictedResponse()
+  if (!isHistoricalResearchAccessEnabled()) return historicalResearchRestrictedResponse()
   const limited = checkPublicRateLimit(request, 'read')
   if (limited) return limited
   const entries = [...request.nextUrl.searchParams.entries()]

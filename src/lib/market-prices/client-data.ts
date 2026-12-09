@@ -98,7 +98,7 @@ export function historicalUnavailableMessage(status: number, error: unknown) {
     : ''
   if (status === 401) return 'Historical research service authentication failed. Please contact the service administrator.'
   if (status === 403) return code === 'historical_research_restricted' || code.includes('authorization') || code.includes('disabled')
-    ? 'Historical research is restricted until public-display authorization is confirmed.'
+    ? 'Historical research is restricted to local loopback development unless public access is separately authorized.'
     : 'The historical research service denied access.'
   if (status === 422) {
     if (code === 'unsupported_commodity') return 'Historical research is not available for this commodity.'

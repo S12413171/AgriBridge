@@ -122,6 +122,12 @@ export function MarketPriceIntelligence() {
   const [researchHistory, setResearchHistory] = useState<MarketObservation[]>([])
   const [researchHistoryState, setResearchHistoryState] = useState<'loading' | 'ready' | 'empty' | 'error'>('loading')
   const [researchHistoryError, setResearchHistoryError] = useState('')
+  const [researchSeries, setResearchSeries] = useState<ReplaySeries[]>([])
+  const [researchSeriesCommodity, setResearchSeriesCommodity] = useState('')
+  const [researchSeriesState, setResearchSeriesState] = useState<'loading' | 'ready' | 'empty' | 'error'>('loading')
+  const [researchSeriesError, setResearchSeriesError] = useState('')
+  const [researchDistrict, setResearchDistrict] = useState('')
+  const [researchMarketKey, setResearchMarketKey] = useState('')
   const [historyRange, setHistoryRange] = useState<'7' | '30' | '90' | '365'>('365')
   const [replaySeriesState, setReplaySeriesState] = useState<'loading' | 'ready' | 'empty' | 'error'>('loading')
   const [replaySeriesError, setReplaySeriesError] = useState('')
@@ -141,6 +147,13 @@ export function MarketPriceIntelligence() {
     setOrigin('')
     setReplayHistory([])
     setReplayHistoryError('')
+    setResearchSeries([])
+    setResearchSeriesCommodity('')
+    setResearchSeriesError(message)
+    setResearchSeriesState('error')
+    setResearchHistory([])
+    setResearchHistoryError(message)
+    setResearchHistoryState('error')
   }, [])
 
   useEffect(() => {
@@ -180,6 +193,18 @@ export function MarketPriceIntelligence() {
   const selected = useMemo(() => selectedMarketObservations(listing, commodity, activeDistrict, activeMarketKey), [listing, commodity, activeDistrict, activeMarketKey])
   const latest = selected[0]
   const currentSeriesIdentity = `${commodity}|${activeDistrict}|${activeMarketKey}`
+  const activeResearchSeries = useMemo(
+    () => researchSeriesCommodity === commodity ? researchSeries : [],
+    [researchSeries, researchSeriesCommodity, commodity],
+  )
+  const selectedResearchSeries = useMemo(
+    () => activeResearchSeries.find(series => series.district === researchDistrict && series.market_key === researchMarketKey),
+    [activeResearchSeries, researchDistrict, researchMarketKey],
+  )
+  const researchDateRange = useMemo(
+    () => selectedResearchSeries ? marketHistoryRange(selectedResearchSeries.last_date, Number(historyRange) as 7 | 30 | 90 | 365) : null,
+    [selectedResearchSeries, historyRange],
+  )
 
   useEffect(() => {
     if (!activeDistrict || !activeMarketKey || !latest) return
@@ -221,8 +246,58 @@ export function MarketPriceIntelligence() {
   }, [commodity, activeDistrict, activeMarketKey, historyRetry, historyRange, currentSeriesIdentity, latest, t])
 
   useEffect(() => {
-    if (researchAccessRestricted || !activeDistrict || !activeMarketKey) return
+    if (researchAccessRestricted || !forecastSupported.includes(commodity)) return
     const controller = new AbortController()
+    Promise.resolve().then(() => {
+      if (controller.signal.aborted) return undefined
+      setResearchSeries([])
+      setResearchHistory([])
+      setResearchSeriesState('loading')
+      setResearchSeriesError('')
+      return fetch(`/api/market-prices/historical?${new URLSearchParams({ mode: 'series', commodity })}`, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        signal: controller.signal,
+      })
+    }).then(async response => {
+      if (!response) return
+      if (!response.ok) {
+        const error = await response.json().catch(() => null)
+        if (isHistoricalResearchRestricted(response.status, error)) {
+          const message = localizedHistoricalUnavailableMessage(response.status, error, t)
+          markResearchAccessRestricted(message)
+          return
+        }
+        throw new Error(localizedHistoricalUnavailableMessage(response.status, error, t))
+      }
+      const data: { series?: unknown } = await response.json()
+      if (!Array.isArray(data.series)) throw new Error('Historical research series response could not be read.')
+      const series = data.series.filter((row): row is ReplaySeries => !!row && typeof row === 'object'
+        && typeof row.district === 'string' && typeof row.market_key === 'string'
+        && typeof row.first_date === 'string' && typeof row.last_date === 'string'
+        && typeof row.observation_count === 'number')
+      setResearchSeries(series)
+      setResearchSeriesCommodity(commodity)
+      setResearchSeriesState(series.length ? 'ready' : 'empty')
+      setResearchDistrict(series[0]?.district ?? '')
+      setResearchMarketKey(series[0]?.market_key ?? '')
+    }).catch(error => {
+      if (!controller.signal.aborted) {
+        setResearchSeries([])
+        setResearchSeriesCommodity(commodity)
+        setResearchSeriesError(error instanceof Error ? error.message : t('insights.price.research_unavailable'))
+        setResearchSeriesState('error')
+      }
+    })
+    return () => controller.abort()
+  }, [commodity, researchAccessRestricted, markResearchAccessRestricted, t])
+
+  useEffect(() => {
+    if (researchAccessRestricted || !forecastSupported.includes(commodity)
+      || researchSeriesCommodity !== commodity || researchSeriesState !== 'ready' || !selectedResearchSeries) return
+    const controller = new AbortController()
+    const dateRange = researchDateRange
+    if (!dateRange) return
     Promise.resolve().then(() => {
       if (controller.signal.aborted) return undefined
       setResearchHistoryState('loading')
@@ -230,8 +305,10 @@ export function MarketPriceIntelligence() {
       return fetch(`/api/market-prices/historical?${new URLSearchParams({
         mode: 'observations',
         commodity,
-        district: activeDistrict,
-        market: activeMarketKey,
+        district: selectedResearchSeries.district,
+        market: selectedResearchSeries.market_key,
+        from: dateRange.from,
+        to: dateRange.to,
         limit: '365',
       })}`, { cache: 'no-store', credentials: 'same-origin', signal: controller.signal })
     }).then(async response => {
@@ -241,13 +318,11 @@ export function MarketPriceIntelligence() {
         if (isHistoricalResearchRestricted(response.status, error)) {
           const message = localizedHistoricalUnavailableMessage(response.status, error, t)
           markResearchAccessRestricted(message)
-          setResearchHistoryError(message)
-          setResearchHistoryState('error')
           return
         }
         throw new Error(localizedHistoricalUnavailableMessage(response.status, error, t))
       }
-      const data = await response.json()
+      const data: { observations?: unknown } = await response.json()
       if (!Array.isArray(data.observations)) throw new Error('Research history response could not be read.')
       const rows = data.observations.map((row: Record<string, unknown>) => ({
         id: `${row.commodity}:${row.district}:${row.market_key}:${row.reporting_date}`,
@@ -274,7 +349,7 @@ export function MarketPriceIntelligence() {
       }
     })
     return () => controller.abort()
-  }, [commodity, activeDistrict, activeMarketKey, researchAccessRestricted, markResearchAccessRestricted, t])
+  }, [commodity, researchDateRange, selectedResearchSeries, researchSeriesCommodity, researchSeriesState, researchAccessRestricted, markResearchAccessRestricted, t])
 
   useEffect(() => {
     if (researchAccessRestricted || !replay || !forecastSupported.includes(commodity)) return
@@ -351,11 +426,18 @@ export function MarketPriceIntelligence() {
   useEffect(() => {
     if (researchAccessRestricted || !replay || !replayDistrict || !replayMarketKey) return
     const controller = new AbortController()
+    const from = new Date(`${origin}T00:00:00.000Z`)
+    const to = new Date(from)
+    if (!origin || !Number.isFinite(from.getTime())) return
+    from.setUTCDate(from.getUTCDate() - 89)
+    to.setUTCDate(to.getUTCDate() + 7)
     void fetch(`/api/market-prices/historical?${new URLSearchParams({
       mode: 'observations',
       commodity,
       district: replayDistrict,
       market: replayMarketKey,
+      from: from.toISOString().slice(0, 10),
+      to: to.toISOString().slice(0, 10),
       limit: '365',
     })}`, { cache: 'no-store', credentials: 'same-origin', signal: controller.signal })
       .then(async response => {
@@ -393,7 +475,7 @@ export function MarketPriceIntelligence() {
         }
       })
     return () => controller.abort()
-  }, [replay, commodity, replayDistrict, replayMarketKey, researchAccessRestricted, markResearchAccessRestricted, t])
+  }, [replay, commodity, replayDistrict, replayMarketKey, origin, researchAccessRestricted, markResearchAccessRestricted, t])
 
   async function runForecast() {
     setForecastLoading(true)
@@ -553,7 +635,7 @@ export function MarketPriceIntelligence() {
           )}
       </Card>
 
-      {latest && (
+      {(latest || forecastSupported.includes(commodity)) && (
         <div className="grid gap-6 xl:grid-cols-[1.35fr_.65fr]">
           <Card className="border border-border bg-card-bg p-5 shadow-xs">
             <div className="flex items-start justify-between gap-3">
@@ -562,7 +644,7 @@ export function MarketPriceIntelligence() {
             </div>
             <div className="mt-3 flex flex-wrap gap-1" aria-label={t('insights.price.historical_date_range')}>{(['7', '30', '90', '365'] as const).map(value => <button key={value} type="button" onClick={() => setHistoryRange(value)} className={`rounded-custom border px-2.5 py-1.5 text-xs font-semibold ${historyRange === value ? 'border-forest-900 bg-forest-900 text-white dark:border-[#8FBF2E] dark:bg-[#8FBF2E] dark:text-[#080d0a]' : 'border-border text-secondary-foreground hover:bg-neutral-100 dark:hover:bg-card-hover'}`}>{value === '365' ? t('insights.price.year') : `${value} ${t('insights.price.days')}`}</button>)}</div>
             <div className="mt-4 space-y-4">
-              <section>
+              {latest && <section>
                 <p className="text-xs font-semibold text-foreground">{t('insights.government_observations')}</p>
                 {historyState === 'loading' || historyIdentity !== currentSeriesIdentity ? <LoadState>{t('insights.price.loading_government_history')}</LoadState>
                   : historyState === 'error' ? <div role="alert" className="mt-2 text-sm text-amber-700">{historyError} <button onClick={() => setHistoryRetry(value => value + 1)} className="underline">{t('insights.price.retry')}</button></div>
@@ -573,29 +655,45 @@ export function MarketPriceIntelligence() {
                       ? <div className="mt-2"><HistoricalPointChart row={history[0]} /><p className="mt-2 text-xs text-neutral-500">{t('insights.history_one_day')}</p></div>
                       : <div className="mt-2 h-[260px]"><HistoricalChart rows={history} /></div>}
                   </>}
-              </section>
+              </section>}
               <section className="border-t border-border pt-4">
                 <p className="text-xs font-semibold text-foreground">{t('insights.research_history_title')}</p>
                 <p className="mt-1 text-[11px] text-neutral-500">{t('insights.research_history_limit')}</p>
-                {researchHistoryState === 'loading' ? <LoadState>{t('insights.price.loading_research_history')}</LoadState>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">{t('insights.price.research_district')}
+                    <select disabled={researchAccessRestricted || !forecastSupported.includes(commodity) || researchSeriesCommodity !== commodity || researchSeriesState !== 'ready'} className="mt-1 w-full rounded-custom border border-border bg-background px-3 py-2.5 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60" value={researchDistrict} onChange={event => {
+                      const nextDistrict = event.target.value
+                      setResearchDistrict(nextDistrict)
+                      setResearchMarketKey(activeResearchSeries.find(series => series.district === nextDistrict)?.market_key ?? '')
+                    }}>
+                      {[...new Set(activeResearchSeries.map(series => series.district))].sort().map(value => <option key={value} value={value}>{value}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">{t('insights.price.research_market')}
+                    <select disabled={researchAccessRestricted || !forecastSupported.includes(commodity) || researchSeriesCommodity !== commodity || researchSeriesState !== 'ready'} className="mt-1 w-full rounded-custom border border-border bg-background px-3 py-2.5 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60" value={researchMarketKey} onChange={event => setResearchMarketKey(event.target.value)}>
+                      {activeResearchSeries.filter(series => series.district === researchDistrict).map(series => <option key={series.market_key} value={series.market_key}>{series.market_key}</option>)}
+                    </select>
+                  </label>
+                </div>
+                {!forecastSupported.includes(commodity) ? <LoadState>{t('insights.price.no_authorized_research')}</LoadState>
+                  : researchSeriesState === 'error' && (researchSeriesCommodity === commodity || researchAccessRestricted) ? <p role="alert" className="mt-2 text-sm text-amber-700">{researchSeriesError}</p>
+                  : researchSeriesCommodity !== commodity || researchSeriesState === 'loading' ? <LoadState>{t('insights.price.loading_research_history')}</LoadState>
+                  : researchSeriesState === 'empty' ? <LoadState>{t('insights.price.no_authorized_research')}</LoadState>
+                  : researchHistoryState === 'loading' ? <LoadState>{t('insights.price.loading_research_history')}</LoadState>
                   : researchHistoryState === 'error' ? <LoadState>{researchHistoryError}</LoadState>
                   : researchHistoryState === 'empty' ? <LoadState>{t('insights.price.no_authorized_research')}</LoadState>
-                  : (() => {
-                    const latestDate = researchHistory.reduce((latest, row) => row.reporting_date > latest ? row.reporting_date : latest, researchHistory[0]?.reporting_date ?? '')
-                    const start = new Date(`${latestDate}T00:00:00Z`)
-                    start.setUTCDate(start.getUTCDate() - (Number(historyRange) - 1))
-                    const filtered = researchHistory.filter(row => row.reporting_date >= start.toISOString().slice(0, 10))
-                    return filtered.length === 0
-                      ? <LoadState>{t('insights.price.no_research_in_range')}</LoadState>
-                      : filtered.length === 1
-                        ? <div className="mt-2"><HistoricalPointChart row={filtered[0]} includeRange={false} /><p className="mt-2 text-xs text-neutral-500">{t('insights.price.one_research_observation')}</p></div>
-                        : <div className="mt-2 h-[280px]"><ResearchHistoryChart rows={filtered} /></div>
-                  })()}
+                  : researchHistory.length === 0 ? <LoadState>{t('insights.price.no_research_in_range')}</LoadState>
+                    : <>
+                      {researchDateRange && <p className="mt-2 text-[11px] text-neutral-500">{t('insights.price.selected_dates')}: {formatDate(researchDateRange.from)} – {formatDate(researchDateRange.to)} · {researchHistory.length} {t('insights.reporting_days')}</p>}
+                      {researchHistory.length === 1
+                        ? <div className="mt-2"><HistoricalPointChart row={researchHistory[0]} includeRange={false} /><p className="mt-2 text-xs text-neutral-500">{t('insights.price.one_research_observation')}</p></div>
+                        : <div className="mt-2 h-[280px]"><ResearchHistoryChart rows={researchHistory} /></div>}
+                    </>}
               </section>
             </div>
           </Card>
 
-          <Card className="border border-border bg-card-bg p-5 shadow-xs">
+          {latest && <Card className="border border-border bg-card-bg p-5 shadow-xs">
             <div><h3 className="text-lg font-bold text-foreground">{t('insights.price.market_comparison')}</h3><p className="text-xs text-neutral-500">{t('insights.price.comparable_on')} {formatDate(latest.reporting_date)}</p></div>
             {comparisonRows.length ? (
               <>
@@ -603,7 +701,7 @@ export function MarketPriceIntelligence() {
                 <details className="mt-3 text-xs text-neutral-500"><summary className="cursor-pointer font-semibold text-secondary-foreground">{t('insights.price.detailed_comparison')}</summary><div className="mt-2 overflow-x-auto"><table className="w-full"><thead><tr className="border-b border-border text-left"><th className="py-2 pr-3">{t('insights.market')}</th><th className="py-2 pr-3">{t('insights.price.modal')}</th><th className="py-2">{t('insights.price.variety_grade')}</th></tr></thead><tbody>{comparisonRows.map(row => <tr key={row.market} className="border-b border-border/60"><td className="py-2 pr-3">{row.market}</td><td className="py-2 pr-3">{row.modal.toLocaleString('en-IN')}</td><td className="py-2">{row.variety || t('insights.price.variety_unspecified')} · {row.grade || t('insights.price.grade_unspecified')}</td></tr>)}</tbody></table></div></details>
               </>
             ) : <LoadState>{t('insights.price.no_comparable_reports')}</LoadState>}
-          </Card>
+          </Card>}
         </div>
       )}
 
@@ -695,12 +793,25 @@ function HistoricalChart({ rows }: { rows: MarketObservation[] }) {
 
 function ResearchHistoryChart({ rows }: { rows: MarketObservation[] }) {
   const { t } = useLanguage()
-  const data = rows.map(row => ({ date: formatDate(row.reporting_date), dateKey: row.reporting_date, modal: row.modal_price }))
+  const data = rows.map(row => ({
+    timestamp: Date.parse(`${row.reporting_date}T00:00:00.000Z`),
+    date: formatDate(row.reporting_date),
+    modal: row.modal_price,
+  }))
   return (
     <ResponsiveContainer width="100%" height="100%">
       <LineChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 10 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" opacity={0.5} />
-        <XAxis dataKey="date" tick={chartAxisStyle} axisLine={chartAxisLineStyle} tickLine={chartAxisLineStyle} minTickGap={28} />
+        <XAxis
+          type="number"
+          dataKey="timestamp"
+          domain={['dataMin', 'dataMax']}
+          tickFormatter={timestamp => formatDate(new Date(Number(timestamp)).toISOString().slice(0, 10))}
+          tick={chartAxisStyle}
+          axisLine={chartAxisLineStyle}
+          tickLine={chartAxisLineStyle}
+          minTickGap={28}
+        />
         <YAxis tick={chartAxisStyle} axisLine={chartAxisLineStyle} tickLine={chartAxisLineStyle} />
         <Tooltip
           content={({ active, payload }) => active && payload?.length ? (

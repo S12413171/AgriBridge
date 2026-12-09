@@ -65,6 +65,26 @@ function request(body) {
   return { json: async () => body }
 }
 
+function loadRegisterSchema() {
+  const filename = resolve(root, 'src/lib/validation/auth.ts')
+  const source = readFileSync(filename, 'utf8')
+  const output = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText
+  const mockModule = { exports: {} }
+  new Function('module', 'exports', 'require', output)(mockModule, mockModule.exports, require)
+  return mockModule.exports.registerSchema
+}
+
+test('registration requires a valid role and preserves the missing-role message', () => {
+  const schema = loadRegisterSchema()
+  const base = { email: 'farmer@example.test', password: 'valid-test-password' }
+
+  assert.equal(schema.safeParse(base).error.issues[0].message, 'Please select a role')
+  assert.equal(schema.safeParse({ ...base, role: 'admin' }).success, false)
+  assert.equal(schema.safeParse({ ...base, role: 'farmer' }).success, true)
+})
+
 test('valid sign-in uses the server client and returns the verified application role', async () => {
   const { route, getProfileLookups } = loadLoginRoute(
     { data: { user: { id: 'user-1', email: 'farmer@example.test' }, session: { access_token: 'test-token' } }, error: null },

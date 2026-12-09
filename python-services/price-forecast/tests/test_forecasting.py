@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import os
 from pathlib import Path
 import sys
+from urllib.parse import urlencode
 import unittest
 
 import numpy as np
@@ -25,6 +28,53 @@ from forecasting import (
 from model_registry import MANIFEST_PATH, load_models, sha256
 from readiness import current_readiness_report
 from security import token_is_authorized
+from main import app
+
+
+async def asgi_request(application, method, path, params=None, headers=None, payload=None):
+    query = urlencode(params or {}).encode("ascii")
+    request_headers = [(b"host", b"localhost")]
+    for key, value in (headers or {}).items():
+        request_headers.append((key.lower().encode("ascii"), value.encode("utf-8")))
+    body = b"" if payload is None else json.dumps(payload).encode("utf-8")
+    if payload is not None and not any(key == b"content-type" for key, _ in request_headers):
+        request_headers.append((b"content-type", b"application/json"))
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": method,
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode("ascii"),
+        "query_string": query,
+        "root_path": "",
+        "headers": request_headers,
+        "server": ("localhost", 8004),
+        "client": ("127.0.0.1", 12345),
+        "state": {},
+    }
+    delivered = False
+    messages = []
+
+    async def receive():
+        nonlocal delivered
+        if delivered:
+            return {"type": "http.disconnect"}
+        delivered = True
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    async def send(message):
+        messages.append(message)
+
+    await application(scope, receive, send)
+    start = next(message for message in messages if message["type"] == "http.response.start")
+    response_body = b"".join(
+        message.get("body", b"")
+        for message in messages
+        if message["type"] == "http.response.body"
+    )
+    return start["status"], json.loads(response_body)
 
 
 class ForecastTests(unittest.TestCase):
@@ -208,18 +258,150 @@ class ForecastTests(unittest.TestCase):
         self.assertEqual(result["predicted_price"], result["current_observed_price"])
         self.assertFalse(result["data_coverage"]["historical_live_magnitude_combined"])
 
+    def test_historical_research_query_uses_actual_modal_prices_and_coverage_dates(self):
+        tomato = self.historical[self.historical["commodity"].eq("Tomato")].iloc[0]
+        actual = series_frame(
+            self.historical,
+            tomato["district"],
+            tomato["market_key"],
+            "Tomato",
+        )
+        self.assertFalse(actual.empty)
+        self.assertEqual(actual.iloc[0]["arrival_date"], tomato["arrival_date"])
+        self.assertEqual(float(actual.iloc[0]["modal_price"]), float(tomato["modal_price"]))
+        self.assertEqual(actual["arrival_date"].min(), tomato["arrival_date"])
+
+    def test_authenticated_research_api_returns_real_series_options_and_all_replay_models(self):
+        tomato = self.historical[self.historical["commodity"].eq("Tomato")]
+        identity = next(
+            (district, market_key)
+            for (district, market_key), group in tomato.groupby(["district", "market_key"], sort=True)
+            if group["arrival_date"].max().date() >= pd.Timestamp("2024-01-01").date()
+        )
+        district, market_key = identity
+        token = "local-research-api-test-token"
+        previous_token = os.environ.get("PRICE_FORECAST_SERVICE_TOKEN")
+        os.environ["PRICE_FORECAST_SERVICE_TOKEN"] = token
+
+        async def exercise_api():
+            async with app.router.lifespan_context(app):
+                unauthorized_status, _ = await asgi_request(
+                    app, "GET", "/historical-series", {"commodity": "Tomato"}
+                )
+                self.assertEqual(unauthorized_status, 401)
+                headers = {"Authorization": f"Bearer {token}"}
+                series_status, series_payload = await asgi_request(
+                    app, "GET", "/historical-series", {"commodity": "Tomato"}, headers
+                )
+                self.assertEqual(series_status, 200)
+                series_items = series_payload["series"]
+                self.assertTrue(any(item["district"] == district and item["market_key"] == market_key for item in series_items))
+
+                daily = series_frame(self.historical, district, market_key, "Tomato")
+                origin = daily.iloc[-1]["arrival_date"].date()
+                observations_status, observations_payload = await asgi_request(
+                    app,
+                    "GET",
+                    "/historical-observations",
+                    {
+                        "commodity": "Tomato",
+                        "district": district,
+                        "market_key": market_key,
+                        "from": origin.isoformat(),
+                        "to": origin.isoformat(),
+                    },
+                    headers,
+                )
+                self.assertEqual(observations_status, 200)
+                observations = observations_payload["observations"]
+                self.assertEqual(len(observations), 1)
+                self.assertEqual(observations[0]["reporting_date"], origin.isoformat())
+                self.assertEqual(observations[0]["modal_price"], float(daily.iloc[-1]["modal_price"]))
+                self.assertIsNone(observations[0]["min_price"])
+                self.assertIsNone(observations[0]["max_price"])
+
+                options_status, options_payload = await asgi_request(
+                    app,
+                    "GET",
+                    "/replay-options",
+                    {"commodity": "Tomato", "district": district, "market_key": market_key},
+                    headers,
+                )
+                self.assertEqual(options_status, 200)
+                self.assertIn(origin.isoformat(), options_payload["dates"])
+
+                for horizon in (1, 3, 7):
+                    forecast_status, result = await asgi_request(
+                        app,
+                        "POST",
+                        "/forecast",
+                        headers=headers,
+                        payload={
+                            "mode": "historical_replay",
+                            "district": district,
+                            "market_key": market_key,
+                            "commodity": "Tomato",
+                            "horizon_days": horizon,
+                            "method": "experimental_ml",
+                            "forecast_origin": origin.isoformat(),
+                        },
+                    )
+                    self.assertEqual(forecast_status, 200, result)
+                    self.assertIsInstance(result["predicted_price"], float)
+                    self.assertFalse(result["is_current_forecast"])
+                    self.assertEqual(result["selection_role"], "experimental_ml_candidate")
+
+                missing_target = (pd.Timestamp(origin) + pd.Timedelta(days=1)).date()
+                missing_status, missing_payload = await asgi_request(
+                    app,
+                    "GET",
+                    "/historical-observations",
+                    {
+                        "commodity": "Tomato",
+                        "district": district,
+                        "market_key": market_key,
+                        "from": missing_target.isoformat(),
+                        "to": missing_target.isoformat(),
+                    },
+                    headers,
+                )
+                self.assertEqual(missing_status, 200)
+                self.assertEqual(missing_payload["observations"], [])
+
+        try:
+            asyncio.run(exercise_api())
+        finally:
+            if previous_token is None:
+                os.environ.pop("PRICE_FORECAST_SERVICE_TOKEN", None)
+            else:
+                os.environ["PRICE_FORECAST_SERVICE_TOKEN"] = previous_token
+
     def test_experimental_replay_matches_saved_prediction_and_rejects_training_period(self):
         predictions = pd.read_parquet(ML_ROOT / "reports" / "v2" / "model_predictions.parquet")
-        saved = predictions[
-            predictions["split"].eq("test")
-            & predictions["model"].eq("XGBoost")
-            & predictions["horizon_days"].eq(1)
-        ].iloc[0]
-        request = {"district": saved["district"], "market_key": saved["market_key"], "commodity": saved["commodity"],
-                   "horizon_days": 1, "method": "experimental_ml", "forecast_origin": saved["forecast_origin"].date().isoformat()}
-        result = historical_replay(request, self.historical, self.models)
-        self.assertAlmostEqual(result["predicted_price"], float(saved["predicted_price"]), places=8)
-        self.assertEqual(result["selection_role"], "experimental_ml_candidate")
+        model_names = {1: "XGBoost", 3: "XGBoost", 7: "XGBoost Regularized"}
+        request = None
+        for horizon, model_name in model_names.items():
+            saved = predictions[
+                predictions["split"].eq("test")
+                & predictions["model"].eq(model_name)
+                & predictions["horizon_days"].eq(horizon)
+            ].iloc[0]
+            replay_request = {
+                "district": saved["district"],
+                "market_key": saved["market_key"],
+                "commodity": saved["commodity"],
+                "horizon_days": horizon,
+                "method": "experimental_ml",
+                "forecast_origin": saved["forecast_origin"].date().isoformat(),
+            }
+            result = historical_replay(replay_request, self.historical, self.models)
+            self.assertAlmostEqual(result["predicted_price"], float(saved["predicted_price"]), places=8)
+            self.assertEqual(result["model_name"], self.models[horizon]["model_name"])
+            self.assertEqual(result["selection_role"], "experimental_ml_candidate")
+            self.assertFalse(result["is_current_forecast"])
+            self.assertNotIn("actual_target_price", result)
+            if horizon == 1:
+                request = replay_request
         request["forecast_origin"] = "2020-01-04"
         with self.assertRaisesRegex(ValueError, "replay_origin_pre_validation_period"):
             historical_replay(request, self.historical, self.models)
