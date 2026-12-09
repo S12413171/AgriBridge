@@ -34,7 +34,7 @@ import { useAuth } from '@/hooks/useAuth'
 
 export default function Home() {
   const { t } = useLanguage()
-  const { loading } = useAuth()
+  const { user, loading } = useAuth()
   const [listings, setListings] = useState<MarketplaceProduct[] | null>(null)
   const [listingsLoading, setListingsLoading] = useState(true)
   const [listingsError, setListingsError] = useState('')
@@ -45,6 +45,7 @@ export default function Home() {
   const [activeCategory, setActiveCategory] = useState<string>('all')
 
   const loadPublicListings = useCallback(async (signal: AbortSignal) => {
+    setListingsLoading(true)
     try {
       const response = await fetch('/api/inventory', { signal, cache: 'no-store' })
       const payload: unknown = await response.json().catch(() => null)
@@ -67,13 +68,13 @@ export default function Home() {
   }, [])
 
   useEffect(() => {
-    if (loading) return
+    if (loading || user) return
     const controller = new AbortController()
     void Promise.resolve().then(() => {
       if (!controller.signal.aborted) return loadPublicListings(controller.signal)
     })
     return () => controller.abort()
-  }, [listingsRefreshKey, loadPublicListings, loading])
+  }, [listingsRefreshKey, loadPublicListings, loading, user])
 
   const availableListings = useMemo(
     () => (listings ?? []).filter((listing) => getProductAvailability(listing) === 'available'),
@@ -83,6 +84,7 @@ export default function Home() {
     () => new Set(availableListings.map((listing) => listing.farmer_id)).size,
     [availableListings],
   )
+  const publicListingsLoading = loading || (!user && listingsLoading)
 
   const handleSimulate = () => {
     if (simState === 'processing') return
@@ -270,7 +272,7 @@ export default function Home() {
                       </div>
                     </div>
                     <span className="text-[11px] bg-emerald-500/20 px-2 py-0.5 rounded text-emerald-200 border border-emerald-400/30 font-bold">
-                      {listingsLoading ? 'UPDATING' : listingsError ? 'LIVE DATA UNAVAILABLE' : `${availableListings.length} LIVE LISTINGS`}
+                      {publicListingsLoading ? 'UPDATING' : user ? t('hero.public_preview_hidden') : listingsError ? 'LIVE DATA UNAVAILABLE' : `${availableListings.length} LIVE LISTINGS`}
                     </span>
                   </div>
 
@@ -278,13 +280,13 @@ export default function Home() {
                     <div className="flex items-center justify-between pb-2.5 border-b border-neutral-100 dark:border-[#233027]">
                       <span className="text-neutral-500 dark:text-[#9ea8a0]">Public marketplace</span>
                       <span className="font-semibold text-neutral-900 dark:text-[#f4f5f1] bg-neutral-100 dark:bg-[#1e2a21] px-2 py-0.5 rounded border border-neutral-200 dark:border-neutral-600">
-                        {listingsLoading ? 'Loading current listings' : listingsError ? 'Live data unavailable' : `${availableListings.length} available listings`}
+                        {publicListingsLoading ? 'Loading current listings' : user ? t('hero.public_preview_hidden') : listingsError ? 'Live data unavailable' : `${availableListings.length} available listings`}
                       </span>
                     </div>
 
                     {/* Public listings only; supplier identity and pickup location stay private. */}
                     <div className="space-y-2">
-                      {availableListings.slice(0, 2).map((listing) => (
+                      {!user && availableListings.slice(0, 2).map((listing) => (
                         <div key={listing.id} className="p-2.5 rounded-custom bg-neutral-50 dark:bg-[#1e2a21]/50 border border-neutral-200 dark:border-[#233027] flex items-center justify-between gap-3">
                           <div className="min-w-0">
                             <span className="block truncate font-bold text-neutral-900 dark:text-[#f4f5f1]">{listing.name}{listing.variety ? ' - ' + listing.variety : ''}</span>
@@ -293,9 +295,9 @@ export default function Home() {
                           <span className="shrink-0 font-bold text-forest-900 dark:text-[#8FBF2E] text-sm">Rs. {listing.price_per_unit.toLocaleString('en-IN')} / {listing.unit}</span>
                         </div>
                       ))}
-                      {!listingsLoading && availableListings.length === 0 && (
+                      {!publicListingsLoading && availableListings.length === 0 && (
                         <div className="rounded-custom border border-dashed border-neutral-300 p-3 text-[11px] text-neutral-500 dark:border-[#233027] dark:text-[#9ea8a0]">
-                          {listingsError ? 'Current public listings could not be loaded.' : 'No public listings are currently available.'}
+                          {user ? t('hero.public_preview_hidden') : listingsError ? 'Current public listings could not be loaded.' : 'No public listings are currently available.'}
                         </div>
                       )}
                     </div>
@@ -304,7 +306,7 @@ export default function Home() {
                       <div>
                         <span className="text-neutral-500 dark:text-[#9ea8a0] block text-[11px]">Anonymized suppliers</span>
                         <span className="text-base font-extrabold text-neutral-950 dark:text-[#f4f5f1]">
-                          {listingsLoading || listingsError ? '—' : availableSupplierCount}
+                          {publicListingsLoading || listingsError || user ? '—' : availableSupplierCount}
                         </span>
                       </div>
                       <div className="text-right">

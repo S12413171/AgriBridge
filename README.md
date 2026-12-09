@@ -46,7 +46,7 @@ AgriBridge provides a digital coordination layer for:
 - Route optimization workflow
 - Orders and inventory
 - Notifications and analytics UI
-- English / Hindi interface
+- English / Hindi / Marathi interface
 - Responsive web experience
 
 ## 800 kg tomato scenario
@@ -63,7 +63,7 @@ This is prototype/demo data and should not be interpreted as a field-measured ec
 ## Technical stack
 
 ### Frontend
-- Next.js **16.3.5**
+- Next.js **16.5.1**
 - React **19.2.8**
 - TypeScript
 - Tailwind CSS v4
@@ -83,7 +83,7 @@ This is prototype/demo data and should not be interpreted as a field-measured ec
 - FastAPI
 - Demand-forecasting service
 - Route-optimization service
-- Demo fallbacks when Python services are unavailable
+- Illustrative Python service outputs are disabled in production
 
 ### Current intelligence model
 The current matching, forecasting and routing implementation is **algorithmic/demo logic**. The repository does not currently claim production-trained ML performance.
@@ -131,33 +131,21 @@ npm install
 
 Create a local `.env.local` using `.env.example`.
 
-Required variables include:
+Required Vercel variables for the core application:
 
 ```text
 NEXT_PUBLIC_SUPABASE_URL
 NEXT_PUBLIC_SUPABASE_ANON_KEY
 SUPABASE_SERVICE_ROLE_KEY
-NEXT_PUBLIC_APP_URL
-DEMAND_FORECASTING_SERVICE_URL
-DEMAND_FORECASTING_SERVICE_TOKEN
-ROUTE_OPTIMIZATION_SERVICE_URL
-ROUTE_OPTIMIZATION_SERVICE_TOKEN
-NODE_ENV
 ```
 
-Never commit local environment files or real credentials.
+Configure optional service URLs and server-only tokens only for separately deployed Python services. `NODE_ENV` is set by the platform. Never commit local environment files or real credentials; see [docs/SETUP_AND_RUN.md](./docs/SETUP_AND_RUN.md) for service-specific configuration.
+
+The root Vercel deployment contains the Next.js application. `.vercelignore` excludes separately deployed Python services, local model artifacts and loopback diagnostics from the Vercel upload; those files remain in the repository for their own workflows.
 
 ### Database
 
-Apply the migrations in order on a disposable Supabase project:
-
-```text
-supabase/migrations/001_initial_schema.sql
-supabase/migrations/002_rls_policies.sql
-supabase/migrations/003_seed_data.sql
-supabase/migrations/004_atomic_orders_and_security.sql
-supabase/migrations/005_database_security_and_order_integrity.sql
-```
+For local setup, apply every SQL file present in `supabase/migrations/` in numeric order to a disposable Supabase project. Do not stop at the early migrations shown in older setup guides. Before any production change, reconcile the complete migration set with the target project's migration ledger and use the approved database release process; this application does not apply migrations automatically.
 
 The demo SQL seed does not create Supabase Auth users. For local demos, run `scripts/seed-demo-auth.mjs` after applying the migrations and `scripts/seed-demo-data.sql`. It creates only missing local Auth demo users and links their IDs to the matching public profiles.
 
@@ -204,7 +192,7 @@ Open `http://localhost:3000`.
 - Route optimization workflow
 - Orders and inventory
 - Analytics and notification UI
-- English / Hindi interface
+- English / Hindi / Marathi interface
 
 ### Future deployment work
 - Payment gateway integration

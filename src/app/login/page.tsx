@@ -146,43 +146,43 @@ function AgriNetworkVisual() {
 
             {/* Connecting Supply Network Lines */}
             <g stroke="rgba(21, 128, 61, 0.35)" strokeWidth="1.5" strokeDasharray="3 3">
-              {/* Ramesh Kumar -> Consolidation */}
+              {/* Supply point A -> Consolidation */}
               <line x1="110" y1="80" x2="250" y2="170" />
-              {/* Suresh FPO -> Consolidation */}
+              {/* Supply point B -> Consolidation */}
               <line x1="390" y1="90" x2="250" y2="170" />
-              {/* Consolidation -> Milk Run Route */}
+              {/* Consolidation -> Coordinated route */}
               <line x1="250" y1="170" x2="380" y2="260" />
-              {/* Milk Run -> Buyer */}
+              {/* Coordinated route -> Buyer */}
               <line x1="380" y1="260" x2="140" y2="280" />
-              {/* Direct Escrow Line */}
+              {/* Direct procurement connection */}
               <line x1="110" y1="80" x2="140" y2="280" stroke="rgba(143, 191, 46, 0.25)" strokeDasharray="2 4" />
             </g>
 
-            {/* Node 1: Nashik Farmer Cluster */}
+            {/* Node 1: Illustrative farmer cluster */}
             <g transform="translate(110, 80)">
               <circle r="7" fill="#080d0a" stroke="#8FBF2E" strokeWidth="2" />
               <circle r="3" fill="#8FBF2E" />
               <text x="-12" y="-14" fill="#f4f5f1" fontSize="10" fontFamily="sans-serif" fontWeight="bold">
-                Nashik Cluster
+                Farmer cluster
               </text>
               <text x="-12" y="24" fill="#9ea8a0" fontSize="9" fontFamily="monospace">
-                Ramesh Kumar (500kg)
+                Illustrative supply point
               </text>
             </g>
 
-            {/* Node 2: Pune FPO Hub */}
+            {/* Node 2: Illustrative collection hub */}
             <g transform="translate(390, 90)">
               <circle r="7" fill="#080d0a" stroke="#10b981" strokeWidth="2" />
               <circle r="3" fill="#10b981" />
               <text x="-40" y="-14" fill="#f4f5f1" fontSize="10" fontFamily="sans-serif" fontWeight="bold">
-                Pune Agri Hub
+                Collection hub
               </text>
               <text x="-40" y="24" fill="#9ea8a0" fontSize="9" fontFamily="monospace">
-                Suresh FPO (300kg)
+                Illustrative supply point
               </text>
             </g>
 
-            {/* Node 3: Center Consolidation & Grade Verification (Subtle Pulse) */}
+            {/* Node 3: Illustrative lot consolidation (Subtle Pulse) */}
             <g transform="translate(250, 170)">
               {!shouldReduceMotion && (
                 <motion.circle
@@ -197,14 +197,14 @@ function AgriNetworkVisual() {
               <circle r="9" fill="#080d0a" stroke="#d97706" strokeWidth="2" />
               <circle r="4" fill="#d97706" />
               <text x="18" y="-4" fill="#f4f5f1" fontSize="11" fontFamily="sans-serif" fontWeight="bold">
-                Lot Consolidation
+                Lot consolidation
               </text>
               <text x="18" y="12" fill="#fbbf24" fontSize="9" fontFamily="monospace">
-                AGMARK Grade-A Verified
+                Illustrative example
               </text>
             </g>
 
-            {/* Node 4: Milk-Run Optimized Corridor */}
+            {/* Node 4: Illustrative coordinated route */}
             <g transform="translate(380, 260)">
               <circle r="6" fill="#080d0a" stroke="#8FBF2E" strokeWidth="1.8" />
               <circle r="2.5" fill="#8FBF2E" />
@@ -212,11 +212,11 @@ function AgriNetworkVisual() {
                 Coordinated Route
               </text>
               <text x="-50" y="20" fill="#9ea8a0" fontSize="9" fontFamily="monospace">
-                18.21 km Milk Run (-15%)
+                Route not to scale
               </text>
             </g>
 
-            {/* Node 5: Institutional Buyer Terminal */}
+            {/* Node 5: Illustrative buyer destination */}
             <g transform="translate(140, 280)">
               <circle r="7" fill="#080d0a" stroke="#15803d" strokeWidth="2" />
               <circle r="3" fill="#15803d" />
@@ -224,7 +224,7 @@ function AgriNetworkVisual() {
                 Buyer Terminal
               </text>
               <text x="-12" y="24" fill="#9ea8a0" fontSize="9" fontFamily="monospace">
-                PO #ORD-8812 (800kg)
+                Example procurement flow
               </text>
             </g>
           </svg>
@@ -235,10 +235,10 @@ function AgriNetworkVisual() {
       <div className="relative z-10 border-t border-[#16271c] pt-5 space-y-2">
         <div className="flex items-center gap-2 text-xs font-mono text-emerald-400">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Agricultural Supply Network Online</span>
+          <span>Illustrative supply-network visualization</span>
         </div>
         <p className="text-[11px] text-neutral-400 font-sans leading-relaxed">
-          Deterministic farmgate allocation connecting verified growers directly with institutional buyers.
+          Conceptual animation only; locations, quantities, certifications, distances and outcomes are not live or verified.
         </p>
       </div>
     </div>

@@ -1,0 +1,8 @@
+# Python APIs run as separately deployed services.
+/python-services/
+
+# Model artifacts are used by the Python services, not the Next.js deployment.
+/models/
+
+# Local-only browser and API diagnostics.
+/scratch/

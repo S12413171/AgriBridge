@@ -69,25 +69,11 @@ Enable Supabase email confirmations and configure a working confirmation-email p
 
 ## Supabase setup and migration caution
 
-Use only a disposable local Supabase project for security tests. Apply every migration in numeric order. Logistics requires migrations 013 and 014; physical verification requires migration 015 after 014. Never edit an applied migration or run a reset against a shared project.
+Use only a disposable local Supabase project for security tests. Apply every SQL migration file present in `supabase/migrations/` in numeric order; do not stop at migration 015. The current directory includes migrations 016–024 and 026 (there is no 025 file). Logistics requires migrations 013 and 014; physical verification requires migration 015 after 014. Never edit an applied migration or run a reset against a shared project.
 
-1. `supabase/migrations/001_initial_schema.sql`
-2. `supabase/migrations/002_rls_policies.sql`
-3. `supabase/migrations/003_seed_data.sql`
-4. `supabase/migrations/004_atomic_orders_and_security.sql`
-5. `supabase/migrations/005_database_security_and_order_integrity.sql`
-6. `supabase/migrations/006_rls_and_hosted_testing_security.sql`
-7. `supabase/migrations/007_service_role_privileges.sql`
-8. `supabase/migrations/008_application_role_privileges.sql`
-9. `supabase/migrations/009_products_owner_policy_column_privilege_fix.sql`
-10. `supabase/migrations/010_atomic_order_unnest_fix.sql`
-11. `supabase/migrations/011_atomic_order_alias_and_integrity_fix.sql`
-12. `supabase/migrations/012_product_images_quality_and_farmer_order_views.sql`
-13. `supabase/migrations/013_order_references_lifecycle_and_logistics.sql`
-14. `supabase/migrations/014_dispatch_route_snapshots.sql`
-15. `supabase/migrations/015_physical_consignment_verification.sql`
+Before any production change, reconcile the complete repository migration set with the target project's migration ledger and use the approved database release process. The application does not apply migrations automatically.
 
-The linked production migration ledger was checked read-only on 2026-12-01: migrations 001–013 are recorded as applied and 014 is not. This explains the dispatch RPC-not-found failure. No remote migration was run. Apply 014 and then 015 through the project's approved deployment process before using physical verification or final dispatch.
+The linked production migration ledger was checked read-only on 2026-12-01: migrations 001–013 were recorded as applied and 014 was not. This is a historical observation, not a current deployment check; it explains the dispatch RPC-not-found failure at that time. No remote migration was run by this task. Confirm the current ledger and apply all required pending migrations through the project's approved deployment process before using affected production features.
 
 Migration 015 creates a private `agribridge-consignments` Storage bucket. It also adds database-enforced dispatch gating and append-only verification events; application changes alone do not enable these protections.
 

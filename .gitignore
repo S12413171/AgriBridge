@@ -60,3 +60,9 @@ supabase/.branches/
 .ipynb_checkpoints/
 
 .tsupgrader/
+
+# Restricted local historical forecasting artifacts; retain locally, do not publish
+/models/price-forecast/
+
+# Local hosted-catalog query output (validation evidence is archived separately)
+/blockchain/test/hosted-catalog-results.txt

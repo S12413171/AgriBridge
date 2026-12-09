@@ -15,6 +15,7 @@ test('English, Hindi and Marathi translation keys are all represented', () => {
   assert.deepEqual(missingEnglish, [])
   assert.deepEqual(missingHindi, [])
   assert.deepEqual(missingMarathi, [])
+  assert.match(source, /'insights\.harvest\.grade':\s*\{\s*en:\s*'Grade',\s*hi:\s*'श्रेणी',\s*mr:\s*'दर्जा'/)
 })
 
 test('Marathi translations do not duplicate their English source value', () => {
