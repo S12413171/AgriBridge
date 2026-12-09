@@ -44,7 +44,7 @@ jobs:
           cache-dependency-path: blockchain/package-lock.json
 
       - name: Install worker dependencies
-        run: npm ci --prefix blockchain
+        run: npm ci --omit=dev --prefix blockchain
 
       - name: Process a bounded outbox batch
         run: npm run worker:outbox --prefix blockchain
