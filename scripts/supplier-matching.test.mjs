@@ -94,7 +94,7 @@ test('reports unmet quantity when eligible suppliers cannot cover the request', 
   )
 
   assert.equal(result.total_quantity, 15)
-  assert.match(result.recommendations.join(' '), /cover 15 of 30.*15 remain unfilled/i)
+  assert.match(result.recommendations.join(' '), /cover 15 of 30.*15 remains unfilled/i)
 })
 
 test('keeps suppliers without coordinates when no distance filter is requested', () => {

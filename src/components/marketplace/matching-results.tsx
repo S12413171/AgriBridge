@@ -36,10 +36,18 @@ export function MatchingResults({ result, onSelectCombination, onSelectSingle }:
 
   const handlePlaceOrder = async (combination: SupplierMatch[]) => {
     if (orderSubmission.current) return
-    if (combination.some(match =>
-      !Number.isSafeInteger(match.available_quantity) ||
-      match.available_quantity < match.min_order_quantity
-    )) {
+    const allocatedQuantity = combination.reduce(
+      (sum, match) => sum + match.allocated_quantity,
+      0,
+    )
+    if (
+      allocatedQuantity !== criteria.required_quantity ||
+      combination.some(match =>
+        !Number.isSafeInteger(match.allocated_quantity) ||
+        match.allocated_quantity < match.min_order_quantity ||
+        match.allocated_quantity > match.available_quantity,
+      )
+    ) {
       setOrderMessage(t('market.invalid_order_quantity'))
       setOrderMessageType('error')
       return
@@ -50,7 +58,7 @@ export function MatchingResults({ result, onSelectCombination, onSelectSingle }:
     try {
       const items = combination.map(match => ({
         product_id: match.product_id,
-        quantity: match.available_quantity,
+        quantity: match.allocated_quantity,
       }))
 
       const response = await fetch('/api/orders/create', {
@@ -169,14 +177,14 @@ export function MatchingResults({ result, onSelectCombination, onSelectSingle }:
               {/* Segmented Bar */}
               <div className={cn('h-4 rounded-full overflow-hidden flex', 'bg-neutral-200', 'dark:bg-card-hover')}>
                 {optimal_combination.map((match, idx) => {
-                  const share = (match.available_quantity / total_quantity) * 100
+                  const share = (match.allocated_quantity / total_quantity) * 100
                   const colorClass = idx === 0 ? 'bg-primary dark:bg-primary-500' : 'bg-[#8FBF2E] dark:bg-[#8FBF2E]/90'
                   return (
                     <div
                       key={idx}
                       style={{ width: `${share}%` }}
                       className={`${colorClass} h-full transition-all duration-300 relative group`}
-                      title={`${match.farmer_name}: ${match.available_quantity} ${match.unit} (${Math.round(share)}%)`}
+                      title={`${match.farmer_name}: ${match.allocated_quantity} ${match.unit} (${Math.round(share)}%)`}
                     />
                   )
                 })}
@@ -186,13 +194,13 @@ export function MatchingResults({ result, onSelectCombination, onSelectSingle }:
               <div className="flex flex-wrap items-center justify-between gap-4 pt-1 text-xs">
                 <div className="flex flex-wrap gap-4">
                   {optimal_combination.map((match, idx) => {
-                    const share = Math.round((match.available_quantity / total_quantity) * 100)
+                    const share = Math.round((match.allocated_quantity / total_quantity) * 100)
                     const dotClass = idx === 0 ? 'bg-primary' : 'bg-[#8FBF2E]'
                     return (
                       <div key={idx} className="flex items-center gap-2">
                         <span className={`w-2.5 h-2.5 rounded-full ${dotClass}`} />
                         <span className="text-foreground font-semibold">{match.farmer_name}:</span>
-                        <span className="font-mono text-neutral-500">{match.available_quantity} {match.unit} ({share}%)</span>
+                        <span className="font-mono text-neutral-500">{match.allocated_quantity} {match.unit} ({share}%)</span>
                       </div>
                     )
                   })}
@@ -290,7 +298,7 @@ export function MatchingResults({ result, onSelectCombination, onSelectSingle }:
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                     <div className={cn('p-3 rounded-lg border border-border', 'bg-neutral-50/70', 'dark:bg-card-bg/60')}>
                       <span className="text-neutral-500 block text-[11px]">Allocated Lot</span>
-                      <span className="font-bold text-foreground font-mono text-sm">{match.available_quantity} {match.unit}</span>
+                      <span className="font-bold text-foreground font-mono text-sm">{match.allocated_quantity} {match.unit}</span>
                       <span className="block text-[10px] text-muted-foreground">
                         {t('market.minimum_order')}: {match.min_order_quantity} {match.unit}
                       </span>
@@ -303,7 +311,7 @@ export function MatchingResults({ result, onSelectCombination, onSelectSingle }:
 
                     <div className={cn('p-3 rounded-lg border border-border', 'bg-neutral-50/70', 'dark:bg-card-bg/60')}>
                       <span className="text-neutral-500 block text-[11px]">Lot Subtotal</span>
-                      <span className="font-bold text-foreground font-mono text-sm">₹{(match.available_quantity * match.price_per_unit).toLocaleString()}</span>
+                      <span className="font-bold text-foreground font-mono text-sm">₹{(match.allocated_quantity * match.price_per_unit).toLocaleString()}</span>
                     </div>
 
                     <div className={cn('p-3 rounded-lg border border-border', 'bg-neutral-50/70', 'dark:bg-card-bg/60')}>

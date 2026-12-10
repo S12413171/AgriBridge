@@ -15,6 +15,7 @@
     "test:logistics": "node --test scripts/logistics.test.mjs scripts/historical-route.test.mjs",
     "test:location-followup": "node --test scripts/location-followup.test.mjs scripts/location-selection.test.mjs",
     "test:supplier-matching": "node --test scripts/supplier-matching.test.mjs",
+    "test:multi-supplier-procurement": "node --test scripts/multi-supplier-procurement.test.mjs",
     "test:upload-validation": "node --test scripts/upload-validation.test.mjs",
     "test:quality-assessment": "node --conditions=react-server --import tsx --test scripts/quality-assessment.test.mjs",
     "test:fix-01": "node --conditions=react-server --import tsx --test scripts/fix-01-stabilization.test.mjs scripts/quality-assessment.test.mjs",

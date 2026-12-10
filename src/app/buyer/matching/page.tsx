@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Card, CardContent, Button, Badge, LoadingSpinner, Alert, Input } from '@/components/ui'
@@ -20,7 +20,13 @@ import {
   Scale,
   Award
 } from 'lucide-react'
-import { MatchingCriteria, MatchingResult, SupplierMatch } from '@/services/matching'
+import {
+  getAllocationSummary,
+  MatchingCriteria,
+  MatchingResult,
+  ProcurementStrategy,
+  SupplierMatch,
+} from '@/services/matching'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { getCommodityImage, getCommodityAlt } from '@/lib/commodities'
 import {
@@ -43,6 +49,7 @@ const defaultCriteria: MatchingCriteria = {
   quality_preference: 'any',
   max_price: undefined,
   max_distance: undefined,
+  strategy: 'balanced',
 }
 
 const MATCHING_DRAFT_ID = 'buyer-procurement'
@@ -55,6 +62,7 @@ interface MatchingDraft {
   locationAddress: string
   paramLatitude: string
   paramLongitude: string
+  allocations?: Record<string, number>
 }
 
 function isMatchingCriteria(value: unknown): value is MatchingCriteria {
@@ -64,6 +72,9 @@ function isMatchingCriteria(value: unknown): value is MatchingCriteria {
     && typeof criteria.unit === 'string'
     && typeof criteria.required_quantity === 'number'
     && ['any', 'A', 'B', 'C'].includes(String(criteria.quality_preference))
+    && (criteria.variety === undefined || typeof criteria.variety === 'string')
+    && (criteria.strategy === undefined ||
+      ['balanced', 'lowest_cost', 'nearest', 'fewest_suppliers'].includes(String(criteria.strategy)))
 }
 
 function isMatchingDraft(value: unknown): value is MatchingDraft {
@@ -81,6 +92,15 @@ function isMatchingDraft(value: unknown): value is MatchingDraft {
     && typeof draft.locationAddress === 'string'
     && typeof draft.paramLatitude === 'string'
     && typeof draft.paramLongitude === 'string'
+    && (draft.allocations === undefined ||
+      (
+        typeof draft.allocations === 'object'
+        && draft.allocations !== null
+        && !Array.isArray(draft.allocations)
+        && Object.values(draft.allocations).every(value =>
+          typeof value === 'number' && Number.isFinite(value) && value > 0,
+        )
+      ))
 }
 
 function getInitialCriteria(products: MarketplaceProduct[]): MatchingCriteria | null {
@@ -141,6 +161,8 @@ export default function BuyerMatchingPage() {
   const [draftReady, setDraftReady] = useState(false)
   const [draftApplied, setDraftApplied] = useState(false)
   const [draftAccountKey, setDraftAccountKey] = useState<string | null>(null)
+  const [manualAllocations, setManualAllocations] = useState<Record<string, number>>({})
+  const restoredAllocations = useRef<Record<string, number>>({})
 
   const [result, setResult] = useState<MatchingResult | null>(null)
   const [loading, setLoading] = useState(true)
@@ -170,6 +192,8 @@ export default function BuyerMatchingPage() {
         setLocationAddress(draft.locationAddress)
         setParamLatitude(draft.paramLatitude)
         setParamLongitude(draft.paramLongitude)
+        restoredAllocations.current = draft.allocations ?? {}
+        setManualAllocations(draft.allocations ?? {})
       }
       setDraftAccountKey(`${user.id}:${user.role}`)
       setDraftApplied(true)
@@ -188,12 +212,13 @@ export default function BuyerMatchingPage() {
         locationAddress,
         paramLatitude,
         paramLongitude,
+        allocations: manualAllocations,
       } satisfies MatchingDraft)
     }, 150)
     return () => window.clearTimeout(timeout)
   }, [
-    criteria, draftAccountKey, draftApplied, draftReady, locationAddress, paramInputs, paramLatitude, paramLongitude,
-    selectedLocation, showParamEditor, user,
+    criteria, draftAccountKey, draftApplied, draftReady, locationAddress, manualAllocations, paramInputs,
+    paramLatitude, paramLongitude, selectedLocation, showParamEditor, user,
   ])
 
   const availableProducts = Array.from(new Map(
@@ -201,6 +226,18 @@ export default function BuyerMatchingPage() {
       .filter(product => product.is_available && product.quantity >= product.min_order_quantity)
       .map(product => [`${product.name}\u0000${product.unit}`, { name: product.name, unit: product.unit }])
   ).values()).sort((a, b) => a.name.localeCompare(b.name) || a.unit.localeCompare(b.unit))
+
+  const availableVarieties = Array.from(new Set(
+    inventoryProducts
+      .filter(product =>
+        product.is_available &&
+        product.quantity >= product.min_order_quantity &&
+        product.name === paramInputs.product_name &&
+        product.unit === paramInputs.unit &&
+        Boolean(product.variety),
+      )
+      .map(product => product.variety as string),
+  )).sort((a, b) => a.localeCompare(b))
 
   const updateManualLocation = (latitude: string, longitude: string) => {
     setParamLatitude(latitude)
@@ -237,6 +274,18 @@ export default function BuyerMatchingPage() {
 
       const data: MatchingResult = await response.json()
       setResult(data)
+      const restored = restoredAllocations.current
+      const nextAllocations = Object.keys(restored).length > 0
+        ? Object.fromEntries(
+            data.optimal_combination
+              .filter(match => restored[match.product_id] !== undefined)
+              .map(match => [match.product_id, restored[match.product_id]]),
+          )
+        : Object.fromEntries(
+            data.optimal_combination.map(match => [match.product_id, match.allocated_quantity]),
+          )
+      setManualAllocations(nextAllocations)
+      restoredAllocations.current = {}
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to query matching engine')
     } finally {
@@ -344,6 +393,8 @@ export default function BuyerMatchingPage() {
     setParamLatitude(savedProfileLocation ? String(savedProfileLocation.lat) : '')
     setParamLongitude(savedProfileLocation ? String(savedProfileLocation.lng) : '')
     setShowParamEditor(false)
+    restoredAllocations.current = {}
+    setManualAllocations({})
     setLoading(true)
     setError('')
     setNoMinimumEligibleListings(false)
@@ -383,6 +434,8 @@ export default function BuyerMatchingPage() {
     setResult(null)
     setError('')
     setNoMinimumEligibleListings(false)
+    restoredAllocations.current = {}
+    setManualAllocations({})
     executeMatching(updatedCriteria)
   }
 
@@ -390,10 +443,9 @@ export default function BuyerMatchingPage() {
   const handleCreateConsolidatedOrder = async (matches: SupplierMatch[]) => {
     if (orderSubmission.current) return
     if (!matches || matches.length === 0) return
-    if (matches.some(match =>
-      !Number.isSafeInteger(match.available_quantity) ||
-      match.available_quantity < match.min_order_quantity
-    )) {
+    const allocationSummary = getAllocationSummary(matches, criteria.required_quantity)
+    if (!allocationSummary.is_complete || allocationSummary.has_invalid_allocation ||
+      allocationSummary.is_overallocated) {
       setError(t('market.invalid_order_quantity'))
       return
     }
@@ -404,7 +456,7 @@ export default function BuyerMatchingPage() {
     try {
       const items = matches.map(match => ({
         product_id: match.product_id,
-        quantity: match.available_quantity,
+        quantity: match.allocated_quantity,
       }))
 
       const response = await fetch('/api/orders/create', {
@@ -412,7 +464,7 @@ export default function BuyerMatchingPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           items,
-          delivery_address: null,
+          delivery_address: locationAddress.trim() || null,
           delivery_lat: criteria.buyer_location?.lat,
           delivery_lng: criteria.buyer_location?.lng,
           notes: 'Multi-supplier consolidated procurement order',
@@ -462,17 +514,44 @@ export default function BuyerMatchingPage() {
     setTimeout(() => setCopiedManifest(false), 2000)
   }
 
-  const fulfilledQuantity = result?.total_quantity || 0
+  const allocationMatches = useMemo(() => (
+    result?.matches
+      .filter(match => manualAllocations[match.product_id] !== undefined)
+      .map(match => ({
+        ...match,
+        allocated_quantity: manualAllocations[match.product_id],
+        total_cost: manualAllocations[match.product_id] * match.price_per_unit,
+      })) ?? []
+  ), [manualAllocations, result])
+  const allocationSummary = getAllocationSummary(allocationMatches, criteria.required_quantity)
+  const fulfilledQuantity = allocationSummary.allocated_quantity
   const targetQuantity = criteria.required_quantity
-  const fulfillmentPercentage = targetQuantity > 0
-    ? Math.min(100, Math.round((fulfilledQuantity / targetQuantity) * 100))
-    : 0
-  const totalCost = result?.total_cost ?? 0
+  const fulfillmentPercentage = allocationSummary.fulfilment_percentage
+  const totalCost = allocationSummary.produce_subtotal
 
-  const optimalCombination = result?.optimal_combination || []
+  const optimalCombination = allocationMatches
   const reserveMatches = (result?.matches || []).filter(
     m => !optimalCombination.some(opt => opt.product_id === m.product_id)
   )
+
+  const updateAllocation = (productId: string, value: number) => {
+    setManualAllocations(current => ({ ...current, [productId]: value }))
+  }
+
+  const removeAllocation = (productId: string) => {
+    setManualAllocations(current => {
+      const next = { ...current }
+      delete next[productId]
+      return next
+    })
+  }
+
+  const addAllocation = (match: SupplierMatch) => {
+    setManualAllocations(current => ({
+      ...current,
+      [match.product_id]: Math.ceil(match.min_order_quantity),
+    }))
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -573,6 +652,9 @@ export default function BuyerMatchingPage() {
           {result.excluded_missing_coordinates} otherwise eligible supplier(s) were excluded because valid coordinates are missing for the distance filter.
         </Alert>
       )}
+      {result && result.matches.length === 0 && (
+        <Alert type="warning">{t('matching.no_matches')}</Alert>
+      )}
 
       {/* Inline Parameter Modification Drawer */}
       {showParamEditor && (
@@ -587,7 +669,7 @@ export default function BuyerMatchingPage() {
                 <span className="text-xs text-muted-foreground">{t('matching.weights_frozen_note')}</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                 <div>
                   <label className="block font-bold uppercase tracking-wider text-muted-foreground mb-1">
                     {t('matching.field_product')} *
@@ -606,6 +688,7 @@ export default function BuyerMatchingPage() {
                           ...paramInputs,
                           product_name: selectedProduct.name,
                           unit: selectedProduct.unit,
+                          variety: undefined,
                         })
                       } else {
                         setParamInputs({ ...paramInputs, product_name: '', unit: '' })
@@ -619,6 +702,26 @@ export default function BuyerMatchingPage() {
                       <option key={`${product.name}-${product.unit}`} value={index}>
                         {product.name} ({product.unit})
                       </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    {t('matching.field_variety')}
+                  </label>
+                  <select
+                    value={paramInputs.variety ?? 'any'}
+                    onChange={(e) => setParamInputs({
+                      ...paramInputs,
+                      variety: e.target.value === 'any' ? undefined : e.target.value,
+                    })}
+                    className="w-full px-3 py-2 border border-border rounded-lg bg-card-bg text-foreground focus:ring-1 focus:ring-primary text-xs"
+                    disabled={!paramInputs.product_name}
+                  >
+                    <option value="any">{t('matching.any_variety')}</option>
+                    {availableVarieties.map(variety => (
+                      <option key={variety} value={variety}>{variety}</option>
                     ))}
                   </select>
                 </div>
@@ -684,7 +787,26 @@ export default function BuyerMatchingPage() {
                   />
                 </div>
 
-                <div className="sm:col-span-2 lg:col-span-7">
+                <div>
+                  <label className="block font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    {t('matching.field_strategy')}
+                  </label>
+                  <select
+                    value={paramInputs.strategy ?? 'balanced'}
+                    onChange={(e) => setParamInputs({
+                      ...paramInputs,
+                      strategy: e.target.value as ProcurementStrategy,
+                    })}
+                    className="w-full px-3 py-2 border border-border rounded-lg bg-card-bg text-foreground focus:ring-1 focus:ring-primary text-xs"
+                  >
+                    <option value="balanced">{t('matching.strategy_balanced')}</option>
+                    <option value="lowest_cost">{t('matching.strategy_lowest_cost')}</option>
+                    <option value="nearest">{t('matching.strategy_nearest')}</option>
+                    <option value="fewest_suppliers">{t('matching.strategy_fewest')}</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-4">
                   <ProcurementLocation
                     value={selectedLocation}
                     address={locationAddress}
@@ -763,10 +885,15 @@ export default function BuyerMatchingPage() {
                 <div className="flex items-start justify-between">
                   <div>
                     <h2 className="font-display font-bold text-xl text-foreground">
-                      {criteria.product_name} — Grade {criteria.quality_preference === 'any' ? 'A/B' : criteria.quality_preference}
+                      {criteria.product_name}
+                      {criteria.variety ? ` — ${criteria.variety}` : ''}
+                      {' — '}
+                      {criteria.quality_preference === 'any'
+                        ? t('matching.any_grade')
+                        : `${t('matching.grade')} ${criteria.quality_preference}`}
                     </h2>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {t('matching.batch_spec')}
+                      {t('matching.strategy_label')}: {t(`matching.strategy_${criteria.strategy ?? 'balanced'}`)}
                     </p>
                   </div>
                   <div className="text-right">
@@ -827,7 +954,7 @@ export default function BuyerMatchingPage() {
                         <span key={match.product_id} className="inline-flex items-center gap-1 px-2 py-1 rounded bg-card-bg border border-border">
                           <span className={cn('w-2 h-2 rounded-full', idx === 0 ? 'bg-primary' : 'bg-[#8FBF2E]')} />
                           <span className="font-semibold text-foreground">{match.farmer_name.split(' ')[0]}</span>
-                          <span className="text-muted-foreground">({match.available_quantity} {match.unit})</span>
+                          <span className="text-muted-foreground">({match.allocated_quantity} {match.unit})</span>
                           {idx < optimalCombination.length - 1 && <span className="font-bold text-muted-foreground ml-1">+</span>}
                         </span>
                       ))}
@@ -843,7 +970,9 @@ export default function BuyerMatchingPage() {
                 <div className="space-y-2">
                   <div className="h-5 w-full bg-neutral-200 dark:bg-card-hover rounded-lg overflow-hidden flex p-0.5 gap-0.5">
                     {optimalCombination.map((match, idx) => {
-                      const share = Math.round((match.available_quantity / fulfilledQuantity) * 100)
+                      const share = fulfilledQuantity > 0
+                        ? Math.round((match.allocated_quantity / fulfilledQuantity) * 100)
+                        : 0
                       const isPrimary = idx === 0
                       return (
                         <motion.div
@@ -855,10 +984,10 @@ export default function BuyerMatchingPage() {
                             'h-full rounded flex items-center justify-between px-2 text-[10px] font-mono font-semibold transition-all',
                             isPrimary ? 'bg-primary text-white' : 'bg-[#8FBF2E] text-neutral-900'
                           )}
-                          title={`${match.farmer_name}: ${match.available_quantity} ${match.unit} (${share}%)`}
+                          title={`${match.farmer_name}: ${match.allocated_quantity} ${match.unit} (${share}%)`}
                         >
                           <span className="truncate">{match.farmer_name}</span>
-                          <span>{match.available_quantity} {match.unit}</span>
+                          <span>{match.allocated_quantity} {match.unit}</span>
                         </motion.div>
                       )
                     })}
@@ -867,7 +996,9 @@ export default function BuyerMatchingPage() {
                   {/* Share Legend Grid */}
                   <div className="grid grid-cols-2 gap-2 text-xs pt-1">
                     {optimalCombination.map((match, idx) => {
-                      const share = Math.round((match.available_quantity / fulfilledQuantity) * 100)
+                      const share = fulfilledQuantity > 0
+                        ? Math.round((match.allocated_quantity / fulfilledQuantity) * 100)
+                        : 0
                       const isPrimary = idx === 0
                       return (
                         <div key={match.product_id} className="flex items-start gap-2">
@@ -875,7 +1006,7 @@ export default function BuyerMatchingPage() {
                           <div>
                             <p className="font-semibold text-foreground leading-tight">{match.farmer_name}</p>
                             <p className="text-[11px] text-muted-foreground font-mono">
-                              {match.available_quantity} {match.unit} • {share}% share (₹{match.price_per_unit}/{match.unit})
+                              {match.allocated_quantity} {match.unit} • {share}% share (₹{match.price_per_unit}/{match.unit})
                             </p>
                           </div>
                         </div>
@@ -905,37 +1036,104 @@ export default function BuyerMatchingPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <div className="p-3 rounded-lg bg-neutral-50 dark:bg-card-bg/40 border border-border">
                     <span className="text-[11px] text-muted-foreground block mb-1">
-                      {t('matching.total_proc_val')}
+                      {t('matching.requested_quantity')}
                     </span>
-                    <span className="font-mono font-bold text-2xl text-foreground block leading-none">
-                      ₹{totalCost.toLocaleString()}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground block mt-1.5 font-mono">
-                      {optimalCombination.map(m => `${m.available_quantity}${m.unit}×₹${m.price_per_unit}`).join(' + ')}
+                    <span className="font-mono font-bold text-lg text-foreground block leading-none">
+                      {targetQuantity} {criteria.unit}
                     </span>
                   </div>
-
-                  <div className="p-3 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-[11px] text-emerald-900 dark:text-emerald-300 font-medium">
-                        {t('matching.products_matched')}
-                      </span>
-                    </div>
-                    <span className="font-mono font-bold text-xl text-emerald-700 dark:text-emerald-400 block leading-none">
-                      {new Set((result?.matches ?? []).map(match => match.product_id)).size}
+                  <div className="p-3 rounded-lg bg-neutral-50 dark:bg-card-bg/40 border border-border">
+                    <span className="text-[11px] text-muted-foreground block mb-1">
+                      {t('matching.allocated_quantity')}
                     </span>
-                    <span className="text-[10px] text-emerald-800 dark:text-emerald-300 block mt-1 leading-tight">
-                      {t('matching.live_listings_matched')}
+                    <span className="font-mono font-bold text-lg text-foreground block leading-none">
+                      {fulfilledQuantity} {criteria.unit}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-lg bg-neutral-50 dark:bg-card-bg/40 border border-border">
+                    <span className="text-[11px] text-muted-foreground block mb-1">
+                      {t('matching.remaining_quantity')}
+                    </span>
+                    <span className="font-mono font-bold text-lg text-foreground block leading-none">
+                      {allocationSummary.remaining_quantity} {criteria.unit}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-lg bg-neutral-50 dark:bg-card-bg/40 border border-border">
+                    <span className="text-[11px] text-muted-foreground block mb-1">
+                      {t('matching.selected_suppliers')}
+                    </span>
+                    <span className="font-mono font-bold text-lg text-foreground block leading-none">
+                      {allocationSummary.selected_supplier_count}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-lg bg-neutral-50 dark:bg-card-bg/40 border border-border">
+                    <span className="text-[11px] text-muted-foreground block mb-1">
+                      {t('matching.produce_subtotal')}
+                    </span>
+                    <span className="font-mono font-bold text-lg text-foreground block leading-none">
+                      ₹{totalCost.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-lg bg-neutral-50 dark:bg-card-bg/40 border border-border">
+                    <span className="text-[11px] text-muted-foreground block mb-1">
+                      {t('matching.weighted_average')}
+                    </span>
+                    <span className="font-mono font-bold text-lg text-foreground block leading-none">
+                      ₹{allocationSummary.weighted_average_unit_price.toFixed(2)} / {criteria.unit}
                     </span>
                   </div>
                 </div>
 
-                <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 pt-1 italic">
+                <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 pt-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
-                  <span>{t('matching.sih_calc_note')}</span>
+                  <span>{t('matching.logistics_unavailable')}</span>
+                </div>
+
+                {!allocationSummary.is_complete && (
+                  <Alert type="warning">
+                    {allocationSummary.is_overallocated
+                      ? t('matching.overallocated_warning')
+                      : allocationSummary.has_invalid_allocation
+                        ? t('matching.invalid_allocation_warning')
+                        : t('matching.incomplete_warning')}
+                  </Alert>
+                )}
+
+                <div className="rounded-lg border border-border bg-card-bg p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      {t('matching.order_review')}
+                    </span>
+                    <Badge variant={allocationSummary.is_complete ? 'success' : 'warning'} size="sm">
+                      {allocationSummary.is_complete
+                        ? t('matching.fulfilment_complete')
+                        : t('matching.fulfilment_partial')}
+                    </Badge>
+                  </div>
+                  <div className="space-y-1 text-xs">
+                    {optimalCombination.map(match => (
+                      <div key={match.product_id} className="flex items-center justify-between gap-3">
+                        <span className="truncate text-muted-foreground">{match.farmer_name}</span>
+                        <span className="font-mono text-foreground">
+                          {match.allocated_quantity} {match.unit} · ₹
+                          {(match.allocated_quantity * match.price_per_unit).toLocaleString(undefined, {
+                            maximumFractionDigits: 2,
+                          })}
+                        </span>
+                      </div>
+                    ))}
+                    <div className="flex items-start justify-between gap-3 border-t border-border pt-2">
+                      <span className="text-muted-foreground">{t('matching.delivery_dest')}</span>
+                      <span className="max-w-[70%] text-right font-mono text-foreground">
+                        {locationAddress.trim() || (criteria.buyer_location
+                          ? `${criteria.buyer_location.lat}, ${criteria.buyer_location.lng}`
+                          : t('matching.delivery_location_not_provided'))}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 <Button
@@ -944,6 +1142,7 @@ export default function BuyerMatchingPage() {
                   className="w-full h-12 text-sm font-bold shadow-md active:scale-98"
                   onClick={() => handleCreateConsolidatedOrder(optimalCombination)}
                   isLoading={isPlacingOrder}
+                  disabled={!allocationSummary.is_complete || isPlacingOrder}
                 >
                   <span>{t('matching.btn_proceed_order')}</span>
                   <ArrowRight className="w-4 h-4 ml-1.5" />
@@ -1038,8 +1237,10 @@ export default function BuyerMatchingPage() {
             <StaggerContainer className="space-y-4">
               {optimalCombination.map((match, index) => {
                 const isFirst = index === 0
-                const sharePercent = Math.round((match.available_quantity / fulfilledQuantity) * 100)
-                const lotSubtotal = match.available_quantity * match.price_per_unit
+                const sharePercent = fulfilledQuantity > 0
+                  ? Math.round((match.allocated_quantity / fulfilledQuantity) * 100)
+                  : 0
+                const lotSubtotal = match.allocated_quantity * match.price_per_unit
 
                 return (
                   <StaggerItem key={match.product_id}>
@@ -1069,8 +1270,8 @@ export default function BuyerMatchingPage() {
                       )}>
                         <Check className="w-3.5 h-3.5" />
                         {isFirst
-                          ? `${t('matching.allocated_pill')}: ${match.available_quantity} ${match.unit}`
-                          : `${t('matching.deficit_pill')}: ${match.available_quantity} ${match.unit}`}
+                          ? `${t('matching.allocated_pill')}: ${match.allocated_quantity} ${match.unit}`
+                          : `${t('matching.deficit_pill')}: ${match.allocated_quantity} ${match.unit}`}
                       </span>
                     </div>
 
@@ -1115,14 +1316,25 @@ export default function BuyerMatchingPage() {
                     </div>
 
                     {/* Commercials Grid */}
-                    <div className="grid grid-cols-3 gap-3 p-3 rounded-lg bg-neutral-50 dark:bg-card-bg/40 border border-border text-center sm:text-left">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3 rounded-lg bg-neutral-50 dark:bg-card-bg/40 border border-border text-center sm:text-left">
                       <div>
                         <span className="text-[11px] text-muted-foreground block">{t('matching.allocated_vol')}</span>
-                        <span className="font-mono font-bold text-sm text-foreground">
-                          {match.available_quantity} {match.unit} ({sharePercent}%)
-                        </span>
+                        <Input
+                          type="number"
+                          min={match.min_order_quantity}
+                          max={match.available_quantity}
+                          step="1"
+                          value={match.allocated_quantity}
+                          onChange={(event) => updateAllocation(
+                            match.product_id,
+                            event.target.value === '' ? 0 : Number(event.target.value),
+                          )}
+                          className="mt-1 h-9 text-sm font-mono"
+                          aria-label={`${t('matching.allocated_vol')}: ${match.farmer_name}`}
+                        />
                         <span className="block text-[10px] text-muted-foreground">
-                          {t('market.minimum_order')}: {match.min_order_quantity} {match.unit}
+                          {t('matching.available_stock')}: {match.available_quantity} {match.unit} ·
+                          {' '}{t('market.minimum_order')}: {match.min_order_quantity} {match.unit}
                         </span>
                       </div>
                       <div>
@@ -1136,6 +1348,17 @@ export default function BuyerMatchingPage() {
                         <span className="font-mono font-bold text-sm text-primary dark:text-[#8FBF2E]">
                           ₹{lotSubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
+                      </div>
+                      <div className="flex items-end">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="w-full text-xs"
+                          onClick={() => removeAllocation(match.product_id)}
+                        >
+                          {t('matching.remove_supplier')}
+                        </Button>
                       </div>
                     </div>
 
@@ -1170,6 +1393,18 @@ export default function BuyerMatchingPage() {
                           <span className="font-bold text-foreground">{match.score_breakdown.farmer_reliability}/10</span>
                         </div>
                       </div>
+                          <div className="flex flex-wrap gap-2 text-[11px]">
+                            <Badge variant={match.quality_assessment_available ? 'success' : 'outline'} size="sm">
+                              {match.quality_assessment_available
+                                ? t('matching.quality_evidence_available')
+                                : t('matching.quality_evidence_unavailable')}
+                            </Badge>
+                            <Badge variant="outline" size="sm">
+                              {match.distance === null
+                                ? t('matching.distance_not_evaluated')
+                                : t('matching.distance_haversine')}
+                            </Badge>
+                          </div>
                     </div>
 
                     {/* Decision Rationale */}
@@ -1252,9 +1487,9 @@ export default function BuyerMatchingPage() {
                             variant="outline"
                             size="sm"
                             className="text-xs"
-                            onClick={() => handleCreateConsolidatedOrder([match])}
+                            onClick={() => addAllocation(match)}
                           >
-                            {t('matching.btn_select_single')}
+                            {t('matching.add_supplier')}
                           </Button>
                         </div>
                       </div>

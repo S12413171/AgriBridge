@@ -14,6 +14,7 @@ const criteriaSchema = z.object({
   product_name: z.string().trim().min(1).max(100),
   unit: z.enum(['kg', 'quintal', 'tonne', 'pieces', 'dozen']),
   required_quantity: z.number().int().positive().max(10_000_000),
+  variety: z.string().trim().min(1).max(100).optional(),
   max_price: z.number().positive().max(1_000_000).optional(),
   buyer_location: z.object({
     lat: z.number().min(-90).max(90),
@@ -22,6 +23,7 @@ const criteriaSchema = z.object({
   availability_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidIsoDate).optional(),
   quality_preference: z.enum(['A', 'B', 'C', 'any']).optional(),
   max_distance: z.number().min(0).max(20_000).optional(),
+  strategy: z.enum(['balanced', 'lowest_cost', 'nearest', 'fewest_suppliers']).optional(),
 }).strict().refine(
   (criteria) => criteria.max_distance === undefined || criteria.buyer_location !== undefined,
   { message: 'Provide buyer coordinates to filter by distance.' },

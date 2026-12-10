@@ -1,10 +1,14 @@
-// Matching Engine Scoring System
-// This will be enhanced with AI/ML services later
+export type ProcurementStrategy =
+  | 'balanced'
+  | 'lowest_cost'
+  | 'nearest'
+  | 'fewest_suppliers'
 
 export interface MatchingCriteria {
   product_name: string
   unit: string
   required_quantity: number
+  variety?: string
   max_price?: number
   buyer_location?: {
     lat: number
@@ -12,7 +16,8 @@ export interface MatchingCriteria {
   }
   availability_date?: string
   quality_preference?: 'A' | 'B' | 'C' | 'any'
-  max_distance?: number // in km
+  max_distance?: number
+  strategy?: ProcurementStrategy
 }
 
 export interface ScoreBreakdown {
@@ -43,6 +48,7 @@ export interface SupplierCandidate {
   harvest_date: string | null
   availability_date: string
   is_available: boolean
+  quality_assessment_available?: boolean
 }
 
 export interface SupplierMatch {
@@ -58,15 +64,18 @@ export interface SupplierMatch {
   category: string | null
   product_variety?: string | null
   available_quantity: number
+  allocated_quantity: number
   unit: string
   price_per_unit: number
   quality_grade: string | null
+  quality_assessment_available: boolean
   image_url: string | null
   min_order_quantity: number
   harvest_date: string | null
   availability_date: string
   distance: number | null
-  match_score: number // 0-100
+  distance_method: 'haversine_straight_line' | 'unavailable'
+  match_score: number
   score_breakdown: ScoreBreakdown
   match_reasons: string[]
   total_cost: number
@@ -79,29 +88,61 @@ export interface MatchingResult {
   optimal_combination: SupplierMatch[]
   total_cost: number
   total_quantity: number
+  remaining_quantity: number
+  fulfilment_percentage: number
+  weighted_average_unit_price: number
+  is_complete: boolean
+  strategy: ProcurementStrategy
+  recommendation_method: 'deterministic_heuristic'
   recommendations: string[]
   excluded_missing_coordinates: number
 }
 
-// Haversine formula for distance calculation
-function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371 // Earth's radius in km
-  const dLat = (lat2 - lat1) * Math.PI / 180
-  const dLon = (lon2 - lon1) * Math.PI / 180
-  const a = 
-    Math.sin(dLat/2) * Math.sin(dLat/2) +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
-    Math.sin(dLon/2) * Math.sin(dLon/2)
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))
-  return R * c
+export interface AllocationSummary {
+  allocated_quantity: number
+  remaining_quantity: number
+  fulfilment_percentage: number
+  selected_supplier_count: number
+  produce_subtotal: number
+  weighted_average_unit_price: number
+  is_complete: boolean
+  is_overallocated: boolean
+  has_invalid_allocation: boolean
 }
 
-// Calculate match score for a single supplier
+const STRATEGIES: ProcurementStrategy[] = [
+  'balanced',
+  'lowest_cost',
+  'nearest',
+  'fewest_suppliers',
+]
+
+function normalized(value: string): string {
+  return value.trim().normalize('NFKC').toLocaleLowerCase()
+}
+
+function calculateDistance(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number {
+  const earthRadiusKm = 6371
+  const latitudeDifference = (lat2 - lat1) * Math.PI / 180
+  const longitudeDifference = (lon2 - lon1) * Math.PI / 180
+  const a =
+    Math.sin(latitudeDifference / 2) ** 2 +
+    Math.cos(lat1 * Math.PI / 180) *
+      Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(longitudeDifference / 2) ** 2
+  return earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
 function calculateMatchScore(
   supplier: SupplierCandidate,
-  criteria: MatchingCriteria
+  criteria: MatchingCriteria,
 ): { score: number; breakdown: ScoreBreakdown; reasons: string[] } {
-  const breakdown = {
+  const breakdown: ScoreBreakdown = {
     quantity_match: 0,
     price_competitiveness: 0,
     proximity: 0,
@@ -111,317 +152,429 @@ function calculateMatchScore(
   }
   const reasons: string[] = []
 
-  // 1. Quantity Match (0-20 points)
   const quantityRatio = supplier.available_quantity / criteria.required_quantity
   if (quantityRatio >= 1) {
     breakdown.quantity_match = 20
-    reasons.push(`Can fulfill ${Math.round(quantityRatio * 100)}% of required quantity`)
+    reasons.push(`Can fulfill ${Math.round(quantityRatio * 100)}% of the required quantity`)
   } else if (quantityRatio >= 0.5) {
     breakdown.quantity_match = 15
-    reasons.push(`Can fulfill ${Math.round(quantityRatio * 100)}% of required quantity`)
+    reasons.push(`Can fulfill ${Math.round(quantityRatio * 100)}% of the required quantity`)
   } else {
     breakdown.quantity_match = 5
-    reasons.push(`Limited quantity available (${Math.round(quantityRatio * 100)}% of requirement)`)
+    reasons.push(`Limited quantity available (${Math.round(quantityRatio * 100)}% of the requirement)`)
   }
 
-  // 2. Price Competitiveness (0-20 points)
-  if (criteria.max_price) {
-    const priceRatio = criteria.max_price / supplier.price_per_unit
-    if (priceRatio >= 1.2) {
-      breakdown.price_competitiveness = 20
-      reasons.push(`Excellent price - ${Math.round((1 - supplier.price_per_unit / criteria.max_price) * 100)}% below max`)
-    } else if (priceRatio >= 1) {
-      breakdown.price_competitiveness = 15
-      reasons.push(`Good price - within budget`)
+  if (criteria.max_price !== undefined) {
+    if (supplier.price_per_unit <= criteria.max_price) {
+      breakdown.price_competitiveness = supplier.price_per_unit <= criteria.max_price * 0.85 ? 20 : 15
+      reasons.push('Unit price is within the buyer maximum')
     } else {
       breakdown.price_competitiveness = 5
-      reasons.push(`Price above maximum limit`)
+      reasons.push('Unit price exceeds the buyer maximum')
     }
   } else {
-    // No max price, give average score
     breakdown.price_competitiveness = 15
-    reasons.push(`Competitive market price`)
+    reasons.push('Unit price is included in the live listing')
   }
 
-  // 3. Proximity (0-20 points)
-  const buyerLocation = criteria.buyer_location
-  const supplierLatitude = supplier.location_lat
-  const supplierLongitude = supplier.location_lng
   const distance =
-    buyerLocation && supplierLatitude !== null && supplierLongitude !== null
+    criteria.buyer_location &&
+    supplier.location_lat !== null &&
+    supplier.location_lng !== null
       ? calculateDistance(
-          buyerLocation.lat,
-          buyerLocation.lng,
-          supplierLatitude,
-          supplierLongitude
+          criteria.buyer_location.lat,
+          criteria.buyer_location.lng,
+          supplier.location_lat,
+          supplier.location_lng,
         )
       : null
-
   if (distance === null) {
-    reasons.push('Buyer or supplier location is unavailable; proximity was not scored')
-  } else if (criteria.max_distance !== undefined && distance > criteria.max_distance) {
-    breakdown.proximity = 0
-    reasons.push(`Outside preferred estimated straight-line distance range (${Math.round(distance)} km)`)
+    reasons.push('Distance was not scored because coordinates are unavailable')
   } else if (distance <= 20) {
     breakdown.proximity = 20
-    reasons.push(`Very close - ${Math.round(distance)} km estimated straight-line distance`)
+    reasons.push(`Approximately ${Math.round(distance)} km straight-line distance`)
   } else if (distance <= 50) {
     breakdown.proximity = 15
-    reasons.push(`Nearby - ${Math.round(distance)} km estimated straight-line distance`)
+    reasons.push(`Approximately ${Math.round(distance)} km straight-line distance`)
   } else if (distance <= 100) {
     breakdown.proximity = 10
-    reasons.push(`Moderate distance - ${Math.round(distance)} km estimated straight-line distance`)
+    reasons.push(`Approximately ${Math.round(distance)} km straight-line distance`)
   } else {
     breakdown.proximity = 5
-    reasons.push(`Distant - ${Math.round(distance)} km estimated straight-line distance`)
+    reasons.push(`Approximately ${Math.round(distance)} km straight-line distance`)
   }
 
-  // 4. Quality Match (0-15 points)
-  const qualityScores: Record<string, number> = { 'A': 15, 'B': 10, 'C': 5 }
+  const qualityScores: Record<string, number> = { A: 15, B: 10, C: 5 }
   if (!supplier.quality_grade) {
-    reasons.push('Quality grade is unavailable; quality was not scored')
+    reasons.push('Quality grade is unavailable')
   } else if (!criteria.quality_preference || criteria.quality_preference === 'any') {
-    breakdown.quality_match = qualityScores[supplier.quality_grade] || 10
-    reasons.push(`Grade ${supplier.quality_grade} quality`)
+    breakdown.quality_match = qualityScores[supplier.quality_grade] ?? 10
+    reasons.push(`Listing grade is ${supplier.quality_grade}`)
   } else if (supplier.quality_grade === criteria.quality_preference) {
     breakdown.quality_match = 15
-    reasons.push(`Exact quality match - Grade ${supplier.quality_grade}`)
-  } else if (
-    (criteria.quality_preference === 'A' && supplier.quality_grade === 'B') ||
-    (criteria.quality_preference === 'B' && supplier.quality_grade === 'C')
-  ) {
-    breakdown.quality_match = 10
-    reasons.push(`Close quality match - Grade ${supplier.quality_grade}`)
+    reasons.push(`Exact requested grade match (${supplier.quality_grade})`)
   } else {
     breakdown.quality_match = 5
-    reasons.push(`Acceptable quality - Grade ${supplier.quality_grade}`)
+    reasons.push(`Listing grade ${supplier.quality_grade} does not match the requested grade`)
   }
 
-  // 5. Availability (0-15 points)
-  const availabilityDate = new Date(supplier.availability_date)
-  const requestedDate = criteria.availability_date ? new Date(criteria.availability_date) : new Date()
-  const daysDiff = Math.ceil((availabilityDate.getTime() - requestedDate.getTime()) / (1000 * 60 * 60 * 24))
-  
-  if (daysDiff <= 0) {
+  const availabilityDate = new Date(`${supplier.availability_date}T00:00:00Z`)
+  const requestedDate = criteria.availability_date
+    ? new Date(`${criteria.availability_date}T00:00:00Z`)
+    : new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`)
+  const daysDifference = Math.ceil((availabilityDate.getTime() - requestedDate.getTime()) / 86_400_000)
+  if (daysDifference <= 0) {
     breakdown.availability = 15
-    reasons.push(`Available immediately or before requested date`)
-  } else if (daysDiff <= 3) {
+    reasons.push('Listing is available by the requested date')
+  } else if (daysDifference <= 3) {
     breakdown.availability = 12
-    reasons.push(`Available within 3 days`)
-  } else if (daysDiff <= 7) {
+    reasons.push(`Listing is available in ${daysDifference} days`)
+  } else if (daysDifference <= 7) {
     breakdown.availability = 8
-    reasons.push(`Available within a week`)
+    reasons.push(`Listing is available in ${daysDifference} days`)
   } else {
     breakdown.availability = 4
-    reasons.push(`Available in ${daysDiff} days`)
+    reasons.push(`Listing is available in ${daysDifference} days`)
   }
 
-  // 6. Farmer Reliability (0-10 points)
-  const farmerRating = supplier.farmer_rating
-  if (farmerRating === null) {
-    reasons.push('Farmer rating is unavailable; reliability was not scored')
+  if (supplier.farmer_rating === null) {
+    reasons.push('Farmer rating is unavailable')
   } else {
-    breakdown.farmer_reliability = (farmerRating / 5) * 10
-    if (farmerRating >= 4.5) {
-      reasons.push(`Highly rated farmer (${farmerRating}/5)`)
-    } else if (farmerRating >= 4.0) {
-      reasons.push(`Well-rated farmer (${farmerRating}/5)`)
-    } else {
-      reasons.push(`Farmer rating: ${farmerRating}/5`)
-    }
+    breakdown.farmer_reliability = (supplier.farmer_rating / 5) * 10
+    reasons.push(`Farmer rating is ${supplier.farmer_rating}/5`)
   }
-
-  // Calculate total score
-  const totalScore = Object.values(breakdown).reduce((sum, val) => sum + val, 0)
 
   return {
-    score: totalScore,
+    score: Object.values(breakdown).reduce((sum, value) => sum + value, 0),
     breakdown,
     reasons,
   }
 }
 
-// Find optimal combination of suppliers to fulfill requirement
-function findOptimalCombination(
-  matches: SupplierMatch[],
-  requiredQuantity: number
-): SupplierMatch[] {
-  const sortedMatches = [...matches].sort((a, b) => b.match_score - a.match_score)
-  
-  const combination: SupplierMatch[] = []
-  let remainingQuantity = requiredQuantity
-
-  for (let index = 0; index < sortedMatches.length; index++) {
-    const match = sortedMatches[index]
-    if (remainingQuantity <= 0) break
-
-    let allocatedQuantity = Math.min(match.available_quantity, remainingQuantity)
-    if (allocatedQuantity < match.min_order_quantity) continue
-
-    const leftover = remainingQuantity - allocatedQuantity
-    if (leftover > 0) {
-      const nextSupplier = sortedMatches.slice(index + 1).find(
-        candidate =>
-          candidate.available_quantity >= candidate.min_order_quantity &&
-          candidate.min_order_quantity > leftover &&
-          remainingQuantity - candidate.min_order_quantity >= match.min_order_quantity &&
-          remainingQuantity - candidate.min_order_quantity <= match.available_quantity
-      )
-      if (nextSupplier) {
-        allocatedQuantity = remainingQuantity - nextSupplier.min_order_quantity
-      }
-    }
-
-    combination.push({
-      ...match,
-      available_quantity: allocatedQuantity,
-      total_cost: allocatedQuantity * match.price_per_unit,
-    })
-    remainingQuantity -= allocatedQuantity
-  }
-
-  return combination
+function compareStable(a: SupplierMatch, b: SupplierMatch): number {
+  return b.match_score - a.match_score ||
+    a.price_per_unit - b.price_per_unit ||
+    (a.distance ?? Number.POSITIVE_INFINITY) - (b.distance ?? Number.POSITIVE_INFINITY) ||
+    a.product_id.localeCompare(b.product_id)
 }
 
-// Main matching function
+function strategySort(strategy: ProcurementStrategy): (a: SupplierMatch, b: SupplierMatch) => number {
+  if (strategy === 'lowest_cost') {
+    return (a, b) =>
+      a.price_per_unit - b.price_per_unit ||
+      compareStable(a, b)
+  }
+  if (strategy === 'nearest') {
+    return (a, b) =>
+      (a.distance ?? Number.POSITIVE_INFINITY) - (b.distance ?? Number.POSITIVE_INFINITY) ||
+      a.price_per_unit - b.price_per_unit ||
+      compareStable(a, b)
+  }
+  return compareStable
+}
+
+function allocationForSubset(
+  candidates: SupplierMatch[],
+  targetQuantity: number,
+  strategy: ProcurementStrategy,
+): SupplierMatch[] | null {
+  const minimum = candidates.reduce(
+    (sum, candidate) => sum + Math.ceil(candidate.min_order_quantity),
+    0,
+  )
+  const capacity = candidates.reduce((sum, candidate) => sum + candidate.available_quantity, 0)
+  if (targetQuantity < minimum || targetQuantity > capacity) return null
+
+  const allocations = candidates.map(candidate => ({
+    ...candidate,
+    allocated_quantity: Math.ceil(candidate.min_order_quantity),
+    total_cost: Math.ceil(candidate.min_order_quantity) * candidate.price_per_unit,
+  }))
+  let remaining = targetQuantity - minimum
+  const ordered = [...allocations].sort(strategySort(strategy))
+
+  for (const candidate of ordered) {
+    if (remaining <= 0) break
+    const allocation = allocations.find(item => item.product_id === candidate.product_id)
+    if (!allocation) continue
+    const additional = Math.min(
+      remaining,
+      allocation.available_quantity - allocation.allocated_quantity,
+    )
+    allocation.allocated_quantity += additional
+    allocation.total_cost = allocation.allocated_quantity * allocation.price_per_unit
+    remaining -= additional
+  }
+
+  if (remaining > 0) return null
+  return allocations.sort((a, b) => a.product_id.localeCompare(b.product_id))
+}
+
+function objectiveScore(
+  allocation: SupplierMatch[],
+  strategy: ProcurementStrategy,
+): number {
+  const quantity = allocation.reduce((sum, item) => sum + item.allocated_quantity, 0)
+  const cost = allocation.reduce((sum, item) => sum + item.total_cost, 0)
+  const weightedScore = allocation.reduce(
+    (sum, item) => sum + item.match_score * item.allocated_quantity,
+    0,
+  ) / Math.max(quantity, 1)
+  const weightedDistance = allocation.reduce(
+    (sum, item) => sum + (item.distance ?? 20_000) * item.allocated_quantity,
+    0,
+  ) / Math.max(quantity, 1)
+
+  if (strategy === 'lowest_cost') return cost
+  if (strategy === 'nearest') return weightedDistance
+  if (strategy === 'fewest_suppliers') return allocation.length * 1_000_000_000 + cost
+  return cost - weightedScore * 1000 + allocation.length * 100
+}
+
+function combinations<T>(values: T[], size: number): T[][] {
+  if (size === 1) return values.map(value => [value])
+  const output: T[][] = []
+  const visit = (start: number, selected: T[]) => {
+    if (selected.length === size) {
+      output.push([...selected])
+      return
+    }
+    for (let index = start; index <= values.length - (size - selected.length); index += 1) {
+      selected.push(values[index])
+      visit(index + 1, selected)
+      selected.pop()
+    }
+  }
+  visit(0, [])
+  return output
+}
+
+function allocateSuppliers(
+  matches: SupplierMatch[],
+  requiredQuantity: number,
+  strategy: ProcurementStrategy,
+): SupplierMatch[] {
+  if (matches.length === 0 || requiredQuantity <= 0) return []
+
+  const candidates = [...matches].sort(strategySort(strategy))
+  const totalCapacity = candidates.reduce((sum, match) => sum + match.available_quantity, 0)
+  const targetQuantity = Math.min(requiredQuantity, totalCapacity)
+
+  if (candidates.length <= 12) {
+    let best: SupplierMatch[] | null = null
+    let bestObjective = Number.POSITIVE_INFINITY
+    const maximumSubsetSize = strategy === 'fewest_suppliers'
+      ? candidates.length
+      : Math.min(candidates.length, 8)
+
+    for (let size = 1; size <= maximumSubsetSize; size += 1) {
+      for (const subset of combinations(candidates, size)) {
+        const allocation = allocationForSubset(subset, targetQuantity, strategy)
+        if (!allocation) continue
+        const objective = objectiveScore(allocation, strategy)
+        if (
+          objective < bestObjective ||
+          (objective === bestObjective &&
+            allocation.map(item => item.product_id).join('|') <
+              (best?.map(item => item.product_id).join('|') ?? ''))
+        ) {
+          best = allocation
+          bestObjective = objective
+        }
+      }
+      if (strategy === 'fewest_suppliers' && best) break
+    }
+    if (best) return best
+  }
+
+  const fallback: SupplierMatch[] = []
+  let remaining = targetQuantity
+  for (const match of candidates) {
+    if (remaining <= 0) break
+    const minimumOrder = Math.ceil(match.min_order_quantity)
+    if (match.available_quantity < minimumOrder) continue
+    if (remaining < minimumOrder) continue
+    const allocatedQuantity = Math.min(match.available_quantity, remaining)
+    fallback.push({
+      ...match,
+      allocated_quantity: allocatedQuantity,
+      total_cost: allocatedQuantity * match.price_per_unit,
+    })
+    remaining -= allocatedQuantity
+  }
+  return fallback
+}
+
+function getAllocationSummary(
+  allocations: SupplierMatch[],
+  requiredQuantity: number,
+): AllocationSummary {
+  const allocatedQuantity = allocations.reduce(
+    (sum, allocation) => sum + allocation.allocated_quantity,
+    0,
+  )
+  const produceSubtotal = allocations.reduce(
+    (sum, allocation) => sum + allocation.allocated_quantity * allocation.price_per_unit,
+    0,
+  )
+  const hasInvalidAllocation = allocations.some(allocation =>
+    !Number.isFinite(allocation.allocated_quantity) ||
+    !Number.isSafeInteger(allocation.allocated_quantity) ||
+    allocation.allocated_quantity < allocation.min_order_quantity ||
+    allocation.allocated_quantity > allocation.available_quantity,
+  )
+  return {
+    allocated_quantity: allocatedQuantity,
+    remaining_quantity: Math.max(0, requiredQuantity - allocatedQuantity),
+    fulfilment_percentage: requiredQuantity > 0
+      ? Math.min(100, Math.round((allocatedQuantity / requiredQuantity) * 100))
+      : 0,
+    selected_supplier_count: allocations.length,
+    produce_subtotal: produceSubtotal,
+    weighted_average_unit_price: allocatedQuantity > 0
+      ? produceSubtotal / allocatedQuantity
+      : 0,
+    is_complete: allocatedQuantity === requiredQuantity && !hasInvalidAllocation,
+    is_overallocated: allocatedQuantity > requiredQuantity,
+    has_invalid_allocation: hasInvalidAllocation,
+  }
+}
+
 export function findMatchingSuppliers(
   suppliers: SupplierCandidate[],
-  criteria: MatchingCriteria
+  criteria: MatchingCriteria,
 ): MatchingResult {
-  const otherwiseEligibleSuppliers = suppliers.filter(supplier => {
-    const nameMatch =
-      supplier.product_name.trim().normalize('NFKC').toLocaleLowerCase() ===
-        criteria.product_name.trim().normalize('NFKC').toLocaleLowerCase() &&
-      supplier.unit.trim().toLocaleLowerCase() === criteria.unit.trim().toLocaleLowerCase()
-    const available = supplier.is_available
-    const quantityMatch =
+  const strategy = STRATEGIES.includes(criteria.strategy ?? 'balanced')
+    ? criteria.strategy ?? 'balanced'
+    : 'balanced'
+  const otherwiseEligible = suppliers.filter(supplier => {
+    const nameMatches = normalized(supplier.product_name) === normalized(criteria.product_name)
+    const unitMatches = normalized(supplier.unit) === normalized(criteria.unit)
+    const varietyMatches =
+      !criteria.variety ||
+      normalized(criteria.variety) === 'any' ||
+      (supplier.variety !== null && supplier.variety !== undefined &&
+        normalized(supplier.variety) === normalized(criteria.variety))
+    const quantityMatches =
       supplier.available_quantity >= supplier.min_order_quantity &&
-      supplier.min_order_quantity > 0
-    
-    // Filter by max price if specified
-    let priceMatch = true
-    if (criteria.max_price !== undefined) {
-      priceMatch = supplier.price_per_unit <= criteria.max_price
-    }
-
-    // Filter by quality preference
-    let qualityMatch = true
-    if (criteria.quality_preference && criteria.quality_preference !== 'any') {
-      qualityMatch = supplier.quality_grade === criteria.quality_preference
-    }
-
-    return nameMatch && available && quantityMatch && priceMatch && qualityMatch
+      supplier.min_order_quantity > 0 &&
+      supplier.available_quantity > 0
+    const priceMatches =
+      criteria.max_price === undefined || supplier.price_per_unit <= criteria.max_price
+    const qualityMatches =
+      !criteria.quality_preference ||
+      criteria.quality_preference === 'any' ||
+      supplier.quality_grade === criteria.quality_preference
+    return nameMatches && unitMatches && varietyMatches &&
+      supplier.is_available && quantityMatches && priceMatches && qualityMatches
   })
+
   const excludedMissingCoordinates = criteria.max_distance === undefined
     ? 0
-    : otherwiseEligibleSuppliers.filter(supplier =>
+    : otherwiseEligible.filter(supplier =>
         !criteria.buyer_location ||
         supplier.location_lat === null ||
-        supplier.location_lng === null
+        supplier.location_lng === null,
       ).length
-  const eligibleSuppliers = otherwiseEligibleSuppliers.filter(supplier => {
+
+  const eligible = otherwiseEligible.filter(supplier => {
     if (criteria.max_distance === undefined) return true
-    if (!criteria.buyer_location || supplier.location_lat === null || supplier.location_lng === null) return false
+    if (!criteria.buyer_location ||
+      supplier.location_lat === null ||
+      supplier.location_lng === null) return false
     return calculateDistance(
       criteria.buyer_location.lat,
       criteria.buyer_location.lng,
       supplier.location_lat,
-      supplier.location_lng
+      supplier.location_lng,
     ) <= criteria.max_distance
   })
 
-  // Calculate match scores for each eligible supplier
-  const matches: SupplierMatch[] = eligibleSuppliers.map(supplier => {
-    const distance = criteria.buyer_location &&
+  const matches: SupplierMatch[] = eligible.map<SupplierMatch>(supplier => {
+    const distance =
+      criteria.buyer_location &&
       supplier.location_lat !== null &&
       supplier.location_lng !== null
-      ? calculateDistance(
-          criteria.buyer_location.lat,
-          criteria.buyer_location.lng,
-          supplier.location_lat,
-          supplier.location_lng
-        )
-      : null
-    
-    const { score, breakdown, reasons } = calculateMatchScore(supplier, criteria)
-
+        ? calculateDistance(
+            criteria.buyer_location.lat,
+            criteria.buyer_location.lng,
+            supplier.location_lat,
+            supplier.location_lng,
+          )
+        : null
+    const score = calculateMatchScore(supplier, criteria)
     return {
       farmer_id: supplier.farmer_id,
       farmer_name: supplier.farmer_name,
       farmer_location:
         supplier.location_lat === null || supplier.location_lng === null
           ? null
-          : {
-        lat: supplier.location_lat,
-        lng: supplier.location_lng,
-            },
+          : { lat: supplier.location_lat, lng: supplier.location_lng },
       farmer_rating: supplier.farmer_rating,
       product_id: supplier.product_id,
       product_name: supplier.product_name,
       category: supplier.category,
       product_variety: supplier.variety,
       available_quantity: supplier.available_quantity,
+      allocated_quantity: 0,
       unit: supplier.unit,
       price_per_unit: supplier.price_per_unit,
       quality_grade: supplier.quality_grade,
+      quality_assessment_available: supplier.quality_assessment_available === true,
       image_url: supplier.image_url,
       min_order_quantity: supplier.min_order_quantity,
       harvest_date: supplier.harvest_date,
       availability_date: supplier.availability_date,
       distance,
-      match_score: score,
-      score_breakdown: breakdown,
-      match_reasons: reasons,
-      total_cost: supplier.available_quantity * supplier.price_per_unit,
+      distance_method: distance === null ? 'unavailable' : 'haversine_straight_line',
+      match_score: score.score,
+      score_breakdown: score.breakdown,
+      match_reasons: score.reasons,
+      total_cost: 0,
       can_fulfill:
         supplier.available_quantity >= criteria.required_quantity &&
         supplier.min_order_quantity <= criteria.required_quantity,
     }
-  })
+  }).sort(compareStable)
 
-  // Sort by match score (descending)
-  matches.sort((a, b) => b.match_score - a.match_score)
-
-  // Find optimal combination
-  const optimalCombination = findOptimalCombination(matches, criteria.required_quantity)
-
-  // Calculate totals
-  const totalCost = optimalCombination.reduce((sum, match) => sum + match.total_cost, 0)
-  const totalQuantity = optimalCombination.reduce((sum, match) => sum + match.available_quantity, 0)
-
-  // Generate recommendations
+  const optimalCombination = allocateSuppliers(matches, criteria.required_quantity, strategy)
+  const summary = getAllocationSummary(optimalCombination, criteria.required_quantity)
   const recommendations: string[] = []
-  
+
   if (matches.length === 0) {
-    recommendations.push('No matching suppliers found. Try adjusting your criteria.')
-  } else if (totalQuantity < criteria.required_quantity) {
+    recommendations.push('No eligible live listings matched the procurement requirements.')
+  } else if (!summary.is_complete) {
     recommendations.push(
-      `Available suppliers can cover ${totalQuantity} of ${criteria.required_quantity} ${matches[0]?.unit || 'units'}; ${criteria.required_quantity - totalQuantity} remain unfilled.`,
+      `Available suppliers can cover ${summary.allocated_quantity} of ${criteria.required_quantity} ${criteria.unit}; ${summary.remaining_quantity} remains unfilled.`,
     )
   } else if (optimalCombination.length === 1) {
-    recommendations.push(`Best match: ${optimalCombination[0].farmer_name} with score ${optimalCombination[0].match_score}/100`)
+    recommendations.push(`One eligible listing fulfills the requirement using the ${strategy} strategy.`)
   } else {
-    recommendations.push(`Best combination: ${optimalCombination.length} suppliers to fulfill ${criteria.required_quantity} ${matches[0]?.unit || 'units'}`)
-    recommendations.push(`Total cost: ₹${totalCost.toLocaleString()} for ${totalQuantity} ${matches[0]?.unit || 'units'}`)
-  }
-
-  if (matches.length > 0) {
-    const topMatch = matches[0]
-    recommendations.push(`Top supplier ${topMatch.farmer_name} offers ${topMatch.product_variety || 'standard'} variety at ₹${topMatch.price_per_unit}/${topMatch.unit}`)
+    recommendations.push(
+      `${optimalCombination.length} eligible listings fulfill the requirement using the ${strategy} strategy.`,
+    )
   }
   if (excludedMissingCoordinates > 0) {
     recommendations.push(
-      `${excludedMissingCoordinates} otherwise eligible supplier(s) were excluded because valid coordinates are missing for the distance filter.`,
+      `${excludedMissingCoordinates} otherwise eligible listing(s) were excluded because valid coordinates are missing for the distance filter.`,
     )
   }
 
   return {
-    criteria,
+    criteria: { ...criteria, strategy },
     matches,
     optimal_combination: optimalCombination,
-    total_cost: totalCost,
-    total_quantity: totalQuantity,
+    total_cost: summary.produce_subtotal,
+    total_quantity: summary.allocated_quantity,
+    remaining_quantity: summary.remaining_quantity,
+    fulfilment_percentage: summary.fulfilment_percentage,
+    weighted_average_unit_price: summary.weighted_average_unit_price,
+    is_complete: summary.is_complete,
+    strategy,
+    recommendation_method: 'deterministic_heuristic',
     recommendations,
     excluded_missing_coordinates: excludedMissingCoordinates,
   }
 }
+
+export { getAllocationSummary }

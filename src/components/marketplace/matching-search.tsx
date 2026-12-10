@@ -224,9 +224,20 @@ export function MatchingSearch({
   }
 
   const handleSelectSingle = (match: SupplierMatch) => {
-    if (onOrderPlacement) {
-      onOrderPlacement([match])
+    if (!onOrderPlacement || !result) return
+    if (
+      match.available_quantity < result.criteria.required_quantity ||
+      match.min_order_quantity > result.criteria.required_quantity
+    ) {
+      setError(t('market.invalid_order_quantity'))
+      return
     }
+    const allocation = {
+      ...match,
+      allocated_quantity: result.criteria.required_quantity,
+      total_cost: result.criteria.required_quantity * match.price_per_unit,
+    }
+    onOrderPlacement([allocation])
   }
 
   return (

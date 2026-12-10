@@ -24,6 +24,9 @@ export class MatchingEngine {
           harvest_date,
           availability_date,
           is_available,
+          product_quality_assessments!left (
+            product_id
+          ),
           farmers!inner (
             id,
             name,
@@ -62,6 +65,8 @@ export class MatchingEngine {
           harvest_date: product.harvest_date,
           availability_date: product.availability_date,
           is_available: product.is_available,
+          quality_assessment_available:
+            normalizeRelation(product.product_quality_assessments).length > 0,
         }))
       )
 
