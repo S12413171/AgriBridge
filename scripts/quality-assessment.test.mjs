@@ -7,6 +7,7 @@ import {
 } from '../src/lib/quality/hybrid-assessment.ts'
 import {
   canonicalSupportedVegetableKey,
+  getDetectedCropForConfirmation,
   supportedVegetableLabels,
 } from '../src/lib/quality/identity.ts'
 import { GeminiServiceError } from '../src/lib/ai/errors.ts'
@@ -127,9 +128,23 @@ test('potato declared and seen by Gemini is rejected when YOLO says capsicum', (
   const result = combineQualityAssessment(modelResult([detection(9, 0.77)]), 'Potato', visual('supported', ['potato']))
   assert.equal(result.detections[0].vegetable, 'Capsicum')
   assert.equal(result.assessment_status, 'inconsistent_vegetable_identity')
-  assert.equal(result.identity_outcome, 'mismatched')
-  assert.match(result.recommended_action, /models disagree/)
+  assert.equal(result.identity_outcome, 'models_disagree')
+  assert.match(result.recommended_action, /Review the identity assessment/)
   assert.equal(isFarmerListingAssessmentEligible(result), false)
+})
+
+test('both models agree on potato when tomatoes are declared', () => {
+  const result = combineQualityAssessment(modelResult([detection(12, 0.781)]), 'Tomatoes', visual('supported', ['potato']))
+  assert.equal(result.identity_outcome, 'models_agree_different_crop')
+  assert.equal(result.assessment_status, 'inconsistent_vegetable_identity')
+  assert.equal(getDetectedCropForConfirmation(result.identity_outcome, result.gemini_vegetables), 'Potatoes')
+  assert.equal(isFarmerListingAssessmentEligible(result), false)
+})
+
+test('genuine model disagreement is distinct from a shared different crop', () => {
+  const result = combineQualityAssessment(modelResult([detection(12)]), 'Tomatoes', visual('supported', ['tomato']))
+  assert.equal(result.identity_outcome, 'models_disagree')
+  assert.equal(getDetectedCropForConfirmation(result.identity_outcome, result.gemini_vegetables), null)
 })
 
 test('declared unsupported produce is never accepted as a trained class', () => {
@@ -174,7 +189,7 @@ test('Gemini cannot override a reliable YOLO mismatch with the expected commodit
     'Potato',
     visual('supported', ['potato']),
   )
-  assert.equal(result.identity_outcome, 'mismatched')
+  assert.equal(result.identity_outcome, 'models_disagree')
   assert.equal(result.detections[0].vegetable, 'Capsicum')
 })
 
@@ -184,7 +199,7 @@ test('one reliable mismatching class remains blocked despite a low-confidence ex
     'Potato',
     visual('supported', ['potato']),
   )
-  assert.equal(result.identity_outcome, 'mismatched')
+  assert.equal(result.identity_outcome, 'models_disagree')
   assert.equal(result.assessment_status, 'inconsistent_vegetable_identity')
 })
 

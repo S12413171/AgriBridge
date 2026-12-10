@@ -71,15 +71,6 @@ export default function BuyerDashboardPage() {
 
   useEffect(() => {
     void Promise.resolve().then(fetchOrders)
-    const refreshVisibleOrders = () => {
-      if (document.visibilityState === 'visible') void fetchOrders()
-    }
-    window.addEventListener('focus', refreshVisibleOrders)
-    document.addEventListener('visibilitychange', refreshVisibleOrders)
-    return () => {
-      window.removeEventListener('focus', refreshVisibleOrders)
-      document.removeEventListener('visibilitychange', refreshVisibleOrders)
-    }
   }, [fetchOrders])
 
   const metrics = useMemo(() => {

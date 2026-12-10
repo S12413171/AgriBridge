@@ -26,6 +26,8 @@ export const qualityAssessmentStatusSchema = z.enum([
 export const productIdentityOutcomeSchema = z.enum([
   'matched',
   'mismatched',
+  'models_agree_different_crop',
+  'models_disagree',
   'uncertain',
   'no_detection',
   'unsupported_commodity',

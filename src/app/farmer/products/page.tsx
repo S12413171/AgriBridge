@@ -14,6 +14,8 @@ import { normalizeCropName, mapDetectedVegetableToCrop, assessmentCropMatches } 
 import { takeQualityHandoff, type QualityHandoff } from '@/lib/quality/handoff'
 import type { QualityAssessmentResult } from '@/types/quality'
 import { TraceabilityPanel } from '@/components/traceability/traceability-panel'
+import { useAuth } from '@/hooks/useAuth'
+import { clearUserDraft, loadUserDraft, saveUserDraft } from '@/lib/storage/user-drafts'
 
 const CROP_OPTIONS = [
   'Tomatoes', 'Onions', 'Potatoes', 'Wheat', 'Rice', 'Soybean', 'Groundnut',
@@ -21,6 +23,29 @@ const CROP_OPTIONS = [
   'Carrots', 'Cabbage', 'Cauliflower',
 ]
 const CUSTOM_CROP = '__custom__'
+const LISTING_DRAFT_ID = 'farmer-product-listing'
+
+interface ListingDraft {
+  showModal: boolean
+  cropName: string
+  customCropName: string
+  variety: string
+  category: string
+  quantity: string
+  unit: string
+  price: string
+  harvestDate: string
+  availabilityDate: string
+  grade: string
+}
+
+function isListingDraft(value: unknown): value is ListingDraft {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const draft = value as Record<string, unknown>
+  return typeof draft.showModal === 'boolean'
+    && ['cropName', 'customCropName', 'variety', 'category', 'quantity', 'unit', 'price', 'harvestDate', 'availabilityDate', 'grade']
+      .every((key) => typeof draft[key] === 'string')
+}
 
 export interface FarmerProductItem {
   id: string
@@ -40,6 +65,7 @@ export interface FarmerProductItem {
 
 export default function FarmerProductsPage() {
   const { t } = useLanguage()
+  const { user } = useAuth()
 
   const [products, setProducts] = useState<FarmerProductItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -68,6 +94,8 @@ export default function FarmerProductsPage() {
   const [newHarvestDate, setNewHarvestDate] = useState(new Date().toISOString().split('T')[0])
   const [newAvailabilityDate, setNewAvailabilityDate] = useState(new Date().toISOString().split('T')[0])
   const [newGrade, setNewGrade] = useState('A')
+  const [draftReady, setDraftReady] = useState(false)
+  const [draftAccountKey, setDraftAccountKey] = useState<string | null>(null)
 
   const loadProducts = useCallback(async () => {
     try {
@@ -131,6 +159,53 @@ export default function FarmerProductsPage() {
       setShowAddModal(true)
     }).catch((err: unknown) => setError(err instanceof Error ? err.message : 'Unable to restore the quality assessment'))
   }, [])
+
+  useEffect(() => {
+    if (!user) return
+    const timeout = window.setTimeout(() => {
+      const draft = loadUserDraft(user.id, user.role, LISTING_DRAFT_ID, isListingDraft)
+      if (draft) {
+        setNewCropName(draft.cropName)
+        setCustomCropName(draft.customCropName)
+        setNewVariety(draft.variety)
+        setNewCategory(draft.category)
+        setNewQuantity(draft.quantity)
+        setNewUnit(draft.unit)
+        setNewPrice(draft.price)
+        setNewHarvestDate(draft.harvestDate)
+        setNewAvailabilityDate(draft.availabilityDate)
+        setNewGrade(draft.grade)
+        setShowAddModal(draft.showModal)
+        setError('Draft restored. Re-upload the photograph and reassess it before listing.')
+      }
+      setDraftAccountKey(`${user.id}:${user.role}`)
+      setDraftReady(true)
+    }, 0)
+    return () => window.clearTimeout(timeout)
+  }, [user])
+
+  useEffect(() => {
+    if (!draftReady || !user || draftAccountKey !== `${user.id}:${user.role}` || !showAddModal) return
+    const timeout = window.setTimeout(() => {
+      saveUserDraft(user.id, user.role, LISTING_DRAFT_ID, {
+        showModal: showAddModal,
+        cropName: newCropName,
+        customCropName,
+        variety: newVariety,
+        category: newCategory,
+        quantity: newQuantity,
+        unit: newUnit,
+        price: newPrice,
+        harvestDate: newHarvestDate,
+        availabilityDate: newAvailabilityDate,
+        grade: newGrade,
+      } satisfies ListingDraft)
+    }, 150)
+    return () => window.clearTimeout(timeout)
+  }, [
+    customCropName, draftAccountKey, draftReady, newAvailabilityDate, newCategory, newCropName, newGrade,
+    newHarvestDate, newPrice, newQuantity, newUnit, newVariety, showAddModal, user,
+  ])
 
   const parseActionResponse = async (response: Response) => {
     const body: unknown = await response.json().catch(() => null)
@@ -212,6 +287,7 @@ export default function FarmerProductsPage() {
     setDetectedVegetables([])
     setInitialHandoff(null)
     setCropManuallySelected(false)
+    if (user) clearUserDraft(user.id, user.role, LISTING_DRAFT_ID)
   }
 
   const handleAddProduct = async (e: React.FormEvent) => {
@@ -595,6 +671,11 @@ export default function FarmerProductsPage() {
                       } else if (vegetables.length > 1) {
                         setNewCropName('')
                       }
+                    }}
+                    onDetectedCropConfirm={(detectedCrop) => {
+                      setNewCropName(detectedCrop)
+                      setNewCategory(getCommodityCategory(detectedCrop))
+                      setCropManuallySelected(true)
                     }}
                   />
                 </section>

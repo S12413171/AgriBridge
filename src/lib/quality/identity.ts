@@ -1,3 +1,5 @@
+import { mapDetectedVegetableToCrop } from '@/lib/crops'
+
 export const supportedVegetableLabels = {
   potato: 'Potato',
   bitter_gourd: 'Bitter Gourd',
@@ -53,4 +55,12 @@ export function matchesExpectedCommodity(observed: string, expected: string): bo
   }
   const normalizedObserved = normalizeCommodityText(observed)
   return normalizedObserved.length > 0 && normalizedObserved === normalizeCommodityText(expected)
+}
+
+export function getDetectedCropForConfirmation(
+  identityOutcome: string,
+  geminiVegetables: string[],
+): string | null {
+  if (identityOutcome !== 'models_agree_different_crop' || geminiVegetables.length !== 1) return null
+  return mapDetectedVegetableToCrop(geminiVegetables[0])
 }

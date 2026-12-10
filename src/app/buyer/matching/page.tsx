@@ -33,6 +33,8 @@ import { motion } from 'motion/react'
 import { Reveal, StaggerContainer, StaggerItem, MotionCard } from '@/components/motion'
 import type { RouteCoordinates } from '@/lib/logistics/route'
 import { ProcurementLocation } from '@/components/marketplace/procurement-location'
+import { useAuth } from '@/hooks/useAuth'
+import { clearUserDraft, loadUserDraft, saveUserDraft } from '@/lib/storage/user-drafts'
 
 const defaultCriteria: MatchingCriteria = {
   product_name: '',
@@ -41,6 +43,44 @@ const defaultCriteria: MatchingCriteria = {
   quality_preference: 'any',
   max_price: undefined,
   max_distance: undefined,
+}
+
+const MATCHING_DRAFT_ID = 'buyer-procurement'
+
+interface MatchingDraft {
+  criteria: MatchingCriteria
+  paramInputs: MatchingCriteria
+  showParamEditor: boolean
+  selectedLocation: RouteCoordinates | null
+  locationAddress: string
+  paramLatitude: string
+  paramLongitude: string
+}
+
+function isMatchingCriteria(value: unknown): value is MatchingCriteria {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const criteria = value as Record<string, unknown>
+  return typeof criteria.product_name === 'string'
+    && typeof criteria.unit === 'string'
+    && typeof criteria.required_quantity === 'number'
+    && ['any', 'A', 'B', 'C'].includes(String(criteria.quality_preference))
+}
+
+function isMatchingDraft(value: unknown): value is MatchingDraft {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const draft = value as Record<string, unknown>
+  return isMatchingCriteria(draft.criteria)
+    && isMatchingCriteria(draft.paramInputs)
+    && typeof draft.showParamEditor === 'boolean'
+    && (draft.selectedLocation === null || (
+      typeof draft.selectedLocation === 'object'
+      && draft.selectedLocation !== null
+      && typeof (draft.selectedLocation as Record<string, unknown>).lat === 'number'
+      && typeof (draft.selectedLocation as Record<string, unknown>).lng === 'number'
+    ))
+    && typeof draft.locationAddress === 'string'
+    && typeof draft.paramLatitude === 'string'
+    && typeof draft.paramLongitude === 'string'
 }
 
 function getInitialCriteria(products: MarketplaceProduct[]): MatchingCriteria | null {
@@ -81,6 +121,7 @@ function getProfileLocation(payload: unknown): { coordinates: RouteCoordinates |
 
 export default function BuyerMatchingPage() {
   const { t } = useLanguage()
+  const { user } = useAuth()
 
   // Supported criteria strictly matching /api/matching/find-suppliers schema
   const [criteria, setCriteria] = useState<MatchingCriteria>(defaultCriteria)
@@ -97,6 +138,9 @@ export default function BuyerMatchingPage() {
   const [locationError, setLocationError] = useState('')
   const [paramLatitude, setParamLatitude] = useState('')
   const [paramLongitude, setParamLongitude] = useState('')
+  const [draftReady, setDraftReady] = useState(false)
+  const [draftApplied, setDraftApplied] = useState(false)
+  const [draftAccountKey, setDraftAccountKey] = useState<string | null>(null)
 
   const [result, setResult] = useState<MatchingResult | null>(null)
   const [loading, setLoading] = useState(true)
@@ -107,6 +151,50 @@ export default function BuyerMatchingPage() {
   const [isPlacingOrder, setIsPlacingOrder] = useState(false)
   const [orderCreated, setOrderCreated] = useState<{ id: string; order_reference?: string; total_amount: number } | null>(null)
   const orderSubmission = useRef(false)
+
+  useEffect(() => {
+    if (!user) return
+    const timeout = window.setTimeout(() => setDraftReady(true), 0)
+    return () => window.clearTimeout(timeout)
+  }, [user])
+
+  useEffect(() => {
+    if (!draftReady || !user) return
+    const timeout = window.setTimeout(() => {
+      const draft = loadUserDraft(user.id, user.role, MATCHING_DRAFT_ID, isMatchingDraft)
+      if (draft) {
+        setCriteria(draft.criteria)
+        setParamInputs(draft.paramInputs)
+        setShowParamEditor(draft.showParamEditor)
+        setSelectedLocation(draft.selectedLocation)
+        setLocationAddress(draft.locationAddress)
+        setParamLatitude(draft.paramLatitude)
+        setParamLongitude(draft.paramLongitude)
+      }
+      setDraftAccountKey(`${user.id}:${user.role}`)
+      setDraftApplied(true)
+    }, 0)
+    return () => window.clearTimeout(timeout)
+  }, [draftReady, user])
+
+  useEffect(() => {
+    if (!draftReady || !draftApplied || !user || draftAccountKey !== `${user.id}:${user.role}`) return
+    const timeout = window.setTimeout(() => {
+      saveUserDraft(user.id, user.role, MATCHING_DRAFT_ID, {
+        criteria,
+        paramInputs,
+        showParamEditor,
+        selectedLocation,
+        locationAddress,
+        paramLatitude,
+        paramLongitude,
+      } satisfies MatchingDraft)
+    }, 150)
+    return () => window.clearTimeout(timeout)
+  }, [
+    criteria, draftAccountKey, draftApplied, draftReady, locationAddress, paramInputs, paramLatitude, paramLongitude,
+    selectedLocation, showParamEditor, user,
+  ])
 
   const availableProducts = Array.from(new Map(
     inventoryProducts
@@ -157,6 +245,7 @@ export default function BuyerMatchingPage() {
   }, [])
 
   useEffect(() => {
+    if (!draftApplied) return
     let active = true
     const loadLiveMatching = async () => {
       try {
@@ -197,25 +286,35 @@ export default function BuyerMatchingPage() {
         }
         setSavedProfileLocation(profileLocation)
         setSavedProfileAddress(profileAddress)
-        setSelectedLocation(profileLocation)
-        setLocationAddress(profileAddress)
-        setParamLatitude(profileLocation ? String(profileLocation.lat) : '')
-        setParamLongitude(profileLocation ? String(profileLocation.lng) : '')
+        const restoredDraft = user
+          ? loadUserDraft(user.id, user.role, MATCHING_DRAFT_ID, isMatchingDraft)
+          : null
+        if (!restoredDraft) {
+          setSelectedLocation(profileLocation)
+          setLocationAddress(profileAddress)
+          setParamLatitude(profileLocation ? String(profileLocation.lat) : '')
+          setParamLongitude(profileLocation ? String(profileLocation.lng) : '')
+        }
 
         const initialCriteria = getInitialCriteria(products)
-        if (!initialCriteria) {
+        const activeCriteria = restoredDraft?.criteria ?? initialCriteria
+        if (!activeCriteria) {
           setLoading(false)
           setNoMinimumEligibleListings(true)
           return
         }
 
         setNoMinimumEligibleListings(false)
-        const criteriaWithLocation: MatchingCriteria = {
-          ...initialCriteria,
-          buyer_location: profileLocation ?? undefined,
+        const criteriaWithLocation: MatchingCriteria = restoredDraft
+          ? activeCriteria
+          : {
+            ...activeCriteria,
+            buyer_location: profileLocation ?? undefined,
         }
-        setCriteria(criteriaWithLocation)
-        setParamInputs(criteriaWithLocation)
+        if (!restoredDraft) {
+          setCriteria(criteriaWithLocation)
+          setParamInputs(criteriaWithLocation)
+        }
         await executeMatching(criteriaWithLocation)
       } catch (loadError) {
         if (!active) return
@@ -227,7 +326,7 @@ export default function BuyerMatchingPage() {
     return () => {
       active = false
     }
-  }, [executeMatching])
+  }, [draftApplied, executeMatching, user])
 
   const handleResetCriteria = () => {
     const initialCriteria = getInitialCriteria(inventoryProducts)
@@ -330,6 +429,7 @@ export default function BuyerMatchingPage() {
           order_reference: typeof order.order_reference === 'string' ? order.order_reference : undefined,
           total_amount: totalAmount,
         })
+        if (user) clearUserDraft(user.id, user.role, MATCHING_DRAFT_ID)
         try {
           const inventoryResponse = await fetch('/api/inventory', { cache: 'no-store' })
           if (!inventoryResponse.ok) throw new Error('Inventory refresh failed')

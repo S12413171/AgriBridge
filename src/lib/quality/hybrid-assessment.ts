@@ -63,7 +63,7 @@ export type IndependentVisualValidation =
 
 const nextActions: Record<z.infer<typeof qualityAssessmentStatusSchema>, string> = {
   consistent_assessment: 'Review the raw detections and complete the usual manual checks. Model agreement is advisory, not certification.',
-  inconsistent_vegetable_identity: 'The AI models disagree about the vegetable identity. An automated quality grade cannot be reliably assigned to this image. Please upload another photograph or request manual review.',
+  inconsistent_vegetable_identity: 'Review the identity assessment before listing this produce. An automated quality grade cannot be assigned until the selected crop matches the verified image.',
   low_confidence_assessment: 'The detector score is below the preliminary review trigger. Upload a clearer photograph and verify the produce manually.',
   unsupported_vegetable: 'This vegetable is unsupported by the trained model. Use manual identification and quality review.',
   insufficient_detections: 'No supported vegetable was detected. Upload a clear photograph with the produce visible or complete a manual review.',
@@ -174,7 +174,9 @@ export function combineQualityAssessment(
 
   const identityOutcome = classifyProductIdentity(parsed.data.detections, declaredVegetable, validation)
   let assessmentStatus: z.infer<typeof qualityAssessmentStatusSchema>
-  if (identityOutcome === 'mismatched') {
+  if (identityOutcome === 'mismatched'
+    || identityOutcome === 'models_agree_different_crop'
+    || identityOutcome === 'models_disagree') {
     assessmentStatus = 'inconsistent_vegetable_identity'
   } else if (identityOutcome === 'conflicting_detections') {
     assessmentStatus = 'manual_review_required'
@@ -307,15 +309,13 @@ function classifyProductIdentity(
   if (reliableKeys.length === 0) return 'uncertain'
 
   const reliableKey = reliableKeys[0]
-  if (reliableKey !== expectedKey) {
-    return 'mismatched'
-  }
-  if (detectedKeys.some((key) => key !== expectedKey)) return 'conflicting_detections'
   if (!validation.available || !validation.assessment.imageSuitable) return 'uncertain'
   if (validation.assessment.identityStatus === 'supported') {
     const geminiKeys = [...new Set(validation.assessment.vegetables)]
-    if (geminiKeys.length === 1 && geminiKeys[0] === expectedKey) return 'matched'
-    return 'conflicting_detections'
+    if (geminiKeys.length !== 1) return 'models_disagree'
+    if (geminiKeys[0] === reliableKey && reliableKey === expectedKey) return 'matched'
+    if (geminiKeys[0] === reliableKey) return 'models_agree_different_crop'
+    return 'models_disagree'
   }
   if (validation.assessment.identityStatus === 'mixed') return 'conflicting_detections'
   return 'uncertain'

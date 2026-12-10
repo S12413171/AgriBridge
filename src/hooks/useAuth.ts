@@ -1,9 +1,11 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { getSupabaseBrowserClient } from '@/lib/supabase/client'
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js'
 import type { TrustedRole } from '@/lib/auth/server'
+import { shouldRefreshAuthProfile } from '@/lib/auth/session-events'
+import { clearUserDrafts } from '@/lib/storage/user-drafts'
 
 interface AuthUser {
   id: string
@@ -16,6 +18,7 @@ export function useAuth() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
   const [supabaseUser, setSupabaseUser] = useState<User | null>(null)
+  const currentUserIdRef = useRef<string | null>(null)
 
   const fetchUserRole = useCallback(async (userId: string, emailStr?: string) => {
     try {
@@ -36,12 +39,19 @@ export function useAuth() {
         return
       }
 
-      setUser({
+      const nextUser: AuthUser = {
         id: userId,
         email: emailStr || '',
         role: data.role as 'farmer' | 'buyer' | 'admin',
         is_verified: data.is_verified,
-      })
+      }
+      currentUserIdRef.current = userId
+      setUser((current) => current?.id === nextUser.id
+        && current.email === nextUser.email
+        && current.role === nextUser.role
+        && current.is_verified === nextUser.is_verified
+        ? current
+        : nextUser)
     } catch (error) {
       console.error('Unexpected error retrieving the authenticated user profile:', {
         message: error instanceof Error ? error.message : 'Unknown profile retrieval error',
@@ -53,40 +63,35 @@ export function useAuth() {
   }, [])
 
   useEffect(() => {
-    // Get initial session
-    const initSession = async () => {
-      try {
-        const supabase = getSupabaseBrowserClient()
-        const { data: { session }, error } = await supabase.auth.getSession()
-        if (error) throw error
-        
-        if (session?.user) {
-          setSupabaseUser(session.user)
-          await fetchUserRole(session.user.id, session.user.email)
-        } else {
-          setUser(null)
-          setLoading(false)
-        }
-      } catch (error) {
-        console.error('Error checking authentication session:', error)
-        setUser(null)
-        setLoading(false)
-      }
-    }
-    
-    initSession()
-
-    // Listen for auth changes
     let subscription: { unsubscribe: () => void } | null = null
     try {
       const supabase = getSupabaseBrowserClient()
-      subscription = supabase.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
+      subscription = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
+        const nextUserId = session?.user.id ?? null
+        const previousUserId = currentUserIdRef.current
+        if (previousUserId && previousUserId !== nextUserId) {
+          clearUserDrafts(previousUserId)
+        }
+        if (event === 'SIGNED_OUT') {
+          if (previousUserId) clearUserDrafts(previousUserId)
+          setSupabaseUser(null)
+          setUser(null)
+          currentUserIdRef.current = null
+          setLoading(false)
+          return
+        }
         if (session?.user) {
           setSupabaseUser(session.user)
-          fetchUserRole(session.user.id, session.user.email)
+          if (shouldRefreshAuthProfile(event, previousUserId, nextUserId)) {
+            currentUserIdRef.current = nextUserId
+            void fetchUserRole(session.user.id, session.user.email)
+          } else if (event === 'INITIAL_SESSION') {
+            setLoading(false)
+          }
         } else {
           setSupabaseUser(null)
           setUser(null)
+          currentUserIdRef.current = null
           setLoading(false)
         }
       }).data.subscription
@@ -114,6 +119,7 @@ export function useAuth() {
     }
 
     setSupabaseUser(data.user)
+    currentUserIdRef.current = data.user.id
     setUser({
       id: data.user.id,
       email: data.user.email || email,
@@ -135,9 +141,12 @@ export function useAuth() {
   }
 
   const signOut = async () => {
+    const signedOutUserId = user?.id
     const { error } = await getSupabaseBrowserClient().auth.signOut()
     if (error) throw error
+    if (signedOutUserId) clearUserDrafts(signedOutUserId)
     setUser(null)
+    currentUserIdRef.current = null
   }
 
   return {

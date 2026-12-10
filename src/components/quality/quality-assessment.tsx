@@ -4,7 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
 import { AlertCircle, CheckCircle2, ImagePlus, LoaderCircle, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { Alert, Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui'
-import { canonicalSupportedVegetableKey } from '@/lib/quality/identity'
+import {
+  canonicalSupportedVegetableKey,
+  getDetectedCropForConfirmation,
+} from '@/lib/quality/identity'
 import {
   qualityAssessmentResponseSchema,
   type QualityAssessmentResult,
@@ -23,6 +26,7 @@ interface QualityAssessmentProps {
   onFileChange?: (file: File | null) => void
   onAssessmentChange?: (assessment: { result: QualityAssessmentResult; proof?: string } | null) => void
   onContinueToListing?: (handoff: QualityHandoff) => void
+  onDetectedCropConfirm?: (crop: string) => void
 }
 
 export function QualityAssessment({
@@ -32,6 +36,7 @@ export function QualityAssessment({
   onFileChange,
   onAssessmentChange,
   onContinueToListing,
+  onDetectedCropConfirm,
 }: QualityAssessmentProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(() =>
@@ -47,12 +52,23 @@ export function QualityAssessment({
   const [dragging, setDragging] = useState(false)
   const [analyzing, setAnalyzing] = useState(false)
   const assessmentChangeRef = useRef(onAssessmentChange)
+  const analysisRequestRef = useRef(0)
+  const previousDeclaredVegetableRef = useRef(declaredVegetable)
   const currentResult = result && matchesDeclaredVegetable(result, declaredVegetable) ? result : null
   const currentAssessmentProof = currentResult ? assessmentProof : ''
 
   useEffect(() => {
     assessmentChangeRef.current = onAssessmentChange
   }, [onAssessmentChange])
+
+  useEffect(() => {
+    if (previousDeclaredVegetableRef.current === declaredVegetable) return
+    previousDeclaredVegetableRef.current = declaredVegetable
+    analysisRequestRef.current += 1
+    setResult(null)
+    setAssessmentProof('')
+    assessmentChangeRef.current?.(null)
+  }, [declaredVegetable])
 
   useEffect(() => {
     if (!result || currentResult) return
@@ -67,6 +83,7 @@ export function QualityAssessment({
 
   const selectFile = (selected: File | undefined) => {
     if (!selected) return
+    analysisRequestRef.current += 1
     setError('')
     setResult(null)
     setAssessmentProof('')
@@ -91,6 +108,7 @@ export function QualityAssessment({
   }
 
   const removeImage = () => {
+    analysisRequestRef.current += 1
     setFile(null)
     setImageSize(null)
     setResult(null)
@@ -101,14 +119,16 @@ export function QualityAssessment({
     if (inputRef.current) inputRef.current.value = ''
   }
 
-  const analyze = async () => {
+  const analyze = async (cropOverride?: string) => {
     if (!file) return
+    const requestId = ++analysisRequestRef.current
+    const assessmentCrop = cropOverride ?? declaredVegetable
     setAnalyzing(true)
     setError('')
     setResult(null)
     const formData = new FormData()
     formData.append('file', file)
-    if (declaredVegetable?.trim()) formData.append('declared_vegetable', declaredVegetable.trim())
+    if (assessmentCrop?.trim()) formData.append('declared_vegetable', assessmentCrop.trim())
     try {
       const response = await fetch('/api/quality/predict', { method: 'POST', body: formData })
       const body: unknown = await response.json()
@@ -122,13 +142,15 @@ export function QualityAssessment({
       const parsed = qualityAssessmentResponseSchema.safeParse(body)
       if (!parsed.success) throw new Error('The assessment service returned an invalid response. Please retry.')
       const { assessment_proof: proof, ...resultData } = parsed.data
+      if (requestId !== analysisRequestRef.current) return
       setResult(resultData)
       setAssessmentProof(proof ?? '')
       onAssessmentChange?.({ result: resultData, ...(proof ? { proof } : {}) })
     } catch (caught) {
+      if (requestId !== analysisRequestRef.current) return
       setError(caught instanceof Error ? caught.message : 'Quality assessment is unavailable. Please try again.')
     } finally {
-      setAnalyzing(false)
+      if (requestId === analysisRequestRef.current) setAnalyzing(false)
     }
   }
 
@@ -136,6 +158,11 @@ export function QualityAssessment({
     event.preventDefault()
     setDragging(false)
     selectFile(event.dataTransfer.files[0])
+  }
+
+  const confirmDetectedCrop = (crop: string) => {
+    previousDeclaredVegetableRef.current = crop
+    onDetectedCropConfirm?.(crop)
   }
 
   return (
@@ -220,7 +247,7 @@ export function QualityAssessment({
                   </Button>
                 </div>
               </div>
-              <Button type="button" className="w-full" disabled={analyzing} onClick={analyze}>
+              <Button type="button" className="w-full" disabled={analyzing} onClick={() => void analyze()}>
                 {analyzing ? (
                   <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" />Analyzing image...</>
                 ) : currentResult ? (
@@ -239,7 +266,13 @@ export function QualityAssessment({
           )}
 
           {currentResult && (
-            <ResultSummary result={currentResult} compact={compact} declaredVegetable={declaredVegetable} />
+            <ResultSummary
+              result={currentResult}
+              compact={compact}
+              declaredVegetable={declaredVegetable}
+              onDetectedCropConfirm={onDetectedCropConfirm ? confirmDetectedCrop : undefined}
+              onReassess={analyze}
+            />
           )}
           {currentResult && file && currentAssessmentProof && onContinueToListing && (
             <Button
@@ -309,15 +342,34 @@ function ResultSummary({
   result,
   compact,
   declaredVegetable,
+  onDetectedCropConfirm,
+  onReassess,
 }: {
   result: QualityAssessmentResult
   compact: boolean
   declaredVegetable: string | null
+  onDetectedCropConfirm?: (crop: string) => void
+  onReassess: (cropOverride?: string) => Promise<void>
 }) {
   const canShowSummary = result.assessment_status === 'consistent_assessment'
   return (
     <div className="space-y-4" aria-live="polite">
       <QualityAssessmentStatus result={result} declaredVegetable={declaredVegetable} />
+      {result.identity_outcome === 'models_agree_different_crop' && onDetectedCropConfirm && (
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          onClick={() => {
+            const detectedCrop = getDetectedCropForConfirmation(result.identity_outcome, result.gemini_vegetables)
+            if (!detectedCrop) return
+            onDetectedCropConfirm(detectedCrop)
+            void onReassess(detectedCrop)
+          }}
+        >
+          Use detected crop: {result.gemini_vegetables[0]}
+        </Button>
+      )}
 
       {canShowSummary && (
         <>
@@ -390,11 +442,34 @@ export function QualityAssessmentStatus({
   declaredVegetable?: string | null
 }) {
   const identityNeedsReview = result.identity_outcome === 'mismatched'
+    || result.identity_outcome === 'models_agree_different_crop'
+    || result.identity_outcome === 'models_disagree'
     || result.identity_outcome === 'conflicting_detections'
     || result.identity_outcome === 'uncertain'
     || result.identity_outcome === 'no_detection'
     || result.identity_outcome === 'unsupported_commodity'
-  const statusLabel = result.assessment_status.replaceAll('_', ' ')
+  const statusHeading = result.identity_outcome === 'matched'
+    ? 'Both models agree with the selected crop'
+    : result.identity_outcome === 'models_agree_different_crop'
+      ? 'Both models agree on a different crop'
+      : result.identity_outcome === 'models_disagree'
+        ? 'YOLO and Gemini disagree'
+        : result.identity_outcome === 'no_detection'
+          ? 'No supported produce detected'
+          : result.identity_outcome === 'uncertain'
+            ? 'Identity assessment is incomplete'
+            : result.identity_outcome === 'unsupported_commodity'
+              ? 'Unsupported commodity'
+              : result.identity_outcome === 'mismatched'
+                ? 'Detected crop differs from the selection'
+                : 'Identity requires review'
+  const explanation = result.identity_outcome === 'matched'
+    ? 'YOLO and Gemini both support the crop selected for this listing.'
+    : result.identity_outcome === 'models_agree_different_crop'
+      ? `YOLO and Gemini both identify ${result.gemini_visual_identification}, which differs from the selected crop. Confirm the detected crop before reassessment.`
+      : result.identity_outcome === 'models_disagree'
+        ? 'The two AI models identify different produce. Automated grading remains unavailable until the identity is resolved manually.'
+        : result.recommended_action
   return (
     <div
       className={`rounded-lg border p-3 ${identityNeedsReview
@@ -405,7 +480,7 @@ export function QualityAssessmentStatus({
     >
       <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
         {identityNeedsReview && <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />}
-        Assessment status: <span className="capitalize">{statusLabel}</span>
+        {statusHeading}
       </p>
       <dl className="mt-2 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
         <div><dt className="inline font-semibold">Expected / declared commodity: </dt><dd className="inline">{result.declared_vegetable || declaredVegetable || 'Not provided'}</dd></div>
@@ -416,7 +491,7 @@ export function QualityAssessmentStatus({
           <dd className="inline">{result.detected_vegetables.length ? result.detected_vegetables.join(', ') : 'No detections'}</dd>
         </div>
       </dl>
-      <p className="mt-2 text-xs text-foreground">{result.recommended_action}</p>
+      <p className="mt-2 text-xs text-foreground">{explanation}</p>
       {result.visible_damage.length > 0 && (
         <div className="mt-2 text-xs text-muted-foreground">
           <p className="font-semibold">Gemini visible-damage observations · advisory</p>

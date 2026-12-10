@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1",
+    "dev": "next dev --hostname localhost",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -17,6 +17,7 @@
     "test:supplier-matching": "node --test scripts/supplier-matching.test.mjs",
     "test:upload-validation": "node --test scripts/upload-validation.test.mjs",
     "test:quality-assessment": "node --conditions=react-server --import tsx --test scripts/quality-assessment.test.mjs",
+    "test:fix-01": "node --conditions=react-server --import tsx --test scripts/fix-01-stabilization.test.mjs scripts/quality-assessment.test.mjs",
     "test:physical-verification": "node --conditions=react-server --import tsx --test scripts/physical-verification.test.mjs",
     "test:ai-foundation": "node --test scripts/ai-foundation.test.mjs",
     "test:assistant": "node --conditions=react-server --import tsx --test scripts/assistant-core.test.mjs",
