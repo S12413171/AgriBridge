@@ -456,7 +456,7 @@ export function findMatchingSuppliers(
       (supplier.variety !== null && supplier.variety !== undefined &&
         normalized(supplier.variety) === normalized(criteria.variety))
     const quantityMatches =
-      supplier.available_quantity >= supplier.min_order_quantity &&
+      supplier.available_quantity >= Math.ceil(supplier.min_order_quantity) &&
       supplier.min_order_quantity > 0 &&
       supplier.available_quantity > 0
     const priceMatches =

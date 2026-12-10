@@ -110,6 +110,14 @@ test('4. minimum order quantities prevent infeasible complete allocations', () =
   assert.ok(result.optimal_combination.every(match => match.allocated_quantity >= match.min_order_quantity))
 })
 
+test('4b. fractional MOQ is enforced using its whole-unit effective minimum', () => {
+  const result = scoring.findMatchingSuppliers([
+    candidate({ available_quantity: 1.5, min_order_quantity: 1.2 }),
+  ], criteria({ required_quantity: 1 }))
+  assert.equal(result.matches.length, 0)
+  assert.equal(result.is_complete, false)
+})
+
 test('5. incompatible units are excluded', () => {
   const result = scoring.findMatchingSuppliers([candidate({ unit: 'quintal' })], criteria())
   assert.equal(result.matches.length, 0)
