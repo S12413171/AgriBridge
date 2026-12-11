@@ -43,15 +43,53 @@ python .\python-services\face-auth\scripts\model_artifact.py package `
   --output "$env:TEMP\buffalo_l_models.zip"
 ```
 
-Upload `buffalo_l_models.zip` to an AgriBridge-controlled private object store
-using an account authorized to distribute these model files. Configure a
-time-limited HTTPS download URL for that exact archive. In the Render service's
-**Secret Files**, add a file named `face-auth-model-artifact-url` whose contents
-are only that URL. The Dockerfile reads it as a BuildKit secret, downloads the
-archive during the image build, and requires exactly the three manifest-listed
-ONNX files with the expected byte sizes and SHA-256 hashes. The URL and archive
-are not copied into the image. Refresh the secret file if its signed URL expires
-before a later uncached build.
+For the current private Supabase `model-artifacts` bucket deployment, create
+five signed URLs locally from the repository root:
+
+```powershell
+cd D:\AgriBridge\AgriBridge
+.\python-services\face-auth\scripts\New-BuffaloLArtifactUrls.ps1
+```
+
+The script reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the root
+`.env.local`, requests signed URLs for `buffalo_l_models.part01` through
+`buffalo_l_models.part05` in order, and saves the five lines to
+`$env:TEMP\face-auth-model-artifact-urls`. It does not print the URLs. The
+secret file is outside the repository and restricted to the current Windows
+user. The bucket remains private; no public storage policy is needed. The
+default URL lifetime is 24 hours; use
+`.\python-services\face-auth\scripts\New-BuffaloLArtifactUrls.ps1 -ExpiresInSeconds 604800`
+for a seven-day window if a deployment may take longer.
+
+For local Docker builds, pass the file as a BuildKit secret (do not use a build
+argument or environment variable):
+
+```powershell
+docker build `
+  --secret "id=face-auth-model-artifact-urls,src=$env:TEMP\face-auth-model-artifact-urls" `
+  --file .\python-services\face-auth\Dockerfile `
+  --tag agribridge-face-auth .
+```
+
+For Render, open the service's **Secret Files** and create a file named exactly
+`face-auth-model-artifact-urls`. Add the five lines from the local secret file
+to that file without printing them in a terminal. Render exposes this file to
+the Docker build as a BuildKit secret with the same ID. The Dockerfile reads it
+only during the image build, concatenates parts in order, requires exactly
+196,338,903 reconstructed bytes, and verifies the ZIP entry list, uncompressed
+sizes, and SHA-256 hashes against the tracked manifest. Signed URLs are never
+copied into image layers. The secret file name is excluded from the Docker
+build context by `.dockerignore`.
+
+The prior single-ZIP flow remains supported: a BuildKit secret named
+`face-auth-model-artifact-url` containing one HTTPS URL can still install the
+archive using the existing path. Configure only one of the single-archive or
+multipart secret files for a build.
+
+Signed URLs expire. Generate and replace the Render secret file immediately
+before a build, and regenerate it before any future uncached rebuild after the
+configured expiry. Never save signed URLs in Git, build arguments, ordinary
+environment variables, or application configuration.
 
 The manifest hashes verify file integrity against this repository; they do not
 by themselves establish upstream authenticity or model licensing. The artifact
@@ -59,10 +97,12 @@ must come from the authorized local files and approved storage described above.
 
 ### Render and Vercel settings
 
-Create a Render **Web Service** with **Language/Runtime: Docker**, repository
-root as **Root Directory** and build context, and
+Create a Render **Web Service** with **Language/Runtime: Docker**, leave
+**Root Directory** blank to use the repository root as the build context, and
 `python-services/face-auth/Dockerfile` as **Dockerfile Path**. Leave **Docker
-Command** empty. Set **Health Check Path** to `/health`. Render supplies `PORT`;
+Command** and **Build Command** empty. Add the multipart file under **Secret
+Files** as described above; do not set a URL environment variable. Set
+**Health Check Path** to `/health`. Render supplies `PORT`;
 the image starts
 `uvicorn face_auth.main:app --app-dir /app/python-services/face-auth --host 0.0.0.0 --port "${PORT:-10000}" --workers 1`.
 Render builds the image from the configured Dockerfile; no separate build or
