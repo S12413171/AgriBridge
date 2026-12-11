@@ -12,6 +12,7 @@ import {
   UploadBodyTooLargeError,
   readBoundedMultipartFormData,
 } from '@/lib/quality/server'
+import { getAdminFaceAuthorization } from '@/lib/face-auth/server'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const evidenceBucket = 'agribridge-consignments'
@@ -77,6 +78,12 @@ export async function GET(request: NextRequest) {
   if (identity.role !== 'admin' && identity.role !== 'buyer') {
     return NextResponse.json({ error: 'Only the order buyer or an administrator can view verification records.' }, { status: 403 })
   }
+  if (identity.role === 'admin') {
+    const authorization = await getAdminFaceAuthorization()
+    if (!authorization.identity) {
+      return NextResponse.json({ error: authorization.error }, { status: authorization.status })
+    }
+  }
 
   const orderId = request.nextUrl.searchParams.get('order_id')
   if (!orderId || !uuidPattern.test(orderId)) {
@@ -96,11 +103,11 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const identity = await getAuthenticatedIdentity()
-  if (!identity) return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
-  if (identity.role !== 'admin') {
-    return NextResponse.json({ error: 'Only administrators can record physical verification.' }, { status: 403 })
+  const authorization = await getAdminFaceAuthorization()
+  if (!authorization.identity) {
+    return NextResponse.json({ error: authorization.error }, { status: authorization.status })
   }
+  const identity = authorization.identity
   let formData: FormData
   try {
     formData = await readBoundedMultipartFormData(request)

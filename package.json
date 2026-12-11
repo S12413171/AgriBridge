@@ -10,6 +10,7 @@
     "test:farmer-workflow": "node --test scripts/farmer-workflow.test.mjs",
     "test:marketplace": "node --test scripts/live-marketplace.test.mjs",
     "test:auth-login": "node --test scripts/auth-login.test.mjs scripts/auth-paths.test.mjs",
+    "test:face-auth": "node --conditions=react-server --import tsx --test scripts/face-auth.test.mjs",
     "test:order-sql": "node --test scripts/atomic-order-migration.test.mjs",
     "test:order-lifecycle": "node --test scripts/order-lifecycle.test.mjs",
     "test:logistics": "node --test scripts/logistics.test.mjs scripts/historical-route.test.mjs",
@@ -26,6 +27,8 @@
     "knowledge:ingest": "node --conditions=react-server --import tsx scripts/ingest-knowledge.ts",
     "knowledge:eval": "node --conditions=react-server --import tsx scripts/evaluate-rag-retrieval.ts",
     "test:db:atomic-order": "node scripts/run-sql-test.mjs atomic-order",
+    "test:db:face-admin": "node scripts/run-sql-test.mjs face-admin && node scripts/test-face-admin-concurrency.mjs",
+    "test:db:face-template-integrity": "node scripts/run-sql-test.mjs face-template-integrity",
     "test:db:order-concurrency": "node scripts/test-atomic-order-concurrency.mjs",
     "test:security:concurrency": "node scripts/test-order-concurrency.mjs",
     "test:hosted-guard": "node --test scripts/hosted-test-target.test.mjs",
@@ -40,7 +43,12 @@
     "market-prices:diagnose": "node --conditions=react-server --import tsx scripts/diagnose-agmarknet.ts",
     "market-prices:check-target": "node --conditions=react-server --import tsx scripts/check-agmarknet-target.ts",
     "test:market-prices": "node --conditions=react-server --import tsx --test scripts/agmarknet.test.mjs scripts/market-price-cli.test.mjs scripts/market-price-reliability.test.mjs",
-    "test:i18n": "node --import tsx --test scripts/i18n-localization-audit.test.mjs"
+    "test:i18n": "node --import tsx --test scripts/i18n-localization-audit.test.mjs",
+    "test:admin-authorize": "node --test scripts/provision-admin-authorization.test.mjs",
+    "test:admin-authorization-integration": "node --conditions=react-server --import tsx --test scripts/admin-authorization-integration.test.mjs",
+    "test:admin-face-enrollment": "node --conditions=react-server --import tsx --test scripts/admin-face-enrollment.test.mjs",
+    "admin:authorize": "node --conditions=react-server --import tsx scripts/provision-admin-authorization.ts",
+    "admin:face-template": "node --conditions=react-server --import tsx scripts/admin-face-enrollment.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",

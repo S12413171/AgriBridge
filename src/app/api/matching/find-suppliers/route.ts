@@ -39,8 +39,21 @@ export async function POST(request: NextRequest) {
     }
     const parsedCriteria = criteriaSchema.safeParse(body)
     if (!parsedCriteria.success) {
+      const issue = parsedCriteria.error.issues[0]
+      const field = issue?.path?.[0]
+      const fieldErrors: Record<string, string> = {
+        product_name: 'Select an available crop.',
+        unit: 'Select a compatible unit.',
+        required_quantity: 'Enter a positive whole quantity.',
+        variety: 'Select a compatible variety.',
+        buyer_location: 'Enter a valid delivery location.',
+        max_distance: 'Enter a valid distance or remove the distance filter.',
+      }
+      const message = typeof field === 'string'
+        ? fieldErrors[field] ?? 'Matching criteria are incomplete or invalid.'
+        : 'Matching criteria are incomplete or invalid.'
       return NextResponse.json(
-        { error: parsedCriteria.error.issues[0]?.message ?? 'Matching criteria are invalid.' },
+        { error: message },
         { status: 400 },
       )
     }

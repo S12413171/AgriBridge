@@ -3,6 +3,7 @@ import { getAuthenticatedIdentity } from '@/lib/auth/server'
 import { createClient } from '@/lib/supabase/server'
 import { OrderRouteEstimate } from '@/lib/logistics/route'
 import { prepareOrderRoute, RoutePreparationError } from '@/lib/logistics/server'
+import { getAdminFaceAuthorization } from '@/lib/face-auth/server'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -29,6 +30,12 @@ export async function GET(request: NextRequest) {
   if (!identity) return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
   if (identity.role !== 'buyer' && identity.role !== 'admin') {
     return NextResponse.json({ error: 'Only the order buyer or an administrator can view this route.' }, { status: 403 })
+  }
+  if (identity.role === 'admin') {
+    const authorization = await getAdminFaceAuthorization()
+    if (!authorization.identity) {
+      return NextResponse.json({ error: authorization.error }, { status: authorization.status })
+    }
   }
 
   const orderId = request.nextUrl.searchParams.get('order_id')
@@ -81,6 +88,12 @@ export async function POST(request: NextRequest) {
   if (!identity) return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
   if (identity.role !== 'buyer' && identity.role !== 'admin') {
     return NextResponse.json({ error: 'Only the order buyer or an administrator can view this route.' }, { status: 403 })
+  }
+  if (identity.role === 'admin') {
+    const authorization = await getAdminFaceAuthorization()
+    if (!authorization.identity) {
+      return NextResponse.json({ error: authorization.error }, { status: authorization.status })
+    }
   }
 
   let body: unknown

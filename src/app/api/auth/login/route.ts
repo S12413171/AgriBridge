@@ -1,74 +1,128 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { faceAuthEnabled } from '@/lib/face-auth/config'
+import {
+  assertFaceServiceAvailable,
+  createFaceChallenge,
+  getFaceTemplate,
+  requireAuthenticatedSession,
+} from '@/lib/face-auth/server'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 
+const schema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(1).max(128),
+})
+
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
-    const { email, password } = body
-
-    // Validate input
-    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
-      return NextResponse.json(
-        { error: 'Email and password are required' },
-        { status: 400 }
-      )
-    }
-
+    const body = schema.parse(await request.json())
     const supabase = await createClient()
     const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
+      email: body.email,
+      password: body.password,
     })
 
     if (authError) {
       if (authError.code === 'invalid_credentials') {
-        return NextResponse.json(
-          { error: 'Invalid credentials' },
-          { status: 401 }
-        )
+        return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })
       }
-
       if (authError.status === 429) {
         return NextResponse.json(
           { error: 'Too many sign-in attempts. Please try again later.' },
-          { status: 429 }
+          { status: 429 },
         )
       }
-
       console.error('Authentication service failed:', {
         code: authError.code,
         status: authError.status,
       })
-      return NextResponse.json(
-        { error: 'Unable to sign in right now' },
-        { status: 503 }
-      )
+      return NextResponse.json({ error: 'Unable to sign in right now' }, { status: 503 })
     }
 
-    if (!authData.user) {
-      return NextResponse.json(
-        { error: 'Invalid credentials' },
-        { status: 401 }
-      )
+    if (!authData.user || !authData.session) {
+      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })
     }
 
-    // Get user role from database
     const { data: userData, error: userError } = await getSupabaseAdmin()
       .from('users')
       .select('role, is_verified')
       .eq('id', authData.user.id)
       .single()
 
-    if (userError) {
-      console.error('Login profile lookup failed:', { code: userError.code, message: userError.message })
+    if (userError || !userData) {
+      await supabase.auth.signOut()
+      console.error('Login profile lookup failed:', {
+        code: userError?.code,
+        message: userError?.message,
+      })
       return NextResponse.json({ error: 'Unable to verify your account right now' }, { status: 503 })
     }
-    if (!userData) {
-      return NextResponse.json(
-        { error: 'User profile not found' },
-        { status: 404 }
-      )
+
+    if (userData.role === 'admin') {
+      if (!faceAuthEnabled()) {
+        await supabase.auth.signOut()
+        return NextResponse.json(
+          { error: 'Mandatory facial authentication is not configured.' },
+          { status: 503 },
+        )
+      }
+
+      if (!userData.is_verified) {
+        await supabase.auth.signOut()
+        return NextResponse.json(
+          { error: 'Administrator facial authentication is not configured. Private owner enrollment is required.' },
+          { status: 503 },
+        )
+      }
+
+      const template = await getFaceTemplate(authData.user.id)
+      if (!template) {
+        await supabase.auth.signOut()
+        return NextResponse.json(
+          { error: 'Administrator facial authentication is not configured. Private owner enrollment is required.' },
+          { status: 503 },
+        )
+      }
+
+      try {
+        await assertFaceServiceAvailable()
+        const { identity, fingerprint, sessionId } = await requireAuthenticatedSession()
+        if (identity.userId !== authData.user.id || identity.role !== 'admin') {
+          throw new Error('INVALID_ADMIN_SESSION')
+        }
+        const challenge = await createFaceChallenge(identity.userId, fingerprint, 'verify', sessionId)
+        return NextResponse.json({
+          message: 'Credentials verified. Facial authentication is required.',
+          faceRequired: true,
+          challenge: {
+            id: challenge.id,
+            purpose: challenge.purpose,
+            expiresAt: challenge.expiresAt,
+          },
+          user: {
+            id: authData.user.id,
+            email: authData.user.email,
+            role: userData.role,
+            is_verified: userData.is_verified,
+          },
+          session: authData.session,
+        })
+      } catch (error) {
+        await supabase.auth.signOut()
+        const message = error instanceof Error ? error.message : ''
+        if (message === 'RATE_LIMITED') {
+          return NextResponse.json(
+            { error: 'Too many face verification attempts. Try again later.' },
+            { status: 429 },
+          )
+        }
+        return NextResponse.json(
+          { error: 'Mandatory facial authentication is temporarily unavailable.' },
+          { status: 503 },
+        )
+      }
     }
 
     return NextResponse.json({
@@ -81,11 +135,14 @@ export async function POST(request: NextRequest) {
       },
       session: authData.session,
     })
-  } catch (error: unknown) {
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: 'Email and password are required' }, { status: 400 })
+    }
     console.error('Login error:', error)
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Login failed' },
-      { status: 500 }
+      { status: 500 },
     )
   }
 }

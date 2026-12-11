@@ -2,12 +2,16 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 
-const registrationSchema = z.object({
+const baseSchema = z.object({
   email: z.string().trim().email().max(255),
   password: z.string().min(6).max(128),
-  role: z.enum(['farmer', 'buyer']),
   phone: z.string().trim().max(20).nullable().optional(),
 }).strict()
+
+const registrationSchema = z.discriminatedUnion('role', [
+  baseSchema.extend({ role: z.literal('farmer') }),
+  baseSchema.extend({ role: z.literal('buyer') }),
+])
 
 export async function POST(request: NextRequest) {
   let body: unknown
@@ -20,7 +24,7 @@ export async function POST(request: NextRequest) {
   const parsed = registrationSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({
-      error: parsed.error.issues[0]?.message ?? 'Provide a valid email, password, and farmer or buyer role.',
+      error: parsed.error.issues[0]?.message ?? 'Provide valid registration details.',
     }, { status: 400 })
   }
 
@@ -51,8 +55,9 @@ export async function POST(request: NextRequest) {
       message: 'If registration is available for this address, check your email. Existing accounts can sign in.',
     }, { status: 201 })
   } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : ''
     console.error('Registration service unavailable:', error)
-    if (error instanceof Error && error.message.startsWith('Supabase server configuration is incomplete')) {
+    if (message.startsWith('Supabase server configuration is incomplete')) {
       return NextResponse.json({ error: 'Account registration is temporarily unavailable.' }, { status: 503 })
     }
     return NextResponse.json({ error: 'Unable to create the account. Please try again later.' }, { status: 503 })

@@ -18,6 +18,10 @@ import { useAuth } from '@/hooks/useAuth'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { rolePostLoginPath } from '@/lib/auth/paths'
 import { cn } from '@/lib/utils'
+import {
+  AdminFaceCapture,
+  type AdminFaceChallenge,
+} from '@/components/face-auth/admin-face-capture'
 
 // ============================================================================
 // Pointer-Reactive Spotlight Input (Forest Green & Sage Halo)
@@ -256,6 +260,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [adminFace, setAdminFace] = useState<{
+    challenge?: AdminFaceChallenge
+  } | null>(null)
   const { signIn, user, loading: authLoading } = useAuth()
   const router = useRouter()
   const shouldReduceMotion = useReducedMotion()
@@ -273,9 +280,16 @@ export default function LoginPage() {
     setIsLoading(true)
 
     try {
-      const role = await signIn(email, password)
+      const result = await signIn(email, password)
+      setPassword('')
+      if (result.role === 'admin') {
+        if (result.faceRequired) {
+          setAdminFace({ challenge: result.challenge })
+          return
+        }
+      }
       const requestedPath = new URLSearchParams(window.location.search).get('next')
-      router.replace(rolePostLoginPath(role, requestedPath))
+      router.replace(rolePostLoginPath(result.role, requestedPath))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Login failed. Please try again.')
     } finally {
@@ -357,8 +371,17 @@ export default function LoginPage() {
               </motion.div>
             )}
 
-            {/* 3. Main Form */}
-            <form onSubmit={handleSubmit} className="space-y-4">
+            {adminFace ? (
+              <AdminFaceCapture
+                initialChallenge={adminFace.challenge}
+                onSuccess={() => {
+                  const requestedPath = new URLSearchParams(window.location.search).get('next')
+                  window.location.assign(rolePostLoginPath('admin', requestedPath))
+                }}
+              />
+            ) : (
+              /* 3. Main Form */
+              <form onSubmit={handleSubmit} className="space-y-4">
               {/* Email with Pointer-Reactive Halo */}
               <motion.div variants={itemVariants}>
                 <SpotlightInput
@@ -411,7 +434,8 @@ export default function LoginPage() {
                   )}
                 </motion.button>
               </motion.div>
-            </form>
+              </form>
+            )}
 
             {/* 5. Secondary Actions & Registration Link */}
             <motion.div variants={itemVariants} className="space-y-5 pt-1">

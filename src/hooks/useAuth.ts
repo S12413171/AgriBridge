@@ -14,6 +14,18 @@ interface AuthUser {
   is_verified: boolean
 }
 
+interface AuthSessionResult {
+  role: TrustedRole
+  faceRequired?: boolean
+  challenge?: {
+    id: string
+    purpose: 'enroll' | 'verify'
+    instructions: Array<'center' | 'turn_left' | 'turn_right'>
+    expiresAt: string
+  }
+  session?: Session
+}
+
 export function useAuth() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
@@ -44,6 +56,18 @@ export function useAuth() {
         email: emailStr || '',
         role: data.role as 'farmer' | 'buyer' | 'admin',
         is_verified: data.is_verified,
+      }
+      if (nextUser.role === 'admin') {
+        const statusResponse = await fetch('/api/auth/face/status', { cache: 'no-store' })
+        if (!statusResponse.ok) {
+          setUser(null)
+          return
+        }
+        const status = await statusResponse.json().catch(() => ({}))
+        if (status.faceGranted !== true) {
+          setUser(null)
+          return
+        }
       }
       currentUserIdRef.current = userId
       setUser((current) => current?.id === nextUser.id
@@ -104,32 +128,49 @@ export function useAuth() {
 
   const signIn = async (email: string, password: string) => {
     const supabase = getSupabaseBrowserClient()
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) throw error
-    if (!data.user) throw new Error('Authentication did not return a user.')
-
-    const { data: profile, error: profileError } = await supabase
-      .from('users')
-      .select('role,is_verified')
-      .eq('id', data.user.id)
-      .single()
-    if (profileError || !profile || !['farmer', 'buyer', 'admin'].includes(profile.role)) {
-      await supabase.auth.signOut()
-      throw new Error('Unable to verify your account role. Please contact support.')
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data.error || 'Unable to sign in right now.')
+    if (!data.session || !data.user || !['farmer', 'buyer', 'admin'].includes(data.user.role)) {
+      throw new Error('Authentication did not return a valid account.')
     }
 
-    setSupabaseUser(data.user)
-    currentUserIdRef.current = data.user.id
-    setUser({
-      id: data.user.id,
-      email: data.user.email || email,
-      role: profile.role,
-      is_verified: profile.is_verified,
+    const { error } = await supabase.auth.setSession({
+      access_token: data.session.access_token,
+      refresh_token: data.session.refresh_token,
     })
-    return profile.role as TrustedRole
+    if (error) throw error
+    const { data: sessionUserData } = await supabase.auth.getUser()
+    setSupabaseUser(sessionUserData.user)
+    currentUserIdRef.current = data.user.id
+
+    if (data.user.role !== 'admin') {
+      setUser({
+        id: data.user.id,
+        email: data.user.email || email,
+        role: data.user.role,
+        is_verified: data.user.is_verified,
+      })
+    }
+
+    return {
+      role: data.user.role as TrustedRole,
+      faceRequired: Boolean(data.faceRequired),
+      challenge: data.challenge,
+      session: data.session,
+    } satisfies AuthSessionResult
   }
 
-  const signUp = async (email: string, password: string, role: 'farmer' | 'buyer', phone?: string) => {
+  const signUp = async (
+    email: string,
+    password: string,
+    role: 'farmer' | 'buyer',
+    phone?: string,
+  ) => {
     const response = await fetch('/api/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -137,11 +178,25 @@ export function useAuth() {
     })
     const data = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(data.error || 'Registration failed')
-    return data
+    return {
+      role,
+      message: data.message,
+    } satisfies { role: TrustedRole; message?: string }
   }
 
   const signOut = async () => {
     const signedOutUserId = user?.id
+    const logoutResponse = await fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    })
+    if (!logoutResponse.ok) {
+      await getSupabaseBrowserClient().auth.signOut()
+      if (signedOutUserId) clearUserDrafts(signedOutUserId)
+      setUser(null)
+      currentUserIdRef.current = null
+      throw new Error('Unable to revoke the facial authentication session.')
+    }
     const { error } = await getSupabaseBrowserClient().auth.signOut()
     if (error) throw error
     if (signedOutUserId) clearUserDrafts(signedOutUserId)

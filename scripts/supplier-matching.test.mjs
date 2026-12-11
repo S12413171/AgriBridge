@@ -181,3 +181,23 @@ test('procurement location uses saved buyer coordinates and passes selection to 
   assert.doesNotMatch(locationPicker, /<button(?![^>]*\btype="button")/i)
 })
 
+test('empty or invalid procurement criteria never call the matching API', () => {
+  assert.match(matchingPage, /if \(!isValidProcurementCriteria\(queryCriteria\)\)/)
+  assert.match(matchingPage, /setShowParamEditor\(true\)/)
+  assert.match(matchingPage, /const handleResetCriteria[\s\S]*setResult\(null\)[\s\S]*setShowParamEditor\(true\)/)
+  assert.doesNotMatch(matchingPage, /void executeMatching\(resetCriteria\)/)
+})
+
+test('saved drafts discard invalid and incompatible procurement criteria', () => {
+  assert.match(matchingPage, /isValidProcurementCriteria/)
+  assert.match(matchingPage, /criteriaMatchesInventory/)
+  assert.match(matchingPage, /clearUserDraft\(user\.id, user\.role, MATCHING_DRAFT_ID\)/)
+  assert.match(matchingPage, /urlCriteria/)
+})
+
+test('Zod field errors are mapped to buyer-safe messages', () => {
+  assert.match(matchingRoute, /Select an available crop/)
+  assert.match(matchingRoute, /Enter a positive whole quantity/)
+  assert.doesNotMatch(matchingRoute, /Too small: expected string/)
+})
+

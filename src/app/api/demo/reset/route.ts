@@ -1,14 +1,15 @@
 import { NextResponse } from 'next/server'
 import { resetAllDemoData, getDemoState } from '@/lib/demo/reset'
 import { areDemoToolsEnabled } from '@/lib/demo/config'
-import { getAuthenticatedIdentity } from '@/lib/auth/server'
+import { getAdminFaceAuthorization } from '@/lib/face-auth/server'
 
 export async function POST() {
   try {
     if (!areDemoToolsEnabled()) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    const identity = await getAuthenticatedIdentity()
-    if (!identity) return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
-    if (identity.role !== 'admin') return NextResponse.json({ error: 'Admin role required' }, { status: 403 })
+    const authorization = await getAdminFaceAuthorization()
+    if (!authorization.identity) {
+      return NextResponse.json({ error: authorization.error }, { status: authorization.status })
+    }
 
     const result = resetAllDemoData()
     
@@ -28,9 +29,10 @@ export async function POST() {
 export async function GET() {
   try {
     if (!areDemoToolsEnabled()) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    const identity = await getAuthenticatedIdentity()
-    if (!identity) return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
-    if (identity.role !== 'admin') return NextResponse.json({ error: 'Admin role required' }, { status: 403 })
+    const authorization = await getAdminFaceAuthorization()
+    if (!authorization.identity) {
+      return NextResponse.json({ error: authorization.error }, { status: authorization.status })
+    }
     const state = getDemoState()
     return NextResponse.json(state)
   } catch (error: unknown) {

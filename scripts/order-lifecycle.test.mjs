@@ -228,7 +228,8 @@ test('binds route context and location writes to the authenticated buyer or farm
 })
 
 test('keeps API authorization and front-end controls aligned with the lifecycle', () => {
-  assert.match(dispatchApi, /identity\.role !== 'admin'/)
+  assert.match(dispatchApi, /getAdminFaceAuthorization/)
+  assert.match(dispatchApi, /authorization\.identity/)
   assert.match(dispatchApi, /confirm_marketplace_dispatch/)
   assert.match(statusApi, /update_marketplace_order_status/)
   assert.match(orderApi, /order_supplier_allocations/)

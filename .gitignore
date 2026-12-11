@@ -66,3 +66,6 @@ supabase/.branches/
 
 # Local hosted-catalog query output (validation evidence is archived separately)
 /blockchain/test/hosted-catalog-results.txt
+
+/models/buffalo_l/*
+!/models/buffalo_l/model_manifest.json

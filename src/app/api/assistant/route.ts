@@ -18,6 +18,7 @@ import { getAssistantPageContext } from '@/lib/ai/assistant-page-context'
 import type { ValidatedAssistantImage } from '@/lib/ai/assistant-image'
 import { getAuthenticatedIdentity } from '@/lib/auth/server'
 import { createClient } from '@/lib/supabase/server'
+import { getAdminFaceAuthorization } from '@/lib/face-auth/server'
 
 export const runtime = 'nodejs'
 
@@ -47,6 +48,13 @@ export async function POST(request: NextRequest) {
   }
   if (!identity) {
     return NextResponse.json({ error: 'Sign in to use the AgriBridge assistant.' }, { status: 401 })
+  }
+  if (identity.role === 'admin') {
+    const authorization = await getAdminFaceAuthorization()
+    if (!authorization.identity) {
+      return NextResponse.json({ error: authorization.error }, { status: authorization.status })
+    }
+    identity = authorization.identity
   }
 
   const isMultipart = request.headers.get('content-type')

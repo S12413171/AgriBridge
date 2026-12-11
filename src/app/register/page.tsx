@@ -13,8 +13,14 @@ import { roleDashboardPath } from '@/lib/auth/paths'
 export default function RegisterPage() {
   const { t } = useLanguage()
   const router = useRouter()
-  const { user, loading: authLoading } = useAuth()
-  const [formData, setFormData] = useState({
+  const { user, loading: authLoading, signUp } = useAuth()
+  const [formData, setFormData] = useState<{
+    email: string
+    password: string
+    confirmPassword: string
+    role: 'farmer' | 'buyer'
+    phone: string
+  }>({
     email: '',
     password: '',
     confirmPassword: '',
@@ -24,7 +30,6 @@ export default function RegisterPage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [isLoading, setIsLoading] = useState(false)
-
   useEffect(() => {
     if (!authLoading && user) router.replace(roleDashboardPath(user.role))
   }, [authLoading, router, user])
@@ -43,22 +48,16 @@ export default function RegisterPage() {
       setError(t('auth.password_min'))
       return
     }
-
     setIsLoading(true)
 
     try {
-      const response = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: formData.email,
-          password: formData.password,
-          role: formData.role,
-          phone: formData.phone,
-        }),
-      })
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error || 'Registration failed')
+      const data = await signUp(
+        formData.email,
+        formData.password,
+        formData.role,
+        formData.phone,
+      )
+      setFormData((current) => ({ ...current, password: '', confirmPassword: '' }))
       setSuccess(data.message || 'Account created. Check your email to confirm the address before signing in.')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Registration failed. Please try again.')

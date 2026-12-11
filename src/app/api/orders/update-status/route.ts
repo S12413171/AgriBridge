@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getAuthenticatedIdentity } from '@/lib/auth/server'
 import { OrderStatus } from '@/types/orders'
+import { getAdminFaceAuthorization } from '@/lib/face-auth/server'
 
 export async function POST(request: NextRequest) {
   const identity = await getAuthenticatedIdentity()
@@ -10,6 +11,12 @@ export async function POST(request: NextRequest) {
   }
   if (!['farmer', 'buyer', 'admin'].includes(identity.role)) {
     return NextResponse.json({ error: 'Not authorized to update orders' }, { status: 403 })
+  }
+  if (identity.role === 'admin') {
+    const authorization = await getAdminFaceAuthorization()
+    if (!authorization.identity) {
+      return NextResponse.json({ error: authorization.error }, { status: authorization.status })
+    }
   }
 
   let body: unknown
@@ -48,7 +55,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Please sign in to update this order.' }, { status: 401 })
     }
     if (message.includes('FORBIDDEN') || message.includes('CUSTOMER_STATUS_FORBIDDEN')
-      || message.includes('FARMER_STATUS_FORBIDDEN') || message.includes('DISPATCH_ROLE_REQUIRED')) {
+      || message.includes('FARMER_STATUS_FORBIDDEN') || message.includes('DISPATCH_ROLE_REQUIRED')
+      || message.includes('FACE_AUTH_REQUIRED')) {
       return NextResponse.json({ error: 'You are not authorized to perform this order action.' }, { status: 403 })
     }
     if (message.includes('ORDER_NOT_FOUND')) {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAuthenticatedIdentity } from '@/lib/auth/server'
 import { createClient } from '@/lib/supabase/server'
 import { prepareOrderRoute, RoutePreparationError } from '@/lib/logistics/server'
+import { getAdminFaceAuthorization } from '@/lib/face-auth/server'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -46,11 +46,11 @@ function mapDispatchError(message: string, code: string): { status: number; erro
 }
 
 export async function POST(request: NextRequest) {
-  const identity = await getAuthenticatedIdentity()
-  if (!identity) return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
-  if (identity.role !== 'admin') {
-    return NextResponse.json({ error: 'Only an authorized dispatcher can confirm shipment.' }, { status: 403 })
+  const authorization = await getAdminFaceAuthorization()
+  if (!authorization.identity) {
+    return NextResponse.json({ error: authorization.error }, { status: authorization.status })
   }
+  const identity = authorization.identity
 
   let body: unknown
   try {

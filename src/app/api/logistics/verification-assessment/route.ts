@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAuthenticatedIdentity } from '@/lib/auth/server'
 import {
   UploadBodyTooLargeError,
   callQualityService,
@@ -20,6 +19,7 @@ import {
   createManualReviewAssessment,
   inspectQualityImageWithGemini,
 } from '@/lib/quality/hybrid-assessment'
+import { getAdminFaceAuthorization } from '@/lib/face-auth/server'
 
 export const runtime = 'nodejs'
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -29,11 +29,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export async function POST(request: NextRequest) {
-  const identity = await getAuthenticatedIdentity()
-  if (!identity) return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
-  if (identity.role !== 'admin') {
-    return NextResponse.json({ error: 'Only administrators can assess consignment evidence.' }, { status: 403 })
+  const authorization = await getAdminFaceAuthorization()
+  if (!authorization.identity) {
+    return NextResponse.json({ error: authorization.error }, { status: authorization.status })
   }
+  const identity = authorization.identity
   let formData: FormData
   try {
     formData = await readBoundedMultipartFormData(request)

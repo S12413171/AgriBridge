@@ -77,6 +77,25 @@ function isMatchingCriteria(value: unknown): value is MatchingCriteria {
       ['balanced', 'lowest_cost', 'nearest', 'fewest_suppliers'].includes(String(criteria.strategy)))
 }
 
+function isValidProcurementCriteria(value: MatchingCriteria): boolean {
+  return value.product_name.trim().length > 0
+    && value.unit.trim().length > 0
+    && Number.isSafeInteger(value.required_quantity)
+    && value.required_quantity > 0
+    && (value.variety === undefined || value.variety.trim().length > 0)
+}
+
+function criteriaMatchesInventory(criteria: MatchingCriteria, products: MarketplaceProduct[]): boolean {
+  if (!isValidProcurementCriteria(criteria)) return false
+  return products.some(product =>
+    product.is_available &&
+    product.quantity >= product.min_order_quantity &&
+    product.name === criteria.product_name &&
+    product.unit === criteria.unit &&
+    (!criteria.variety || criteria.variety === 'any' || product.variety === criteria.variety),
+  )
+}
+
 function isMatchingDraft(value: unknown): value is MatchingDraft {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const draft = value as Record<string, unknown>
@@ -101,20 +120,6 @@ function isMatchingDraft(value: unknown): value is MatchingDraft {
           typeof value === 'number' && Number.isFinite(value) && value > 0,
         )
       ))
-}
-
-function getInitialCriteria(products: MarketplaceProduct[]): MatchingCriteria | null {
-  const firstProduct = products
-    .filter(product => product.is_available && product.quantity >= product.min_order_quantity)
-    .sort((a, b) => a.name.localeCompare(b.name) || a.unit.localeCompare(b.unit) || a.id.localeCompare(b.id))[0]
-  if (!firstProduct) return null
-
-  return {
-    ...defaultCriteria,
-    product_name: firstProduct.name,
-    unit: firstProduct.unit,
-    required_quantity: firstProduct.min_order_quantity,
-  }
 }
 
 function validCoordinates(value: RouteCoordinates | null): value is RouteCoordinates {
@@ -258,6 +263,23 @@ export default function BuyerMatchingPage() {
 
   // Execute matching query using the real API
   const executeMatching = useCallback(async (queryCriteria: MatchingCriteria) => {
+    if (!isValidProcurementCriteria(queryCriteria)) {
+      setResult(null)
+      setLoading(false)
+      setError(t('matching.invalid_criteria'))
+      setShowParamEditor(true)
+      return
+    }
+    if (queryCriteria.max_distance !== undefined
+      && (!validCoordinates(queryCriteria.buyer_location ?? null)
+        || !Number.isFinite(queryCriteria.max_distance)
+        || queryCriteria.max_distance < 0)) {
+      setResult(null)
+      setLoading(false)
+      setError(t('matching.location_coordinates_required'))
+      setShowParamEditor(true)
+      return
+    }
     try {
       setResult(null)
       const response = await fetch('/api/matching/find-suppliers', {
@@ -291,7 +313,7 @@ export default function BuyerMatchingPage() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     if (!draftApplied) return
@@ -338,29 +360,75 @@ export default function BuyerMatchingPage() {
         const restoredDraft = user
           ? loadUserDraft(user.id, user.role, MATCHING_DRAFT_ID, isMatchingDraft)
           : null
-        if (!restoredDraft) {
+        const compatibleRestoredDraft = restoredDraft
+          && criteriaMatchesInventory(restoredDraft.criteria, products)
+          ? restoredDraft
+          : null
+        if (restoredDraft && !compatibleRestoredDraft && user) {
+          clearUserDraft(user.id, user.role, MATCHING_DRAFT_ID)
+        }
+
+        const url = new URL(window.location.href)
+        const productId = url.searchParams.get('productId') ?? url.searchParams.get('product')
+        const urlProductName = url.searchParams.get('crop') ?? url.searchParams.get('productName')
+        const urlUnit = url.searchParams.get('unit')
+        const urlVariety = url.searchParams.get('variety')
+        const urlQuantity = Number(url.searchParams.get('quantity'))
+        const urlProduct = productId
+          ? products.find(product => product.id === productId)
+          : urlProductName
+            ? products.find(product =>
+                product.is_available &&
+                product.name === urlProductName &&
+                (!urlUnit || product.unit === urlUnit))
+            : null
+        const urlCriteria: MatchingCriteria | null = urlProduct
+          ? {
+              ...defaultCriteria,
+              product_name: urlProduct.name,
+              unit: urlProduct.unit,
+              variety: urlVariety && urlVariety !== 'any' ? urlVariety : urlProduct.variety ?? undefined,
+              required_quantity: Number.isSafeInteger(urlQuantity) && urlQuantity > 0
+                ? urlQuantity
+                : urlProduct.min_order_quantity,
+            }
+          : null
+
+        if (compatibleRestoredDraft) {
+          setSelectedLocation(compatibleRestoredDraft.selectedLocation)
+          setLocationAddress(compatibleRestoredDraft.locationAddress)
+        } else if (!compatibleRestoredDraft && !restoredDraft) {
+          setSelectedLocation(profileLocation)
+          setLocationAddress(profileAddress)
+          setParamLatitude(profileLocation ? String(profileLocation.lat) : '')
+          setParamLongitude(profileLocation ? String(profileLocation.lng) : '')
+        }
+        if (!compatibleRestoredDraft) {
           setSelectedLocation(profileLocation)
           setLocationAddress(profileAddress)
           setParamLatitude(profileLocation ? String(profileLocation.lat) : '')
           setParamLongitude(profileLocation ? String(profileLocation.lng) : '')
         }
 
-        const initialCriteria = getInitialCriteria(products)
-        const activeCriteria = restoredDraft?.criteria ?? initialCriteria
+        const activeCriteria = urlCriteria ?? compatibleRestoredDraft?.criteria
         if (!activeCriteria) {
           setLoading(false)
-          setNoMinimumEligibleListings(true)
+          setResult(null)
+          setShowParamEditor(true)
+          setCriteria(defaultCriteria)
+          setParamInputs(defaultCriteria)
+          setNoMinimumEligibleListings(false)
           return
         }
 
         setNoMinimumEligibleListings(false)
-        const criteriaWithLocation: MatchingCriteria = restoredDraft
+        const criteriaWithLocation: MatchingCriteria = !urlCriteria && compatibleRestoredDraft
           ? activeCriteria
           : {
             ...activeCriteria,
             buyer_location: profileLocation ?? undefined,
         }
-        if (!restoredDraft) {
+        if (!compatibleRestoredDraft) {
           setCriteria(criteriaWithLocation)
           setParamInputs(criteriaWithLocation)
         }
@@ -378,10 +446,8 @@ export default function BuyerMatchingPage() {
   }, [draftApplied, executeMatching, user])
 
   const handleResetCriteria = () => {
-    const initialCriteria = getInitialCriteria(inventoryProducts)
-    if (!initialCriteria) return
     const resetCriteria: MatchingCriteria = {
-      ...initialCriteria,
+      ...defaultCriteria,
       buyer_location: savedProfileLocation ?? undefined,
     }
     setCriteria(resetCriteria)
@@ -392,25 +458,48 @@ export default function BuyerMatchingPage() {
     setLocationError('')
     setParamLatitude(savedProfileLocation ? String(savedProfileLocation.lat) : '')
     setParamLongitude(savedProfileLocation ? String(savedProfileLocation.lng) : '')
-    setShowParamEditor(false)
+    setResult(null)
+    setShowParamEditor(true)
     restoredAllocations.current = {}
     setManualAllocations({})
-    setLoading(true)
+    setLoading(false)
     setError('')
     setNoMinimumEligibleListings(false)
-    void executeMatching(resetCriteria)
   }
 
   // Submit parameter adjustments
   const handleApplyParams = (e: React.FormEvent) => {
     e.preventDefault()
-    if (
-      !paramInputs.product_name ||
-      !paramInputs.unit ||
-      !Number.isSafeInteger(paramInputs.required_quantity) ||
-      paramInputs.required_quantity <= 0
-    ) {
+    if (!paramInputs.product_name || !paramInputs.unit) {
       setError(t('matching.select_product'))
+      return
+    }
+    if (!Number.isSafeInteger(paramInputs.required_quantity) || paramInputs.required_quantity <= 0) {
+      setError(t('matching.invalid_criteria'))
+      return
+    }
+    const compatibleListings = inventoryProducts.filter(product =>
+      product.is_available &&
+      product.quantity > 0 &&
+      product.name === paramInputs.product_name &&
+      product.unit === paramInputs.unit &&
+      (!paramInputs.variety || paramInputs.variety === 'any' || product.variety === paramInputs.variety),
+    )
+    if (compatibleListings.length === 0) {
+      setError(t('matching.no_matches'))
+      return
+    }
+    const combinedStock = compatibleListings.reduce((sum, product) => sum + product.quantity, 0)
+    if (combinedStock < paramInputs.required_quantity) {
+      setError(t('matching.insufficient_stock'))
+      return
+    }
+    const canMeetMinimum = compatibleListings.some(product =>
+      product.quantity >= Math.ceil(product.min_order_quantity)
+      && paramInputs.required_quantity >= Math.ceil(product.min_order_quantity),
+    )
+    if (!canMeetMinimum) {
+      setError(t('matching.moq_constraint'))
       return
     }
     const hasAnyManualCoordinate = paramLatitude.trim() !== '' || paramLongitude.trim() !== ''
@@ -733,7 +822,10 @@ export default function BuyerMatchingPage() {
                   <Input
                     type="number"
                     value={paramInputs.required_quantity || ''}
-                    onChange={(e) => setParamInputs({ ...paramInputs, required_quantity: parseFloat(e.target.value) || 0 })}
+                    onChange={(e) => setParamInputs({
+                      ...paramInputs,
+                      required_quantity: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                    })}
                     placeholder={t('matching.enter_whole_quantity')}
                     className="text-xs h-9"
                     required

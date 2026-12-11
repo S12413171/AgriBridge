@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAuthenticatedIdentity } from '@/lib/auth/server'
 import { createClient } from '@/lib/supabase/server'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
+import { getAdminFaceAuthorization } from '@/lib/face-auth/server'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -10,10 +10,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export async function GET() {
-  const identity = await getAuthenticatedIdentity()
-  if (!identity) return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
-  if (identity.role !== 'admin') {
-    return NextResponse.json({ error: 'Only administrators can manage verification points.' }, { status: 403 })
+  const authorization = await getAdminFaceAuthorization()
+  if (!authorization.identity) {
+    return NextResponse.json({ error: authorization.error }, { status: authorization.status })
   }
   const supabase = await createClient()
   const { data, error } = await supabase
@@ -28,11 +27,11 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const identity = await getAuthenticatedIdentity()
-  if (!identity) return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
-  if (identity.role !== 'admin') {
-    return NextResponse.json({ error: 'Only administrators can manage verification points.' }, { status: 403 })
+  const authorization = await getAdminFaceAuthorization()
+  if (!authorization.identity) {
+    return NextResponse.json({ error: authorization.error }, { status: authorization.status })
   }
+  const identity = authorization.identity
 
   let body: unknown
   try {

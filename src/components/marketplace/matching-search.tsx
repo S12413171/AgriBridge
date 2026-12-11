@@ -71,6 +71,28 @@ export function MatchingSearch({
   const locationTouched = useRef(false)
 
   useEffect(() => {
+    if (availableProducts.length === 0) return
+    const url = new URL(window.location.href)
+    const productName = url.searchParams.get('crop') ?? url.searchParams.get('productName')
+    const unit = url.searchParams.get('unit')
+    const quantity = Number(url.searchParams.get('quantity'))
+    if (!productName) return
+    const selected = availableProducts.find(product =>
+      product.name === productName && (!unit || product.unit === unit),
+    )
+    if (!selected) return
+    const timeout = window.setTimeout(() => {
+      setCriteria(current => ({
+        ...current,
+        product_name: selected.name,
+        unit: selected.unit,
+        required_quantity: Number.isSafeInteger(quantity) && quantity > 0 ? quantity : 0,
+      }))
+    }, 0)
+    return () => window.clearTimeout(timeout)
+  }, [availableProducts])
+
+  useEffect(() => {
     if (!isAuthenticatedBuyer) return
     let active = true
     const loadBuyerLocation = async () => {
