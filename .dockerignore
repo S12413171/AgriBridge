@@ -16,3 +16,6 @@ __pycache__
 .pytest_cache
 **/.pytest_cache
 models/price-forecast/
+models/buffalo_l/*.onnx
+face-auth-model-artifact-url
+*.zip
