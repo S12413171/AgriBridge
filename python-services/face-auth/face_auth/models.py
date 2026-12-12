@@ -43,14 +43,22 @@ class FaceCapture:
     yaw_proxy: float
 
 
+def create_session_options(settings: Settings) -> ort.SessionOptions:
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = settings.intra_op_threads
+    options.inter_op_num_threads = settings.inter_op_threads
+    options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+    options.enable_cpu_mem_arena = False
+    options.enable_mem_pattern = False
+    options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+    return options
+
+
 class FaceRuntime:
     def __init__(self, settings: Settings):
         self.settings = settings
         self._validate_model_files()
-        options = ort.SessionOptions()
-        options.intra_op_num_threads = settings.intra_op_threads
-        options.inter_op_num_threads = settings.inter_op_threads
-        options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        options = create_session_options(settings)
         providers = ["CPUExecutionProvider"]
         self.detector = ort.InferenceSession(
             str(settings.model_dir / "det_10g.onnx"),

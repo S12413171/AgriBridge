@@ -13,8 +13,8 @@ class Settings:
     detection_threshold: float = 0.50
     face_size_min: int = 80
     embedding_similarity_threshold: float = 0.50
-    inference_concurrency: int = 2
-    intra_op_threads: int = 2
+    inference_concurrency: int = 1
+    intra_op_threads: int = 1
     inter_op_threads: int = 1
     liveness_service_url: str = "http://127.0.0.1:8006"
     liveness_service_token: str = ""

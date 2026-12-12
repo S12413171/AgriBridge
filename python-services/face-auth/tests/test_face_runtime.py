@@ -4,6 +4,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import onnxruntime as ort
 import pytest
 from types import SimpleNamespace
 from fastapi.testclient import TestClient
@@ -11,7 +12,12 @@ from fastapi.testclient import TestClient
 from face_auth.config import Settings
 from face_auth.liveness import has_open_closed_open_sequence, select_identity_frame_indices
 from face_auth.main import _validate_sequence
-from face_auth.models import DetectedFace, FaceRuntime, FaceValidationError
+from face_auth.models import (
+    DetectedFace,
+    FaceRuntime,
+    FaceValidationError,
+    create_session_options,
+)
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -28,6 +34,21 @@ def test_models_load_with_expected_contracts(runtime):
     assert runtime.detector.get_inputs()[0].shape[1:] == [3, "?", "?"]
     assert runtime.landmarker.get_outputs()[0].shape == [1, 212]
     assert runtime.recognizer.get_outputs()[0].shape == [1, 512]
+
+
+def test_onnx_sessions_use_constrained_memory_settings():
+    settings = Settings(model_dir=MODEL_DIR, service_token="test-token")
+    options = create_session_options(settings)
+
+    assert settings.inference_concurrency == 1
+    assert settings.intra_op_threads == 1
+    assert settings.inter_op_threads == 1
+    assert options.intra_op_num_threads == 1
+    assert options.inter_op_num_threads == 1
+    assert options.execution_mode == ort.ExecutionMode.ORT_SEQUENTIAL
+    assert options.enable_cpu_mem_arena is False
+    assert options.enable_mem_pattern is False
+    assert options.graph_optimization_level == ort.GraphOptimizationLevel.ORT_DISABLE_ALL
 
 
 def test_scrfd_anchors_match_insightface_two_anchor_layout(runtime):

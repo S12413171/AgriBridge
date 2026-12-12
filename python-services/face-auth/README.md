@@ -140,9 +140,12 @@ After Render reports a successful Docker build and deploy:
 Render's free instance limit of 512 MB RAM and 0.1 CPU is not a dependable
 production target for this service. The three model files total
 196,338,575 bytes (about 187 MiB) before ONNX Runtime, NumPy, OpenCV, Python,
-and inference buffers are resident. One worker prevents duplicate model
-sessions, but model loading/optimization and concurrent requests can exceed
-512 MB; 0.1 CPU also makes startup and inference slow. Use the free tier only
-for a best-effort smoke test. A paid instance with at least 1 GB RAM (2 GB
-provides safer headroom) and more CPU is recommended; verify actual peak memory
-and latency with representative requests before production use.
+and inference buffers are resident. The service now uses one Uvicorn worker,
+one inference at a time, one intra-op/inter-op thread, disables the CPU memory
+arena and memory-pattern allocation, and skips ONNX graph optimizations to
+reduce retained allocations and startup work. These settings trade inference
+speed for lower memory overhead; they do not guarantee operation within
+512 MB. Use the free tier only for a best-effort smoke test. A paid instance
+with at least 1 GB RAM (2 GB provides safer headroom) and more CPU is
+recommended; verify actual peak memory and latency with representative requests
+before production use.
