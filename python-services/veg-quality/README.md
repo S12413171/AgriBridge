@@ -47,6 +47,28 @@ python -m unittest discover -s python-services\veg-quality\tests -v
 
 For actual inference, keep the service running and use the authenticated Next.js farmer endpoint. The health endpoint is deliberately unauthenticated for readiness probes; class and prediction endpoints require `X-Service-Token`.
 
+## Render deployment
+
+Create a Render Web Service using **Docker**, leave **Root Directory** blank, set **Dockerfile Path** to `python-services/veg-quality/Dockerfile`, leave the build and start commands empty, and set **Health Check Path** to `/health`. The Docker image installs the pinned CPU-only PyTorch 2.15.0/torchvision 0.29.2 wheels, includes `models/vegqual/best.pt`, and starts one Uvicorn worker on `0.0.0.0:$PORT`.
+
+Set these Render environment variables:
+
+| Variable | Value |
+| --- | --- |
+| `QUALITY_MODEL_PATH` | `/app/models/vegqual/best.pt` |
+| `QUALITY_SERVICE_TOKEN` | A high-entropy secret, also set in Vercel |
+| `PORT` | Supplied by Render; do not set manually |
+
+Set Vercel's server-only `QUALITY_SERVICE_URL` to the Render service URL and `QUALITY_SERVICE_TOKEN` to the same secret. Do not use `NEXT_PUBLIC_*` variables for the token.
+
+Check readiness after deployment:
+
+```powershell
+curl.exe -fsS https://<quality-service>.onrender.com/health
+```
+
+Expect HTTP 200 and `"model_loaded":true`. The Docker image is CPU-only and single-worker, but free-tier memory use has not been measured.
+
 The independent evaluation runner is `python-services\veg-quality\evaluation\evaluate_real_world.py`; its dataset contract and command are documented in the adjacent `evaluation\README.md`. The repository does not currently contain independent manually labelled evaluation images or the original dataset YAML, so no real-world metrics are available. The runner consumes recorded Gemini observations and does not call Gemini or spend API quota.
 
 ## Environment settings

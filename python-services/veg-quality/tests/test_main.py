@@ -87,6 +87,13 @@ class VegetableQualityTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "healthy")
 
+    def test_health_is_unavailable_without_a_loaded_model(self):
+        self.client.app.state.model = None
+        response = self.client.get("/health")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["status"], "not_ready")
+        self.assertFalse(response.json()["model_loaded"])
+
     def test_class_mapping(self):
         response = self.client.get("/api/quality/classes", headers=self.headers())
         self.assertEqual(response.status_code, 200)

@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, Response, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 from starlette.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
@@ -268,8 +268,9 @@ app.add_middleware(UploadSizeLimitMiddleware)
 
 
 @app.get("/health")
-async def health(request: Request) -> dict[str, Any]:
+async def health(request: Request, response: Response) -> dict[str, Any]:
     loaded = getattr(request.app.state, "model", None) is not None
+    response.status_code = 200 if loaded else 503
     return {"status": "healthy" if loaded else "not_ready", "model_loaded": loaded, "model_version": MODEL_VERSION}
 
 

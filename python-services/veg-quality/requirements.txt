@@ -3,4 +3,6 @@ uvicorn[standard]==0.34.0
 python-multipart==0.0.20
 Pillow==11.1.0
 ultralytics==8.3.75
+torch==2.15.0+cpu
+torchvision==0.29.2+cpu
 httpx==0.28.1
