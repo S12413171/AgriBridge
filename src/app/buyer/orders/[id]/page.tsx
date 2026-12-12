@@ -39,6 +39,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function isOrderRouteEstimate(value: unknown): value is OrderRouteEstimate {
+  return isRecord(value)
+    && typeof value.order_id === 'string'
+    && typeof value.order_reference === 'string'
+    && typeof value.total_distance_km === 'number'
+    && Array.isArray(value.stops)
+}
+
 export default function OrderDetailPage() {
   const { t } = useLanguage()
   const params = useParams<{ id: string }>()
@@ -51,6 +59,7 @@ export default function OrderDetailPage() {
   const [copiedManifest, setCopiedManifest] = useState(false)
   const [confirmingReceipt, setConfirmingReceipt] = useState(false)
   const [savedRoute, setSavedRoute] = useState<OrderRouteEstimate | null>(null)
+  const [plannedRoute, setPlannedRoute] = useState<OrderRouteEstimate | null>(null)
   const [routeLoadError, setRouteLoadError] = useState('')
   const [now, setNow] = useState(() => Date.now())
 
@@ -74,8 +83,31 @@ export default function OrderDetailPage() {
           setRouteLoadError(routeError instanceof Error ? routeError.message : 'Unable to retrieve the saved dispatch route.')
         }
         setSavedRoute(route)
+        setPlannedRoute(null)
+      } else if (found?.status === 'ready_for_pickup') {
+        setSavedRoute(null)
+        try {
+          const response = await fetch('/api/ai/route-optimization', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ order_id: found.id }),
+            cache: 'no-store',
+          })
+          const payload: unknown = await response.json()
+          if (!response.ok || !isOrderRouteEstimate(payload)) {
+            const message = isRecord(payload) && typeof payload.error === 'string'
+              ? payload.error
+              : 'Unable to retrieve the current route plan.'
+            throw new Error(message)
+          }
+          setPlannedRoute(payload)
+        } catch (routeError: unknown) {
+          setPlannedRoute(null)
+          setRouteLoadError(routeError instanceof Error ? routeError.message : 'Unable to retrieve the current route plan.')
+        }
       } else {
         setSavedRoute(null)
+        setPlannedRoute(null)
       }
     } catch (fetchError: unknown) {
       console.error('Order fetch error:', {
@@ -401,7 +433,59 @@ export default function OrderDetailPage() {
                   stops={savedRoute.stops}
                   routeGeometry={savedRoute.route_geometry}
                   verificationSnapshot={savedRoute.verification_snapshot}
+                  historical
+                  verificationPoint={savedRoute.verification_point
+                    ? {
+                      id: savedRoute.verification_point.id,
+                      name: savedRoute.verification_point.name,
+                      address: savedRoute.verification_point.address,
+                      location: savedRoute.verification_point.location,
+                      afterSequence: savedRoute.verification_point.insertion_after_sequence,
+                    }
+                    : null}
                 />
+              )}
+            </CardContent>
+          </Card>
+        </Reveal>
+      ) : null}
+
+      {order.status === 'ready_for_pickup' ? (
+        <Reveal delay={0.12}>
+          <Card className="border border-border bg-card-bg shadow-sm">
+            <CardContent className="space-y-4 p-5">
+              <div>
+                <h2 className="text-base font-bold text-foreground">{t('route_map.planned_title')}</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t('route_map.planned_description')}
+                </p>
+              </div>
+              {routeLoadError ? (
+                <Alert type="warning">{t('route_map.planned_unavailable')} {routeLoadError}</Alert>
+              ) : plannedRoute ? (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    {plannedRoute.total_distance_km.toFixed(1)} km · {plannedRoute.verification_points?.length
+                      ? plannedRoute.verification_points.map((point) => point.name).join(', ')
+                      : plannedRoute.verification_point?.name || t('route_map.verification_pending')}
+                  </p>
+                  <RouteMap
+                    stops={plannedRoute.stops}
+                    routeGeometry={plannedRoute.route_geometry}
+                    verificationSnapshot={plannedRoute.verification_snapshot}
+                    verificationPoint={plannedRoute.verification_point
+                      ? {
+                        id: plannedRoute.verification_point.id,
+                        name: plannedRoute.verification_point.name,
+                        address: plannedRoute.verification_point.address,
+                        location: plannedRoute.verification_point.location,
+                        afterSequence: plannedRoute.verification_point.insertion_after_sequence,
+                      }
+                      : null}
+                  />
+                </>
+              ) : (
+                <Alert type="info">{t('route_map.planned_unavailable')}</Alert>
               )}
             </CardContent>
           </Card>

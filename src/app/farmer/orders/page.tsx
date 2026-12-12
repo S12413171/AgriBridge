@@ -29,6 +29,7 @@ interface FarmerOrderItemRow {
   can_update_status: boolean
   created_at: string
   delivery_address?: string
+  verification_point?: Order['items'][number]['verification_point']
 }
 
 export default function FarmerOrdersPage() {
@@ -86,7 +87,8 @@ export default function FarmerOrdersPage() {
               status: item.fulfillment_status || order.status,
               can_update_status: Boolean(order.can_update_status),
               created_at: order.created_at,
-              delivery_address: order.delivery_address || ''
+              delivery_address: order.delivery_address || '',
+              verification_point: item.verification_point,
             })
         })
       }
@@ -371,6 +373,11 @@ export default function FarmerOrdersPage() {
                           <span className="text-[10px] text-muted-foreground block truncate max-w-xs">
                             {row.delivery_address}
                           </span>
+                          {row.verification_point && (
+                            <span className="mt-1 block max-w-xs text-[10px] text-amber-700 dark:text-amber-300">
+                              Inspection: {row.verification_point.name} · {row.verification_point.address}
+                            </span>
+                          )}
                         </td>
 
                         {/* Farmer Realization Value (Verified ₹12,500 scenario) */}
@@ -523,6 +530,11 @@ export default function FarmerOrdersPage() {
                       {row.delivery_address && (
                         <span className="block text-[11px] truncate text-muted-foreground mt-0.5">
                           {row.delivery_address}
+                        </span>
+                      )}
+                      {row.verification_point && (
+                        <span className="mt-1 block text-[11px] text-amber-700 dark:text-amber-300">
+                          Inspection: {row.verification_point.name} · {row.verification_point.address}
                         </span>
                       )}
                     </div>

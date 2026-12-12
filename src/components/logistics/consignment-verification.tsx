@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@/components/ui'
+import { useLanguage } from '@/contexts/LanguageContext'
 import { routeInsertionStops, selectVerificationPoint, type OrderRouteEstimate } from '@/lib/logistics/route'
 import {
   parseHistoricalQualityAssessment,
@@ -20,6 +21,17 @@ interface VerificationPoint {
   address: string
   lat: number
   lng: number
+}
+
+interface SupplierVerificationPointAssignment {
+  farmer_id: string
+  verification_point_id: string
+  name: string
+  address: string
+  lat: number
+  lng: number
+  is_active: boolean
+  assigned_at: string | null
 }
 
 interface VerificationRecord {
@@ -66,12 +78,15 @@ interface VerificationContext {
   status: string
   items: VerificationItem[]
   verification_points: VerificationPoint[]
+  supplier_assignments: SupplierVerificationPointAssignment[]
 }
 
 interface ConsignmentVerificationProps {
   orderId: string
+  buyerName: string
   route: OrderRouteEstimate | null
   onCompleteChange: (complete: boolean, approvedAllocations: number, allocationCount: number) => void
+  onAssignmentChange: () => void
 }
 
 type DeviceLocation = { lat: number; lng: number }
@@ -168,6 +183,27 @@ function parseVerificationPoint(value: unknown): VerificationPoint | null {
   return { id: value.id, name: value.name, address: value.address, lat: value.lat, lng: value.lng }
 }
 
+function parseSupplierAssignment(value: unknown): SupplierVerificationPointAssignment | null {
+  if (!isRecord(value)
+    || typeof value.farmer_id !== 'string'
+    || typeof value.verification_point_id !== 'string'
+    || typeof value.name !== 'string'
+    || typeof value.address !== 'string'
+    || !finiteNumber(value.lat) || value.lat < -90 || value.lat > 90
+    || !finiteNumber(value.lng) || value.lng < -180 || value.lng > 180
+    || typeof value.is_active !== 'boolean') return null
+  return {
+    farmer_id: value.farmer_id,
+    verification_point_id: value.verification_point_id,
+    name: value.name,
+    address: value.address,
+    lat: value.lat,
+    lng: value.lng,
+    is_active: value.is_active,
+    assigned_at: typeof value.assigned_at === 'string' ? value.assigned_at : null,
+  }
+}
+
 function defaultPointId(points: VerificationPoint[], route: OrderRouteEstimate | null): string {
   if (route?.verification_point && points.some((point) => point.id === route.verification_point?.id)) {
     return route.verification_point.id
@@ -197,9 +233,12 @@ function currentPosition(): Promise<DeviceLocation> {
 
 export function ConsignmentVerification({
   orderId,
+  buyerName,
   route,
   onCompleteChange,
+  onAssignmentChange,
 }: ConsignmentVerificationProps) {
+  const { t } = useLanguage()
   const [context, setContext] = useState<VerificationContext | null>(null)
   const [loading, setLoading] = useState(true)
   const [workingItem, setWorkingItem] = useState('')
@@ -220,6 +259,9 @@ export function ConsignmentVerification({
   const [locationChoices, setLocationChoices] = useState<Record<string, string>>({})
   const [deviceLocations, setDeviceLocations] = useState<Record<string, DeviceLocation | undefined>>({})
   const [resolutionNotes, setResolutionNotes] = useState<Record<string, string>>({})
+  const [supplierAssignmentChoices, setSupplierAssignmentChoices] = useState<Record<string, string>>({})
+  const [bulkAssignmentPointId, setBulkAssignmentPointId] = useState('')
+  const [assignmentWorking, setAssignmentWorking] = useState(false)
   const [assessmentClock, setAssessmentClock] = useState(() => Date.now())
 
   useEffect(() => () => {
@@ -252,7 +294,8 @@ export function ConsignmentVerification({
       if (!response.ok) throw new Error(responseError(payload, 'Unable to load verification information.'))
       if (!isRecord(payload) || typeof payload.order_id !== 'string'
         || typeof payload.order_reference !== 'string'
-        || !Array.isArray(payload.items) || !Array.isArray(payload.verification_points)) {
+        || !Array.isArray(payload.items) || !Array.isArray(payload.verification_points)
+        || !Array.isArray(payload.supplier_assignments)) {
         throw new Error('Verification information has an invalid format.')
       }
       const items = payload.items.map(parseVerificationItem)
@@ -267,8 +310,15 @@ export function ConsignmentVerification({
         verification_points: payload.verification_points
           .map(parseVerificationPoint)
           .filter((point): point is VerificationPoint => point !== null),
+        supplier_assignments: payload.supplier_assignments
+          .map(parseSupplierAssignment)
+          .filter((assignment): assignment is SupplierVerificationPointAssignment => assignment !== null),
       }
       setContext(loaded)
+      setSupplierAssignmentChoices(Object.fromEntries(loaded.supplier_assignments.map((assignment) => [
+        assignment.farmer_id,
+        assignment.verification_point_id,
+      ])))
       setMeasuredQuantities((current) => Object.fromEntries(loaded.items.map((item) => [
         item.order_item_id,
         current[item.order_item_id] ?? String(item.declared_quantity),
@@ -297,6 +347,43 @@ export function ConsignmentVerification({
       && context!.items.every((item) => item.latest_verification?.decision === 'approved'),
     [context],
   )
+  const supplierAllocations = useMemo(() => {
+    const groups = new Map<string, VerificationItem[]>()
+    for (const item of context?.items ?? []) {
+      const current = groups.get(item.farmer_id) || []
+      current.push(item)
+      groups.set(item.farmer_id, current)
+    }
+    return Array.from(groups.entries()).map(([farmerId, items]) => ({ farmerId, items }))
+  }, [context])
+  const assignmentByFarmer = useMemo(
+    () => new Map((context?.supplier_assignments ?? []).map((assignment) => [assignment.farmer_id, assignment])),
+    [context],
+  )
+
+  const saveAssignments = async (assignments: Array<{ farmer_id: string; verification_point_id: string }>) => {
+    setAssignmentWorking(true)
+    setError('')
+    setNotice('')
+    try {
+      const response = await fetch('/api/logistics/verification-assignments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_id: orderId, assignments }),
+      })
+      const payload: unknown = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(responseError(payload, 'Unable to save verification point assignment.'))
+      setNotice(t('verification.point_assignment_saved'))
+      await refresh()
+      onAssignmentChange()
+    } catch (assignmentError) {
+      setError(assignmentError instanceof Error
+        ? assignmentError.message
+        : 'Unable to save verification point assignment.')
+    } finally {
+      setAssignmentWorking(false)
+    }
+  }
   const approvedAllocationCount = context?.items.filter(
     (item) => item.latest_verification?.decision === 'approved',
   ).length ?? 0
@@ -483,8 +570,114 @@ export function ConsignmentVerification({
             Physical verification pending: {pendingAllocationCount} allocation{pendingAllocationCount === 1 ? '' : 's'} still require approval. Final dispatch remains blocked.
           </Alert>}
 
+        <section className="space-y-3 rounded-lg border border-border p-4">
+          <div>
+            <h3 className="font-semibold text-foreground">{t('verification.assignment_title')}</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {context.order_reference} · {t('verification.buyer')}: {buyerName}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-end gap-2 rounded-md bg-surface-elevated p-3">
+            <label className="min-w-56 flex-1 text-xs font-semibold text-foreground">
+              {t('verification.assign_all_label')}
+              <select
+                value={bulkAssignmentPointId}
+                onChange={(event) => setBulkAssignmentPointId(event.target.value)}
+                className="mt-1.5 w-full rounded-lg border border-border bg-card-bg px-3 py-2 text-sm font-normal"
+              >
+                <option value="">{t('verification.select_point')}</option>
+                {context.verification_points.map((point) => (
+                  <option key={point.id} value={point.id}>{point.name} · {point.address}</option>
+                ))}
+              </select>
+            </label>
+            <Button
+              size="sm"
+              variant="outline"
+              isLoading={assignmentWorking}
+              disabled={!bulkAssignmentPointId || assignmentWorking || supplierAllocations.every(({ items }) =>
+                items.some((item) => item.latest_verification !== null),
+              )}
+              onClick={() => void saveAssignments(supplierAllocations
+                .filter(({ items }) => items.every((item) => item.latest_verification === null))
+                .map(({ farmerId }) => ({
+                  farmer_id: farmerId,
+                  verification_point_id: bulkAssignmentPointId,
+                })))}
+            >
+              {t('verification.assign_all')}
+            </Button>
+          </div>
+          {context.verification_points.length === 0 && (
+            <p role="status" className="text-sm text-muted-foreground">{t('verification.no_authorized_points')}</p>
+          )}
+          {supplierAllocations.map(({ farmerId, items }) => {
+            const currentAssignment = assignmentByFarmer.get(farmerId)
+            const selectedPointId = supplierAssignmentChoices[farmerId]
+              ?? currentAssignment?.verification_point_id
+              ?? ''
+            const canAssign = items.every((item) => item.latest_verification === null)
+              && context.status === 'ready_for_pickup'
+            const produceSummary = items
+              .map((item) => `${item.product_name}: ${item.declared_quantity} ${item.unit}`)
+              .join(' · ')
+            return (
+              <div key={farmerId} className="grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
+                <div className="text-sm">
+                  <p className="font-semibold text-foreground">{items[0].farmer_name}</p>
+                  <p className="text-xs text-muted-foreground">{produceSummary}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t('verification.current_point')}: {currentAssignment?.name || t('verification.not_assigned')}
+                  </p>
+                  {currentAssignment && (
+                    <p className="text-xs text-muted-foreground">
+                      {currentAssignment.address} · {currentAssignment.lat}, {currentAssignment.lng}
+                    </p>
+                  )}
+                  {!canAssign && (
+                    <p className="mt-1 text-xs text-muted-foreground">{t('verification.assignment_locked')}</p>
+                  )}
+                </div>
+                <div className="flex items-end gap-2">
+                  <label className="min-w-0 flex-1 text-xs font-semibold text-foreground">
+                    {t('verification.select_point')}
+                    <select
+                      value={selectedPointId}
+                      disabled={!canAssign || assignmentWorking}
+                      onChange={(event) => setSupplierAssignmentChoices((current) => ({
+                        ...current,
+                        [farmerId]: event.target.value,
+                      }))}
+                      className="mt-1.5 w-full rounded-lg border border-border bg-card-bg px-3 py-2 text-sm font-normal"
+                    >
+                      <option value="">{t('verification.select_point')}</option>
+                      {context.verification_points.map((point) => (
+                        <option key={point.id} value={point.id}>{point.name} · {point.address}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    isLoading={assignmentWorking}
+                    disabled={!canAssign || !selectedPointId || assignmentWorking}
+                    onClick={() => void saveAssignments([{
+                      farmer_id: farmerId,
+                      verification_point_id: selectedPointId,
+                    }])}
+                  >
+                    {currentAssignment ? t('verification.reassign_point') : t('verification.assign_point')}
+                  </Button>
+                </div>
+              </div>
+            )
+          })}
+        </section>
+
         {context.items.map((item) => {
+          const assignedPoint = assignmentByFarmer.get(item.farmer_id)
           const selectedLocation = locationChoices[item.order_item_id]
+            || assignedPoint?.verification_point_id
             || defaultPointId(context.verification_points, route)
           const selectedPoint = context.verification_points.find((point) => point.id === selectedLocation)
           const latest = item.latest_verification

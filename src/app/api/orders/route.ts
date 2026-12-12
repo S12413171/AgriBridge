@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getAuthenticatedIdentity } from '@/lib/auth/server'
 import { normalizeOrders } from '@/lib/orders/normalize'
 import { projectFarmerOrders } from '@/lib/orders/farmer-view'
+import type { Order } from '@/types/orders'
 
 export async function GET() {
   const identity = await getAuthenticatedIdentity()
@@ -198,7 +199,47 @@ export async function GET() {
     for (const capability of (capabilities ?? []) as Array<{ order_id: string; can_update_status: boolean }>) {
       statusCapability.set(capability.order_id, capability.can_update_status)
     }
-    return NextResponse.json(projectFarmerOrders(enrichedOrders, farmerId, statusCapability))
+    const farmerOrders = projectFarmerOrders(enrichedOrders, farmerId, statusCapability)
+    const { data: verificationLocations, error: locationError } = await supabase.rpc(
+      'get_marketplace_farmer_verification_points',
+      { p_order_ids: farmerOrders.map((order) => order.id) },
+    )
+    if (locationError) {
+      console.error('Failed to load this farmer’s verification-point assignments:', {
+        code: locationError.code,
+        message: locationError.message,
+      })
+      return NextResponse.json({ error: 'Failed to load your verification locations' }, { status: 500 })
+    }
+    if (!Array.isArray(verificationLocations)) {
+      return NextResponse.json({ error: 'Your verification locations have an invalid format' }, { status: 500 })
+    }
+    const pointByOrder = new Map<string, NonNullable<Order['items'][number]['verification_point']>>()
+    for (const value of verificationLocations) {
+      if (typeof value !== 'object' || value === null || Array.isArray(value)) continue
+      const location = value as Record<string, unknown>
+      const point = location.verification_point
+      if (typeof location.order_id !== 'string'
+        || typeof point !== 'object' || point === null || Array.isArray(point)) continue
+      const pointRecord = point as Record<string, unknown>
+      if (typeof pointRecord.name !== 'string' || typeof pointRecord.address !== 'string') continue
+      const lat = typeof pointRecord.location_lat === 'number' ? pointRecord.location_lat : Number.NaN
+      const lng = typeof pointRecord.location_lng === 'number' ? pointRecord.location_lng : Number.NaN
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) continue
+      pointByOrder.set(location.order_id, {
+        name: pointRecord.name,
+        address: pointRecord.address,
+        location_lat: lat,
+        location_lng: lng,
+      })
+    }
+    return NextResponse.json(farmerOrders.map((order) => ({
+      ...order,
+      items: order.items.map((item) => ({
+        ...item,
+        verification_point: pointByOrder.get(order.id) ?? null,
+      })),
+    })))
   } catch (normalizationError) {
     console.error('Failed to map order history response:', {
       message: normalizationError instanceof Error ? normalizationError.message : 'Invalid order response',

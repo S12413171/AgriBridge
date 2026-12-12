@@ -72,6 +72,25 @@ function errorResponse(message: string, code: string) {
   return null
 }
 
+function assignmentLookupErrorResponse(message: string, code: string) {
+  if (['PGRST202', 'PGRST205', '42P01', '42883'].includes(code)) {
+    return NextResponse.json(
+      { error: 'Supplier verification-point assignments are unavailable. Apply migration 031.' },
+      { status: 503 },
+    )
+  }
+  if (message.includes('UNAUTHENTICATED')) {
+    return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
+  }
+  if (message.includes('FACE_AUTH_REQUIRED')) {
+    return NextResponse.json({ error: 'Administrator facial authorization is required.' }, { status: 403 })
+  }
+  if (message.includes('VERIFICATION_CONTEXT_FORBIDDEN')) {
+    return NextResponse.json({ error: 'Only the order buyer or an authorized administrator can view verification assignments.' }, { status: 403 })
+  }
+  return null
+}
+
 export async function GET(request: NextRequest) {
   const identity = await getAuthenticatedIdentity()
   if (!identity) return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
@@ -99,7 +118,24 @@ export async function GET(request: NextRequest) {
     console.error(`Verification context lookup failed (${error.code || 'unknown'}): ${error.message}`)
     return NextResponse.json({ error: 'Unable to load physical verification records.' }, { status: 500 })
   }
-  return NextResponse.json(data)
+  const { data: assignmentContext, error: assignmentError } = await supabase.rpc(
+    'get_marketplace_supplier_verification_points',
+    { p_order_id: orderId },
+  )
+  if (assignmentError) {
+    const mapped = assignmentLookupErrorResponse(assignmentError.message || '', assignmentError.code || '')
+    if (mapped) return mapped
+    console.error('Verification assignment lookup failed:', { code: assignmentError.code || 'unknown' })
+    return NextResponse.json({ error: 'Unable to load supplier verification point assignments.' }, { status: 500 })
+  }
+  if (!isRecord(data) || !isRecord(assignmentContext)
+    || !Array.isArray(assignmentContext.supplier_assignments)) {
+    return NextResponse.json({ error: 'Verification information has an invalid format.' }, { status: 500 })
+  }
+  return NextResponse.json({
+    ...data,
+    supplier_assignments: assignmentContext.supplier_assignments,
+  })
 }
 
 export async function POST(request: NextRequest) {

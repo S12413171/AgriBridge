@@ -105,11 +105,6 @@ export function RouteOptimization({
       setError('Enter a planning vehicle capacity between 1 and 100000 kg.')
       return
     }
-    if (currentOrder.status === 'ready_for_pickup' && user?.role === 'admin' && capacity === null) {
-      setError('Enter vehicle capacity to validate the final pickup route.')
-      return
-    }
-
     setLoading(true)
     setError('')
     setNotice('')
@@ -137,7 +132,7 @@ export function RouteOptimization({
     } finally {
       setLoading(false)
     }
-  }, [capacityKg, onOrderPlacement, user?.role])
+  }, [capacityKg, onOrderPlacement])
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -197,6 +192,10 @@ export function RouteOptimization({
     setVerifiedOrderId(complete ? orderId || '' : '')
     setVerificationProgress({ orderId: orderId || '', approved: approvedAllocations, total: allocationCount })
   }, [orderId])
+
+  const handleAssignmentChange = useCallback(() => {
+    if (order) void calculateRoute(order)
+  }, [calculateRoute, order])
 
   const verificationComplete = Boolean(orderId) && verifiedOrderId === orderId
   const currentVerificationProgress = verificationProgress.orderId === orderId
@@ -587,11 +586,15 @@ export function RouteOptimization({
           </Card>
 
           {user?.role === 'admin' && order?.status === 'ready_for_pickup' && !route.historical && (
-            <ConsignmentVerification
-              orderId={order.id}
-              route={route}
-              onCompleteChange={handleVerificationCompleteChange}
-            />
+            <div id="physical-verification">
+              <ConsignmentVerification
+                orderId={order.id}
+                buyerName={order.buyer_name}
+                route={route}
+                onCompleteChange={handleVerificationCompleteChange}
+                onAssignmentChange={handleAssignmentChange}
+              />
+            </div>
           )}
 
           {order && !['shipped', 'delivered'].includes(order.status) && (
@@ -627,7 +630,7 @@ export function RouteOptimization({
                   <Button variant="primary" size="sm" onClick={() => void calculateRoute(order)} isLoading={loading}>
                     <RotateCw className="mr-1.5 h-4 w-4" />
                     {user?.role === 'admin' && order.status === 'ready_for_pickup'
-                      ? 'Validate final route'
+                      ? capacityKg.trim() === '' ? 'View route and physical verification' : 'Validate final route'
                       : 'View preliminary route'}
                   </Button>
                 </div>

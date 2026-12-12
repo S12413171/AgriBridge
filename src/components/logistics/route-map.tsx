@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import L from 'leaflet'
 import { MapContainer, Marker, Popup, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import { useLanguage } from '@/contexts/LanguageContext'
 import type { RouteCoordinates, RouteStop } from '@/lib/logistics/route'
 import { getMapTileConfiguration } from '@/lib/logistics/map-tiles'
 
@@ -19,6 +20,7 @@ interface RouteMapProps {
   routeGeometry: RouteCoordinates[] | null
   verificationPoint?: VerificationMapPoint | null
   verificationSnapshot?: unknown[]
+  historical?: boolean
 }
 
 interface RouteStopGroup {
@@ -117,7 +119,14 @@ function stopLabel(stop: RouteStop): { label: string; type: RouteStop['type'] } 
   }
 }
 
-export function RouteMap({ stops, routeGeometry, verificationPoint, verificationSnapshot = [] }: RouteMapProps) {
+export function RouteMap({
+  stops,
+  routeGeometry,
+  verificationPoint,
+  verificationSnapshot = [],
+  historical = false,
+}: RouteMapProps) {
+  const { t } = useLanguage()
   const [tileError, setTileError] = useState(false)
   const [tileRetryKey, setTileRetryKey] = useState(0)
   const [selectedStopKey, setSelectedStopKey] = useState<string | null>(null)
@@ -134,7 +143,7 @@ export function RouteMap({ stops, routeGeometry, verificationPoint, verification
   )
   const routeStops = useMemo(() => {
     const afterSequence = verificationPoint?.afterSequence
-    if (!verificationPoint || afterSequence === undefined || verificationStopIsPresent) return stops
+    if (!verificationPoint || afterSequence === undefined || verificationStopIsPresent || historical) return stops
     const insertionAfterIndex = afterSequence === 0
       ? -1
       : stops.findIndex((stop) => stop.sequence === afterSequence)
@@ -155,7 +164,8 @@ export function RouteMap({ stops, routeGeometry, verificationPoint, verification
       },
       ...stops.slice(insertionIndex),
     ]
-  }, [stops, verificationPoint, verificationStopIsPresent])
+  }, [stops, verificationPoint, verificationStopIsPresent, historical])
+  const hasVerificationWaypoint = routeStops.some((stop) => stop.type === 'verification')
   const routePositions = routeGeometry && routeGeometry.length > 1
     ? routeGeometry.map(({ lat, lng }) => [lat, lng] as L.LatLngTuple)
     : routeStops.map((stop) => [stop.location.lat, stop.location.lng] as L.LatLngTuple)
@@ -300,6 +310,13 @@ export function RouteMap({ stops, routeGeometry, verificationPoint, verification
                 {verificationPoint.name}
                 <br />
                 {verificationPoint.address}
+                <br />
+                <span className="font-mono text-xs">
+                  {verificationPoint.location.lat.toFixed(5)}, {verificationPoint.location.lng.toFixed(5)}
+                </span>
+                {historical && (
+                  <p className="mt-1 text-xs">{t('route_map.verification_not_in_snapshot')}</p>
+                )}
               </Popup>
             </Marker>
           )}
@@ -325,7 +342,7 @@ export function RouteMap({ stops, routeGeometry, verificationPoint, verification
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Route legend">
         <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-lime-600" /> Farmer pickup</span>
         <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-teal-500" /> Buyer delivery</span>
-        {routeStops.some((stop) => stop.type === 'verification') && <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-amber-500" /> Verification point</span>}
+        <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-amber-500" /> {t('route_map.verification_point')}</span>
         {routeStops.some((stop) => stop.type === 'pickup' && routeStops.some((candidate) =>
           candidate.type === 'verification'
           && candidate.location.lat === stop.location.lat
@@ -333,6 +350,17 @@ export function RouteMap({ stops, routeGeometry, verificationPoint, verification
         )) && <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-gradient-to-r from-lime-600 to-amber-500" /> Shared pickup and verification location</span>}
         <span>{routeGeometry && routeGeometry.length > 1 ? 'OSRM road geometry' : 'Approximate straight-line route'}</span>
       </div>
+      {!hasVerificationWaypoint && (
+        <p role="status" className="rounded-md border border-warning/40 bg-warning/5 p-3 text-sm text-foreground">
+          {historical
+            ? verificationPoint
+              ? t('route_map.verification_not_in_snapshot')
+              : t('route_map.verification_unavailable')
+            : verificationPoint
+              ? t('route_map.verification_not_in_route')
+              : t('route_map.verification_pending')}
+        </p>
+      )}
       <ol className="space-y-2 rounded-lg border border-border bg-card-bg p-3" aria-label="Ordered route stops">
         {routeStops.map((stop, index) => (
           <li key={`${stop.type}-${stop.sequence}-${index}`} className="text-sm">

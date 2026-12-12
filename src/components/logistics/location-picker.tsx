@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
-import { Circle, CircleMarker, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
-import type { RouteCoordinates } from '@/lib/logistics/route'
+import { Circle, CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import type { RouteCoordinates, RouteStop } from '@/lib/logistics/route'
 import { getMapTileConfiguration } from '@/lib/logistics/map-tiles'
 import { isGeocodedLocation } from '@/lib/geocoding/nominatim'
 import type { GeocodedLocation } from '@/lib/geocoding/nominatim'
@@ -27,6 +27,9 @@ interface LocationPickerProps {
   onGeocodingChange?: (busy: boolean) => void
   onConfirmLocation?: () => void
   emptyCenter?: RouteCoordinates
+  routeStops?: RouteStop[]
+  routeGeometry?: RouteCoordinates[] | null
+  selectionKind?: 'pickup' | 'verification'
 }
 
 async function requestGeocoding(url: URL): Promise<unknown> {
@@ -42,10 +45,22 @@ async function requestGeocoding(url: URL): Promise<unknown> {
   return payload
 }
 
-function pointIcon(selected: boolean) {
+function pointIcon(selected: boolean, selectionKind: 'pickup' | 'verification' = 'pickup') {
+  const kind = selected ? selectionKind : 'verification'
+  const label = kind === 'verification' ? 'V' : 'P'
   return L.divIcon({
     className: 'route-map-marker',
-    html: `<span class="route-network-marker route-network-marker--${selected ? 'pickup route-network-marker--selected' : 'verification'}" aria-hidden="true"><span class="route-network-marker__dot"></span><span class="route-network-marker__label">${selected ? 'P' : 'V'}</span></span>`,
+    html: `<span class="route-network-marker route-network-marker--${kind}${selected ? ' route-network-marker--selected' : ''}" aria-hidden="true"><span class="route-network-marker__dot"></span><span class="route-network-marker__label">${label}</span></span>`,
+    iconSize: [42, 42],
+    iconAnchor: [21, 21],
+  })
+}
+
+function routeIcon(stop: RouteStop) {
+  const label = stop.type === 'verification' ? 'V' : stop.type === 'delivery' ? 'D' : String(stop.sequence)
+  return L.divIcon({
+    className: 'route-map-marker',
+    html: `<span class="route-network-marker route-network-marker--${stop.type}" aria-hidden="true"><span class="route-network-marker__dot"></span><span class="route-network-marker__label">${label}</span></span>`,
     iconSize: [42, 42],
     iconAnchor: [21, 21],
   })
@@ -68,17 +83,29 @@ function MapCenter({ center, selected }: { center: [number, number]; selected: b
   return null
 }
 
+function FitRoute({ locations }: { locations: RouteCoordinates[] }) {
+  const map = useMap()
+  useEffect(() => {
+    if (locations.length === 0) return
+    const bounds = L.latLngBounds(locations.map(({ lat, lng }) => [lat, lng] as L.LatLngTuple))
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [28, 28], maxZoom: 13 })
+  }, [locations, map])
+  return null
+}
+
 function DraggableSelection({
   value,
   onChange,
+  selectionKind,
 }: {
   value: RouteCoordinates
   onChange: (coordinates: RouteCoordinates) => void
+  selectionKind: 'pickup' | 'verification'
 }) {
   return (
     <Marker
       position={[value.lat, value.lng]}
-      icon={pointIcon(true)}
+      icon={pointIcon(true, selectionKind)}
       draggable
       eventHandlers={{
         dragend(event) {
@@ -102,6 +129,9 @@ export function LocationPicker({
   onGeocodingChange,
   onConfirmLocation,
   emptyCenter,
+  routeStops = [],
+  routeGeometry = null,
+  selectionKind = 'pickup',
 }: LocationPickerProps) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<GeocodedLocation[]>([])
@@ -113,6 +143,13 @@ export function LocationPicker({
     accuracyMeters: number | null
   } | null>(null)
   const tileConfiguration = getMapTileConfiguration()
+  const routeLocations = useMemo(() => [
+    ...routeStops.map((stop) => stop.location),
+    ...(value ? [value] : []),
+  ], [routeStops, value])
+  const routePositions = routeGeometry && routeGeometry.length > 1
+    ? routeGeometry.map(({ lat, lng }) => [lat, lng] as L.LatLngTuple)
+    : routeStops.map((stop) => [stop.location.lat, stop.location.lng] as L.LatLngTuple)
   const center = useMemo<[number, number]>(() => value
     ? [value.lat, value.lng]
     : points.length > 0
@@ -292,6 +329,7 @@ export function LocationPicker({
       <div className="h-[min(55vh,420px)] min-h-[280px] overflow-hidden rounded-lg border border-border">
         <MapContainer center={center} zoom={value ? 13 : emptyCenter ? 2 : 5} scrollWheelZoom className="h-full w-full">
           <MapCenter center={center} selected={Boolean(value)} />
+          <FitRoute locations={routeLocations} />
           <TileLayer
             url={tileConfiguration.url}
             attribution={tileConfiguration.attribution}
@@ -319,7 +357,51 @@ export function LocationPicker({
             </CircleMarker>
           )}
           <MapSelection onChange={handleMapSelection} />
-          {value && <DraggableSelection value={value} onChange={handleMapSelection} />}
+          {routePositions.length > 1 && (
+            <Polyline
+              positions={routePositions}
+              pathOptions={{
+                color: routeGeometry && routeGeometry.length > 1 ? '#15803d' : '#d97706',
+                weight: 5,
+                opacity: 0.8,
+                dashArray: routeGeometry && routeGeometry.length > 1 ? undefined : '9 8',
+              }}
+            />
+          )}
+          {routeStops.map((stop) => (
+            <Marker
+              key={`${stop.type}-${stop.sequence}-${stop.farmer_id || stop.buyer_id || stop.verification_point_id || ''}`}
+              position={[stop.location.lat, stop.location.lng]}
+              icon={routeIcon(stop)}
+              title={stop.type === 'pickup' ? `${stop.farmer_name || 'Farmer'} pickup`
+                : stop.type === 'verification' ? `Verification point: ${stop.verification_point_name || 'Location'}`
+                  : `${stop.buyer_name || 'Buyer'} delivery`}
+            >
+              <Popup>
+                <strong>{stop.type === 'pickup' ? stop.farmer_name || 'Farmer pickup'
+                  : stop.type === 'verification' ? stop.verification_point_name || 'Verification point'
+                    : stop.buyer_name || 'Buyer delivery'}</strong>
+                <br />
+                {stop.address || 'Address unavailable'}
+                {stop.products.length > 0 && (
+                  <ul className="mt-1 list-disc pl-4">
+                    {stop.products.map((product, index) => (
+                      <li key={`${product.product_name}-${index}`}>
+                        {product.product_name}: {product.quantity.toLocaleString()} {product.unit}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Popup>
+            </Marker>
+          ))}
+          {value && (
+            <DraggableSelection
+              value={value}
+              onChange={handleMapSelection}
+              selectionKind={selectionKind}
+            />
+          )}
           {points.map((point) => (
             <Marker key={point.id} position={[point.location_lat, point.location_lng]} icon={pointIcon(false)}>
               <Popup>

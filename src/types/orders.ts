@@ -22,6 +22,12 @@ export interface OrderItem {
   subtotal: number
   created_at: string
   fulfillment_status?: OrderStatus
+  verification_point?: {
+    name: string
+    address: string
+    location_lat: number
+    location_lng: number
+  } | null
 }
 
 export interface OrderLifecycleEvent {

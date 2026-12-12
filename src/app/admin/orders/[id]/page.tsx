@@ -147,6 +147,16 @@ export default function AdminOrderDetailPage() {
                         stops={route.stops}
                         routeGeometry={route.route_geometry}
                         verificationSnapshot={route.verification_snapshot}
+                        historical
+                        verificationPoint={route.verification_point
+                          ? {
+                            id: route.verification_point.id,
+                            name: route.verification_point.name,
+                            address: route.verification_point.address,
+                            location: route.verification_point.location,
+                            afterSequence: route.verification_point.insertion_after_sequence,
+                          }
+                          : null}
                       />
                     )}
                   </>

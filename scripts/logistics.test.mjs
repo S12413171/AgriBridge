@@ -16,7 +16,12 @@ const routeSnapshotFixMigration = await readFile(
   new URL('../supabase/migrations/021_dispatch_route_verification_stop_snapshot.sql', import.meta.url),
   'utf8',
 )
+const verificationAssignmentsMigration = await readFile(
+  new URL('../supabase/migrations/031_supplier_verification_point_assignments.sql', import.meta.url),
+  'utf8',
+)
 const routeApi = await readFile(new URL('../src/app/api/ai/route-optimization/route.ts', import.meta.url), 'utf8')
+const buyerOrderPage = await readFile(new URL('../src/app/buyer/orders/[id]/page.tsx', import.meta.url), 'utf8')
 const dispatchApi = await readFile(new URL('../src/app/api/orders/dispatch/route.ts', import.meta.url), 'utf8')
 const routeMapSource = await readFile(new URL('../src/components/logistics/route-map.tsx', import.meta.url), 'utf8')
 const locationPickerSource = await readFile(
@@ -136,6 +141,65 @@ test('verification insertion follows the selected pickup on a single-supplier ro
   ])
 })
 
+test('multi-supplier assignments stay with their pickups and are included in OSRM waypoint order', async () => {
+  const originalFetch = globalThis.fetch
+  const base = routeFor(2)
+  const pickups = base.stops.filter((stop) => stop.type === 'pickup')
+  const assignments = pickups.map((pickup, index) => ({
+    id: `assigned-point-${index + 1}`,
+    name: `Assigned point ${index + 1}`,
+    address: `Address ${index + 1}`,
+    farmer_id: pickup.farmer_id,
+    location: { lat: 19.01 + index * 0.1, lng: 73.01 + index * 0.1 },
+    additional_distance_km: 1,
+    additional_duration_minutes: 2,
+    insertion_after_sequence: pickup.sequence,
+    selection_methodology: 'administrator assignment',
+  }))
+  const assignedRoute = route.insertVerificationStops(base, assignments)
+  const expectedStops = []
+  for (const pickup of pickups) {
+    expectedStops.push(pickup.farmer_id, `assigned-point-${pickups.indexOf(pickup) + 1}`)
+  }
+  expectedStops.push('delivery')
+  assert.deepEqual(assignedRoute.stops.map((stop) =>
+    stop.type === 'verification' ? stop.verification_point_id
+      : stop.type === 'delivery' ? 'delivery' : stop.farmer_id,
+  ), expectedStops)
+
+  const expectedWaypoints = route.routeInsertionStops(assignedRoute)
+    .map(({ location }) => `${location.lng},${location.lat}`)
+    .join(';')
+  let requestedUrl = ''
+  globalThis.fetch = async (input) => {
+    requestedUrl = String(input)
+    return new Response(JSON.stringify({
+      code: 'Ok',
+      routes: [{ distance: 4000, duration: 900, geometry: { coordinates: [[73.5, 19.5], [73, 19]] } }],
+    }), { status: 200 })
+  }
+  try {
+    const routed = await route.addRoadRouteEstimate(assignedRoute)
+    assert.equal(routed.routing_method, 'road')
+    assert.ok(requestedUrl.includes(expectedWaypoints))
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('buyer sees an explicitly current route plan before dispatch without replacing snapshots', () => {
+  assert.match(buyerOrderPage, /found\?\.status === 'ready_for_pickup'/)
+  assert.match(buyerOrderPage, /\/api\/ai\/route-optimization/)
+  assert.match(buyerOrderPage, /route_map\.planned_description/)
+  assert.match(verificationAssignmentsMigration, /assign_marketplace_verification_points/)
+  assert.match(verificationAssignmentsMigration, /get_marketplace_supplier_verification_points/)
+  assert.match(verificationAssignmentsMigration, /public\.is_admin_face_authorized\(\)/)
+  assert.match(verificationAssignmentsMigration, /point\.is_active IS TRUE/)
+  assert.match(verificationAssignmentsMigration, /verification_point_assigned_at/)
+  assert.match(verificationAssignmentsMigration, /v_verification_count > 0 THEN 1 ELSE 0 END/)
+  assert.match(verificationAssignmentsMigration, /LEFT JOIN public\.verification_points AS vp/)
+})
+
 test('uses road geometry and provider distance/duration when OSRM responds', async () => {
   const originalFetch = globalThis.fetch
   const base = routeFor()
@@ -157,6 +221,40 @@ test('uses road geometry and provider distance/duration when OSRM responds', asy
     assert.equal(road.estimated_duration_minutes, 7)
     assert.equal(road.route_geometry?.length, 3)
     assert.match(road.distance_methodology, /OSRM/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('OSRM route request includes the saved verification stop in route order', async () => {
+  const originalFetch = globalThis.fetch
+  const base = routeFor()
+  const point = {
+    id: 'verification-waypoint',
+    name: 'Assigned point',
+    address: 'Saved address',
+    location: { lat: 19.2, lng: 73.2 },
+    additional_distance_km: 1,
+    additional_duration_minutes: 2,
+    insertion_after_sequence: 1,
+    selection_methodology: 'test',
+  }
+  const routeWithPoint = route.insertVerificationStop(base, point)
+  let requestedUrl = ''
+  globalThis.fetch = async (input) => {
+    requestedUrl = String(input)
+    return new Response(JSON.stringify({
+      code: 'Ok',
+      routes: [{
+        distance: 2000,
+        duration: 600,
+        geometry: { coordinates: [[73, 19], [73.2, 19.2], [73.5, 19.5]] },
+      }],
+    }), { status: 200 })
+  }
+  try {
+    await route.addRoadRouteEstimate(routeWithPoint)
+    assert.match(requestedUrl, /73,19;73\.2,19\.2;73\.5,19\.5/)
   } finally {
     globalThis.fetch = originalFetch
   }
@@ -354,6 +452,13 @@ test('route map groups exact shared locations and lets users focus accessible st
   assert.match(routeMapSource, /Verification status:/)
   assert.match(routeMapSource, /Physical verification recorded at farmer pickup/)
   assert.doesNotMatch(routeMapSource, /String\(group\.stops\.length\)/)
+  assert.match(routeMapSource, /!hasVerificationWaypoint/)
+  assert.match(routeMapSource, /historical\s*\?/)
+  assert.match(routeMapSource, /route_map\.verification_not_in_snapshot/)
+  assert.match(routeMapSource, /route_map\.verification_unavailable/)
+  assert.match(routeMapSource, /route_map\.verification_pending/)
+  assert.match(routeMapSource, /route_map\.verification_not_in_route/)
+  assert.match(routeMapSource, /route_map\.verification_point/)
 })
 
 test('location picker is safe inside the verification-point form', () => {

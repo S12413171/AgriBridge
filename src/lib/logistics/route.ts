@@ -48,6 +48,7 @@ export interface RouteVerificationPoint {
   name: string
   address: string
   location: RouteCoordinates
+  farmer_id?: string
   additional_distance_km: number
   additional_duration_minutes: number
   insertion_after_sequence: number
@@ -73,6 +74,7 @@ export interface OrderRouteEstimate {
   route_geometry: RouteCoordinates[] | null
   routing_method: 'road' | 'haversine_fallback'
   verification_point?: RouteVerificationPoint | null
+  verification_points?: RouteVerificationPoint[]
   verification_snapshot?: unknown[]
   stops: RouteStop[]
   dispatch_confirmed_at?: string
@@ -169,6 +171,7 @@ export function insertVerificationStop(
   stops.splice(insertionIndex, 0, {
     sequence: 0,
     type: 'verification',
+    farmer_id: point.farmer_id,
     verification_point_id: point.id,
     verification_point_name: point.name,
     address: point.address,
@@ -181,6 +184,30 @@ export function insertVerificationStop(
     ...route,
     stops: stops.map((stop, index) => ({ ...stop, sequence: index + 1 })),
     stop_count: stops.length,
+  }
+}
+
+export function insertVerificationStops(
+  route: OrderRouteEstimate,
+  points: RouteVerificationPoint[],
+): OrderRouteEstimate {
+  let updatedRoute = route
+  const insertedPoints: RouteVerificationPoint[] = []
+  for (const point of points) {
+    const pickup = updatedRoute.stops.find((stop) =>
+      stop.type === 'pickup' && stop.farmer_id === point.farmer_id,
+    )
+    if (!pickup) {
+      throw new Error('Assigned verification point has no matching supplier pickup.')
+    }
+    const insertedPoint = { ...point, insertion_after_sequence: pickup.sequence }
+    updatedRoute = insertVerificationStop(updatedRoute, insertedPoint)
+    insertedPoints.push(insertedPoint)
+  }
+  return {
+    ...updatedRoute,
+    verification_point: insertedPoints.length === 1 ? insertedPoints[0] : null,
+    verification_points: insertedPoints,
   }
 }
 

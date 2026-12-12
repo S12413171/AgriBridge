@@ -34,8 +34,10 @@ export default function AdminDispatchPage() {
         const readyOrders = normalizeOrders(payload).filter((order) => order.status === 'ready_for_pickup')
         if (active) {
           setOrders(readyOrders)
-          setSelectedOrderId((current) =>
-            readyOrders.some((order) => order.id === current) ? current : readyOrders[0]?.id || '',
+          const requestedOrderId = new URLSearchParams(window.location.search).get('order_id')
+          setSelectedOrderId((current) => readyOrders.some((order) => order.id === current)
+            ? current
+            : readyOrders.find((order) => order.id === requestedOrderId)?.id || readyOrders[0]?.id || '',
           )
         }
       } catch (loadError) {

@@ -6,6 +6,7 @@ import {
   calculateOrderRoute,
   addRoadRouteEstimate,
   insertVerificationStop,
+  insertVerificationStops,
   parseRouteCoordinates,
   routeInsertionStops,
   selectVerificationPoint,
@@ -228,32 +229,112 @@ export async function prepareOrderRoute(
       delivery,
       vehicle_capacity_kg: vehicleCapacityKg,
     })
-    if (data.status === 'ready_for_pickup' && vehicleCapacityKg !== null) {
-      if (!verifierUserId) {
-        throw new RoutePreparationError('An authenticated administrator is required to select a verification point.', 403)
+    if (data.status === 'ready_for_pickup') {
+      const { data: assignmentContext, error: assignmentError } = await supabase.rpc(
+        'get_marketplace_supplier_verification_points',
+        { p_order_id: data.order_id },
+      )
+      if (assignmentError) {
+        const message = assignmentError.message || ''
+        if (message.includes('UNAUTHENTICATED')) {
+          throw new RoutePreparationError('Please sign in to view this order’s verification point assignments.', 401)
+        }
+        if (message.includes('FACE_AUTH_REQUIRED')) {
+          throw new RoutePreparationError('Administrator facial authorization is required to view verification assignments.', 403)
+        }
+        if (message.includes('VERIFICATION_CONTEXT_FORBIDDEN')) {
+          throw new RoutePreparationError('Only the order buyer or an authorized administrator can view verification assignments.', 403)
+        }
+        console.error('Supplier verification assignment lookup failed:', { code: assignmentError.code || 'unknown' })
+        if (['PGRST202', 'PGRST205', '42P01', '42883'].includes(assignmentError.code || '')) {
+          throw new RoutePreparationError(
+            'Verification point assignments are unavailable because migration 031 is not deployed.',
+            503,
+          )
+        }
+        throw new RoutePreparationError('Unable to load this order’s verification point assignments.', 503)
       }
-      const { data: points, error: pointsError } = await supabase
-        .from('verification_points')
-        .select('id,name,address,location_lat,location_lng')
-        .eq('is_active', true)
-        .eq('authorized_verifier_id', verifierUserId)
-      if (pointsError) {
-        console.error('Verification point lookup failed:', { code: pointsError.code, message: pointsError.message })
-        throw new RoutePreparationError(
-          'Verification point information is unavailable. Apply the physical verification migration before final route planning.',
-          503,
+
+      const assignments = isRecord(assignmentContext) && Array.isArray(assignmentContext.supplier_assignments)
+        ? assignmentContext.supplier_assignments
+        : []
+      const assignedPoints: RouteVerificationPoint[] = []
+      for (const assignment of assignments) {
+        if (!isRecord(assignment) || typeof assignment.farmer_id !== 'string'
+          || typeof assignment.id !== 'string' || typeof assignment.name !== 'string'
+          || typeof assignment.address !== 'string' || assignment.is_active !== true) {
+          throw new RoutePreparationError(
+            'An assigned verification point is inactive or its saved location is unavailable. Reassign it before routing.',
+            409,
+          )
+        }
+        if (vehicleCapacityKg !== null
+          && assignment.authorized_verifier_id !== verifierUserId) {
+          throw new RoutePreparationError(
+            'The assigned verification point must be dispatched by its authorized verifier.',
+            403,
+          )
+        }
+        const location = parseRouteCoordinates({ lat: assignment.lat, lng: assignment.lng })
+        const pickup = route.stops.find((stop) =>
+          stop.type === 'pickup' && stop.farmer_id === assignment.farmer_id,
         )
+        if (!location || !pickup) {
+          throw new RoutePreparationError('An assigned verification point does not match a supplier allocation.', 409)
+        }
+        assignedPoints.push({
+          id: assignment.id,
+          name: assignment.name,
+          address: assignment.address,
+          location,
+          farmer_id: assignment.farmer_id,
+          additional_distance_km: 0,
+          additional_duration_minutes: 0,
+          insertion_after_sequence: pickup.sequence,
+          selection_methodology: 'Assigned to this supplier allocation by an authorized administrator.',
+        })
       }
 
-      const insertionStops = routeInsertionStops(route)
-      const selected = await selectRoadInsertionPoint(insertionStops, points || [])
-
-      route = {
-        ...route,
-        verification_point: selected,
+      let routeLocations: RouteCoordinates[]
+      if (assignedPoints.length > 0) {
+        route = insertVerificationStops(route, assignedPoints)
+        routeLocations = routeInsertionStops(route).map(({ location }) => location)
+      } else if (vehicleCapacityKg !== null) {
+        if (!verifierUserId) {
+          throw new RoutePreparationError('An authenticated administrator is required to select a verification point.', 403)
+        }
+        const { data: points, error: pointsError } = await supabase
+          .from('verification_points')
+          .select('id,name,address,location_lat,location_lng')
+          .eq('is_active', true)
+          .eq('authorized_verifier_id', verifierUserId)
+        if (pointsError) {
+          console.error('Verification point lookup failed:', { code: pointsError.code, message: pointsError.message })
+          throw new RoutePreparationError(
+            'Verification point information is unavailable. Apply the physical verification migration before final route planning.',
+            503,
+          )
+        }
+        const insertionStops = routeInsertionStops(route)
+        const selected = await selectRoadInsertionPoint(insertionStops, points || [])
+        route = { ...route, verification_point: selected }
+        if (selected) route = insertVerificationStop(route, selected)
+        routeLocations = insertionStops.map(({ location }) => location)
+        const selectedStopIndex = selected
+          ? insertionStops.findIndex((stop) => stop.sequence === selected.insertion_after_sequence)
+          : -1
+        if (selected && selectedStopIndex >= 0) {
+          routeLocations.splice(selectedStopIndex + 1, 0, selected.location)
+        }
+      } else {
+        routeLocations = routeInsertionStops(route).map(({ location }) => location)
       }
-      if (selected) {
-        route = insertVerificationStop(route, selected)
+
+      if (vehicleCapacityKg === null) {
+        return {
+          status: data.status,
+          route: await addRoadRouteEstimate(route, routeLocations),
+        }
       }
       if (!verifierUserId) {
         throw new RoutePreparationError('An authenticated administrator is required to retrieve verification history.', 403)
@@ -337,13 +418,6 @@ export async function prepareOrderRoute(
       route.verification_snapshot = [...latestVerificationByAllocation.entries()]
         .sort(([left], [right]) => left.localeCompare(right))
         .map(([, verification]) => verification)
-      const routeLocations = insertionStops.map(({ location }) => location)
-      const selectedStopIndex = selected
-        ? insertionStops.findIndex((stop) => stop.sequence === selected.insertion_after_sequence)
-        : -1
-      if (selected && selectedStopIndex >= 0) {
-        routeLocations.splice(selectedStopIndex + 1, 0, selected.location)
-      }
       return {
         status: data.status,
         route: await addRoadRouteEstimate(route, routeLocations),
