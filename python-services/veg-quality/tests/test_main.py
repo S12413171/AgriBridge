@@ -142,6 +142,33 @@ class VegetableQualityTests(unittest.TestCase):
         self.assertEqual(result["detections"][0]["bounding_box"], {"x1": 2, "y1": 3, "x2": 40, "y2": 50})
         self.assertEqual(result["visible_freshness_percentage"], 100)
 
+    def test_prediction_enables_class_agnostic_nms(self):
+        model = FakeModel()
+        image = Image.new("RGB", (80, 60), color="green")
+
+        with patch.object(
+            model,
+            "predict",
+            wraps=model.predict,
+        ) as predict_mock:
+            main.run_prediction(
+                model,
+                image,
+                0.25,
+                640,
+            )
+
+        predict_mock.assert_called_once_with(
+            source=image,
+            conf=0.25,
+            imgsz=640,
+            device="cpu",
+            agnostic_nms=True,
+            iou=0.5,
+            verbose=False,
+        )
+
+
     def test_potato_class_ids_map_to_potato_not_capsicum(self):
         predictions = main.run_prediction(
             FakeModel(FakeBoxes([[2, 3, 40, 50], [10, 12, 30, 35]], [12, 0], [0.77, 0.63])),

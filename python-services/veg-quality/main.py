@@ -183,6 +183,8 @@ def run_prediction(model: Any, image: Image.Image, confidence: float, size: int)
             conf=confidence,
             imgsz=size,
             device="cpu",
+            agnostic_nms=True,
+            iou=0.5,
             verbose=False,
         )
     boxes = results[0].boxes if results else None
