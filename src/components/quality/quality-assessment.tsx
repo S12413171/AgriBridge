@@ -14,8 +14,12 @@ import {
   type QualityDetection,
 } from '@/types/quality'
 import type { QualityHandoff } from '@/lib/quality/handoff'
+import {
+  IMAGE_UPLOAD_LIMIT_LABEL,
+  IMAGE_UPLOAD_TOO_LARGE_MESSAGE,
+  isImageUploadTooLarge,
+} from '@/lib/http/upload-limits'
 
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 const SUPPORTED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const SUPPORTED_VEGETABLES = 'Potato, bitter gourd, brinjal, capsicum, onion, pointed gourd, and tomato'
 
@@ -39,16 +43,24 @@ export function QualityAssessment({
   onDetectedCropConfirm,
 }: QualityAssessmentProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const initialHandoffIsWithinLimit =
+    !initialHandoff || !isImageUploadTooLarge(initialHandoff.file.size)
   const [file, setFile] = useState<File | null>(() =>
-    initialHandoff && typeof File !== 'undefined'
+    initialHandoff && initialHandoffIsWithinLimit && typeof File !== 'undefined'
       ? new File([initialHandoff.file], initialHandoff.fileName, { type: initialHandoff.mimeType })
       : null,
   )
   const previewUrl = useMemo(() => file ? URL.createObjectURL(file) : '', [file])
   const [imageSize, setImageSize] = useState<{ width: number; height: number } | null>(null)
-  const [result, setResult] = useState<QualityAssessmentResult | null>(initialHandoff?.assessment ?? null)
-  const [assessmentProof, setAssessmentProof] = useState(initialHandoff?.proof ?? '')
-  const [error, setError] = useState('')
+  const [result, setResult] = useState<QualityAssessmentResult | null>(
+    initialHandoffIsWithinLimit ? initialHandoff?.assessment ?? null : null,
+  )
+  const [assessmentProof, setAssessmentProof] = useState(
+    initialHandoffIsWithinLimit ? initialHandoff?.proof ?? '' : '',
+  )
+  const [error, setError] = useState(
+    initialHandoffIsWithinLimit ? '' : IMAGE_UPLOAD_TOO_LARGE_MESSAGE,
+  )
   const [dragging, setDragging] = useState(false)
   const [analyzing, setAnalyzing] = useState(false)
   const assessmentChangeRef = useRef(onAssessmentChange)
@@ -95,11 +107,12 @@ export function QualityAssessment({
       setError('Choose a JPEG, PNG, or WebP image.')
       return
     }
-    if (selected.size > MAX_UPLOAD_BYTES) {
+    if (isImageUploadTooLarge(selected.size)) {
       setFile(null)
       setImageSize(null)
       onFileChange?.(null)
-      setError('Image must be 10 MB or smaller.')
+      setError(IMAGE_UPLOAD_TOO_LARGE_MESSAGE)
+      if (inputRef.current) inputRef.current.value = ''
       return
     }
     setImageSize(null)
@@ -182,7 +195,9 @@ export function QualityAssessment({
               <ImagePlus className="h-5 w-5 text-primary" />
               Upload a vegetable image
             </CardTitle>
-            <CardDescription>Upload a clear photo containing supported vegetables (JPEG, PNG, WebP; up to 10 MB).</CardDescription>
+            <CardDescription>
+              Upload a clear photo containing supported vegetables (JPEG, PNG, WebP; up to {IMAGE_UPLOAD_LIMIT_LABEL}).
+            </CardDescription>
           </CardHeader>
         )}
         <CardContent className={compact ? 'space-y-3 p-3' : 'space-y-4'}>

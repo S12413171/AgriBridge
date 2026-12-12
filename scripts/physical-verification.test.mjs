@@ -11,6 +11,7 @@ const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const read = (path) => readFileSync(resolve(root, path), 'utf8')
 const verificationApi = read('src/app/api/logistics/verifications/route.ts')
 const assessmentApi = read('src/app/api/logistics/verification-assessment/route.ts')
+const farmerQualityApi = read('src/app/api/quality/predict/route.ts')
 const verificationUi = read('src/components/logistics/consignment-verification.tsx')
 const migration = read('supabase/migrations/022_physical_verification_product_identity.sql')
 
@@ -129,6 +130,17 @@ test('admin assessment proof is bound to the exact image, order allocation, and 
     if (previousToken === undefined) delete process.env.QUALITY_SERVICE_TOKEN
     else process.env.QUALITY_SERVICE_TOKEN = previousToken
   }
+})
+
+test('assessment proofs and verification submissions use the original unmodified image bytes', () => {
+  assert.match(farmerQualityApi, /const imageBytes = new Uint8Array\(await image\.arrayBuffer\(\)\)/)
+  assert.match(farmerQualityApi, /createAssessmentProof\(identity\.userId,\s*imageBytes,/)
+  assert.match(assessmentApi, /const bytes = new Uint8Array\(await image\.arrayBuffer\(\)\)/)
+  assert.match(assessmentApi, /createAssessmentProof\(identity\.userId,\s*bytes,/)
+  assert.match(verificationApi, /const imageBytes = new Uint8Array\(await file\.arrayBuffer\(\)\)/)
+  assert.match(verificationApi, /verifyAssessmentProof\([\s\S]*?imageBytes/)
+  assert.match(verificationApi, /createHash\('sha256'\)\.update\(imageBytes\)/)
+  assert.match(verificationUi, /formData\.append\('file', file\)/)
 })
 
 test('API ignores client AI identity claims and validates server-signed allocation proof', () => {

@@ -1,14 +1,24 @@
 import { NextResponse } from 'next/server'
 import { getAuthenticatedIdentity } from '@/lib/auth/server'
 import { readBoundedFormData } from '@/lib/http/bounded-form-data'
+import {
+  IMAGE_UPLOAD_TOO_LARGE_MESSAGE,
+  isImageUploadTooLarge,
+  MAX_IMAGE_MULTIPART_REQUEST_BYTES,
+  MAX_IMAGE_UPLOAD_BYTES,
+} from '@/lib/http/upload-limits'
 
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
-const REQUEST_TIMEOUT_MS = 30_000
+export const QUALITY_PREDICTION_TIMEOUT_MS = 120_000
+export const QUALITY_CLASSES_TIMEOUT_MS = 30_000
 
 export class UploadBodyTooLargeError extends Error {}
 
 export async function readBoundedMultipartFormData(request: Request): Promise<FormData> {
-  const result = await readBoundedFormData(request, MAX_UPLOAD_BYTES)
+  const result = await readBoundedFormData(
+    request,
+    MAX_IMAGE_UPLOAD_BYTES,
+    MAX_IMAGE_MULTIPART_REQUEST_BYTES - MAX_IMAGE_UPLOAD_BYTES,
+  )
   if (result.formData) return result.formData
   if (result.status === 413) throw new UploadBodyTooLargeError(result.error)
   throw new TypeError(result.error)
@@ -40,6 +50,7 @@ export async function callQualityService(
   path: string,
   init?: RequestInit,
   transformSuccess?: (body: unknown) => unknown | Promise<unknown>,
+  timeoutMs = QUALITY_PREDICTION_TIMEOUT_MS,
 ) {
   const baseUrl = process.env.QUALITY_SERVICE_URL
   const token = process.env.QUALITY_SERVICE_TOKEN
@@ -48,7 +59,8 @@ export async function callQualityService(
   }
 
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  let upstreamRequestComplete = false
+  const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const response = await fetch(`${baseUrl.replace(/\/+$/, '')}${path}`, {
       ...init,
@@ -61,11 +73,20 @@ export async function callQualityService(
     })
     if (response.ok) {
       const body: unknown = await response.json()
+      upstreamRequestComplete = true
+      clearTimeout(timeout)
       return NextResponse.json(transformSuccess ? await transformSuccess(body) : body)
     }
 
     if ([400, 413, 415, 422].includes(response.status)) {
-      const body: unknown = await response.json().catch(() => null)
+      let body: unknown = null
+      try {
+        body = await response.json()
+      } catch (error) {
+        if (controller.signal.aborted) throw error
+      }
+      upstreamRequestComplete = true
+      clearTimeout(timeout)
       const detail =
         typeof body === 'object' && body !== null && 'detail' in body && typeof body.detail === 'string'
           ? body.detail
@@ -73,6 +94,8 @@ export async function callQualityService(
       return NextResponse.json({ error: detail }, { status: response.status })
     }
 
+    upstreamRequestComplete = true
+    clearTimeout(timeout)
     console.error('Quality inference service returned an unsuccessful response', {
       status: response.status,
     })
@@ -81,7 +104,11 @@ export async function callQualityService(
       { status: response.status === 401 ? 503 : 502 }
     )
   } catch (error) {
-    const timedOut = error instanceof Error && error.name === 'AbortError'
+    const timedOut =
+      !upstreamRequestComplete
+      && controller.signal.aborted
+      && error instanceof Error
+      && error.name === 'AbortError'
     console.error('Quality inference service request failed', {
       message: timedOut ? 'Request timed out' : error instanceof Error ? error.message : 'Unknown service error',
     })
@@ -95,6 +122,8 @@ export async function callQualityService(
 }
 
 export function isQualityUploadTooLarge(size: number) {
-  return size > MAX_UPLOAD_BYTES
+  return isImageUploadTooLarge(size)
 }
+
+export { IMAGE_UPLOAD_TOO_LARGE_MESSAGE }
 

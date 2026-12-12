@@ -14,6 +14,11 @@ import {
   qualityAssessmentResponseSchema,
   type QualityAssessmentResponse,
 } from '@/types/quality'
+import {
+  IMAGE_UPLOAD_LIMIT_LABEL,
+  IMAGE_UPLOAD_TOO_LARGE_MESSAGE,
+  isImageUploadTooLarge,
+} from '@/lib/http/upload-limits'
 
 interface VerificationPoint {
   id: string
@@ -416,6 +421,10 @@ export function ConsignmentVerification({
       setError('Capture or select an inspection image before assessment.')
       return
     }
+    if (isImageUploadTooLarge(file.size)) {
+      setError(IMAGE_UPLOAD_TOO_LARGE_MESSAGE)
+      return
+    }
     setWorkingItem(itemId)
     setError('')
     setNotice('')
@@ -444,6 +453,7 @@ export function ConsignmentVerification({
     const location = deviceLocations[item.order_item_id]
     const measured = Number(measuredQuantities[item.order_item_id])
     if (!file) return setError('Capture or select a fresh image for this product allocation.')
+    if (isImageUploadTooLarge(file.size)) return setError(IMAGE_UPLOAD_TOO_LARGE_MESSAGE)
     if (!location) return setError('Record the device GPS coordinates before submitting verification.')
     if (!Number.isFinite(measured) || measured < 0) return setError('Enter a valid measured quantity.')
     if (!qualityNotes[item.order_item_id]?.trim() || !remarks[item.order_item_id]?.trim()) {
@@ -819,7 +829,7 @@ export function ConsignmentVerification({
               {latest?.decision !== 'approved' && (
                 <div className="grid gap-3 lg:grid-cols-2">
                   <label className="block text-xs font-semibold text-foreground">
-                    New physical inspection image (camera or upload)
+                    New physical inspection image (camera or upload; up to {IMAGE_UPLOAD_LIMIT_LABEL})
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
@@ -827,6 +837,15 @@ export function ConsignmentVerification({
                       className="mt-1.5 block w-full text-sm text-muted-foreground"
                       onChange={(event) => {
                         const file = event.target.files?.[0]
+                        if (file && isImageUploadTooLarge(file.size)) {
+                          setFiles((current) => ({ ...current, [item.order_item_id]: undefined }))
+                          setAssessments((current) => ({ ...current, [item.order_item_id]: undefined }))
+                          setManualIdentityConfirmations((current) => ({ ...current, [item.order_item_id]: false }))
+                          setError(IMAGE_UPLOAD_TOO_LARGE_MESSAGE)
+                          event.currentTarget.value = ''
+                          return
+                        }
+                        setError('')
                         setFiles((current) => ({ ...current, [item.order_item_id]: file }))
                         setAssessments((current) => ({ ...current, [item.order_item_id]: undefined }))
                         setManualIdentityConfirmations((current) => ({ ...current, [item.order_item_id]: false }))

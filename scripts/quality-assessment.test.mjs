@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import {
   combineQualityAssessment,
@@ -11,6 +12,16 @@ import {
   supportedVegetableLabels,
 } from '../src/lib/quality/identity.ts'
 import { GeminiServiceError } from '../src/lib/ai/errors.ts'
+
+const qualityServer = await readFile(new URL('../src/lib/quality/server.ts', import.meta.url), 'utf8')
+const qualityPredictRoute = await readFile(
+  new URL('../src/app/api/quality/predict/route.ts', import.meta.url),
+  'utf8',
+)
+const qualityClassesRoute = await readFile(
+  new URL('../src/app/api/quality/classes/route.ts', import.meta.url),
+  'utf8',
+)
 
 const image = {
   bytes: Uint8Array.from([1, 2, 3]),
@@ -225,6 +236,26 @@ test('Gemini timeout and quota failures remain visibly unvalidated', async () =>
     assert.equal(result.gemini_visual_identification, null)
     assert.equal(isFarmerListingAssessmentEligible(result), false)
   }
+})
+
+test('prediction and classes routes select independent upstream timeouts and execution budgets', () => {
+  assert.match(qualityServer, /QUALITY_PREDICTION_TIMEOUT_MS = 120_000/)
+  assert.match(qualityServer, /QUALITY_CLASSES_TIMEOUT_MS = 30_000/)
+  assert.match(qualityServer, /timeoutMs = QUALITY_PREDICTION_TIMEOUT_MS/)
+  assert.match(qualityPredictRoute, /callQualityService\(\s*'\/api\/quality\/predict'/)
+  assert.match(qualityPredictRoute, /export const maxDuration = 180/)
+  assert.match(qualityClassesRoute, /QUALITY_CLASSES_TIMEOUT_MS/)
+  assert.match(qualityClassesRoute, /export const maxDuration = 60/)
+})
+
+test('upstream timeout includes response parsing but is cleared before Gemini transformation', () => {
+  const successBranchStart = qualityServer.indexOf('if (response.ok) {')
+  const badRequestBranchStart = qualityServer.indexOf('if ([400, 413, 415, 422].includes(response.status))')
+  const successBranch = qualityServer.slice(successBranchStart, badRequestBranchStart)
+  assert.ok(successBranchStart >= 0)
+  assert.ok(successBranch.indexOf('await response.json()') >= 0)
+  assert.ok(successBranch.indexOf('clearTimeout(timeout)') < successBranch.indexOf('await transformSuccess(body)'))
+  assert.match(qualityServer, /if \(controller\.signal\.aborted\) throw error/)
 })
 
 test('malformed YOLO class mappings are rejected before being shown or signed', () => {

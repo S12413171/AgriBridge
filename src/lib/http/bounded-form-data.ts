@@ -1,3 +1,5 @@
+import { MULTIPART_OVERHEAD_BYTES } from './upload-limits'
+
 export type BoundedFormDataResult =
   | { formData: FormData; status: null; error: null }
   | { formData: null; status: 400 | 413; error: string }
@@ -5,16 +7,19 @@ export type BoundedFormDataResult =
 export async function readBoundedFormData(
   request: Request,
   maximumBytes: number,
-  overheadBytes = 64 * 1024,
+  overheadBytes = MULTIPART_OVERHEAD_BYTES,
 ): Promise<BoundedFormDataResult> {
+  const maximumRequestBytes = maximumBytes + overheadBytes
+  const tooLargeMessage =
+    `Multipart request exceeds ${maximumRequestBytes} bytes (payload limit ${maximumBytes} bytes, overhead allowance ${overheadBytes} bytes).`
   const contentLength = request.headers.get('content-length')
   if (contentLength !== null) {
     const declaredLength = Number(contentLength)
     if (!Number.isSafeInteger(declaredLength) || declaredLength < 0) {
       return { formData: null, status: 400, error: 'Invalid request content length' }
     }
-    if (declaredLength > maximumBytes + overheadBytes) {
-      return { formData: null, status: 413, error: 'Image upload exceeds the 10 MB limit' }
+    if (declaredLength > maximumRequestBytes) {
+      return { formData: null, status: 413, error: tooLargeMessage }
     }
   }
 
@@ -31,9 +36,9 @@ export async function readBoundedFormData(
       const { done, value } = await reader.read()
       if (done) break
       totalBytes += value.byteLength
-      if (totalBytes > maximumBytes + overheadBytes) {
+      if (totalBytes > maximumRequestBytes) {
         await reader.cancel()
-        return { formData: null, status: 413, error: 'Image upload exceeds the 10 MB limit' }
+        return { formData: null, status: 413, error: tooLargeMessage }
       }
       chunks.push(value)
     }

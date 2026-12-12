@@ -27,9 +27,14 @@ function loadTypeScript(relativePath, aliases = {}) {
 const crops = loadTypeScript('src/lib/crops.ts')
 const orderView = loadTypeScript('src/lib/orders/farmer-view.ts')
 const productImages = loadTypeScript('src/lib/inventory/images.ts')
-const boundedForms = loadTypeScript('src/lib/http/bounded-form-data.ts')
+const uploadLimits = loadTypeScript('src/lib/http/upload-limits.ts')
+const boundedForms = loadTypeScript('src/lib/http/bounded-form-data.ts', {
+  './upload-limits': uploadLimits,
+})
 const authorization = loadTypeScript('src/lib/auth/authorization.ts')
-const qualityIdentity = loadTypeScript('src/lib/quality/identity.ts')
+const qualityIdentity = loadTypeScript('src/lib/quality/identity.ts', {
+  '@/lib/crops': crops,
+})
 const qualityTypes = loadTypeScript('src/types/quality.ts', {
   '../lib/quality/identity': qualityIdentity,
 })

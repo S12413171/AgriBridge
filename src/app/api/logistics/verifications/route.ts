@@ -13,10 +13,13 @@ import {
   readBoundedMultipartFormData,
 } from '@/lib/quality/server'
 import { getAdminFaceAuthorization } from '@/lib/face-auth/server'
+import {
+  IMAGE_UPLOAD_TOO_LARGE_MESSAGE,
+  isImageUploadTooLarge,
+} from '@/lib/http/upload-limits'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const evidenceBucket = 'agribridge-consignments'
-const maxImageBytes = 10 * 1024 * 1024
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -149,7 +152,7 @@ export async function POST(request: NextRequest) {
     formData = await readBoundedMultipartFormData(request)
   } catch (error) {
     if (error instanceof UploadBodyTooLargeError) {
-      return NextResponse.json({ error: 'Verification upload exceeds the 10 MB limit.' }, { status: 413 })
+      return NextResponse.json({ error: error.message }, { status: 413 })
     }
     return NextResponse.json({ error: 'A valid multipart verification submission is required.' }, { status: 400 })
   }
@@ -158,8 +161,8 @@ export async function POST(request: NextRequest) {
   if (!(file instanceof File) || file.size === 0) {
     return NextResponse.json({ error: 'A non-empty inspection image is required.' }, { status: 400 })
   }
-  if (file.size > maxImageBytes) {
-    return NextResponse.json({ error: 'A non-empty inspection image up to 10 MB is required.' }, { status: 413 })
+  if (isImageUploadTooLarge(file.size)) {
+    return NextResponse.json({ error: IMAGE_UPLOAD_TOO_LARGE_MESSAGE }, { status: 413 })
   }
   const extension = file.type === 'image/jpeg' ? 'jpg'
     : file.type === 'image/png' ? 'png'

@@ -11,10 +11,7 @@ const [marketplacePage, matchingPage, matchingResults, createOrderRoute] = await
   readFile(new URL('../src/components/marketplace/matching-results.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/app/api/orders/create/route.ts', import.meta.url), 'utf8'),
 ])
-const [loginPage, authPaths] = await Promise.all([
-  readFile(new URL('../src/app/login/page.tsx', import.meta.url), 'utf8'),
-  readFile(new URL('../src/lib/auth/paths.ts', import.meta.url), 'utf8'),
-])
+const authPathsSource = await readFile(new URL('../src/lib/auth/paths.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: {
     module: ts.ModuleKind.ESNext,
@@ -29,6 +26,13 @@ const { outputText: orderOutput } = ts.transpileModule(orderSource, {
   },
 })
 const orders = await import(`data:text/javascript;base64,${Buffer.from(orderOutput).toString('base64')}`)
+const { outputText: authPathsOutput } = ts.transpileModule(authPathsSource, {
+  compilerOptions: {
+    module: ts.ModuleKind.ESNext,
+    target: ts.ScriptTarget.ES2022,
+  },
+})
+const authPaths = await import(`data:text/javascript;base64,${Buffer.from(authPathsOutput).toString('base64')}`)
 
 const product = (overrides = {}) => ({
   id: '30000000-0000-4000-8000-000000000001',
@@ -212,14 +216,36 @@ test('marketplace and both matching flows submit actual product IDs through the 
 })
 
 test('marketplace sign-in preserves a validated purchasing intent without creating an order', () => {
+  const productId = '30000000-0000-4000-8000-000000000001'
   assert.match(marketplacePage, /router\.push\(`\/login\?next=\$\{encodeURIComponent\(purchasePath\)\}`\)/)
   assert.match(marketplacePage, /purchase=\$\{encodeURIComponent\(product\.id\)\}&quantity=\$\{quantity\}/)
   assert.match(marketplacePage, /canOrderQuantity\(product, quantity\)/)
   assert.match(marketplacePage, /handledPurchaseIntent/)
   assert.match(marketplacePage, /orderSubmission\.current/)
   assert.match(marketplacePage, /authLoading \|\| \(user !== null && !isVerifiedBuyer\)/)
-  assert.match(authPaths, /role === 'buyer' && parsed\.pathname === '\/marketplace'/)
-  assert.match(authPaths, /Number\.isSafeInteger\(Number\(quantity\)\)/)
-  assert.match(loginPage, /rolePostLoginPath\(role, requestedPath\)/)
+  assert.equal(authPaths.rolePostLoginPath('farmer', '/farmer/products?create=1'), '/farmer/products?create=1')
+  assert.equal(
+    authPaths.rolePostLoginPath('buyer', `/marketplace?purchase=${productId}&quantity=50`),
+    `/marketplace?purchase=${productId}&quantity=50`,
+  )
+  assert.equal(
+    authPaths.rolePostLoginPath('admin', '/admin/dashboard?tab=users'),
+    '/admin/dashboard?tab=users',
+  )
+  assert.equal(authPaths.rolePostLoginPath('farmer'), '/farmer/dashboard')
+  assert.equal(authPaths.rolePostLoginPath('buyer'), '/buyer/dashboard')
+  assert.equal(authPaths.rolePostLoginPath('admin'), '/admin/dashboard')
+  assert.equal(
+    authPaths.rolePostLoginPath('farmer', '/admin/dashboard'),
+    '/farmer/dashboard',
+  )
+  assert.equal(
+    authPaths.rolePostLoginPath('buyer', 'https://example.com/marketplace'),
+    '/buyer/dashboard',
+  )
+  assert.equal(
+    authPaths.rolePostLoginPath('buyer', `/marketplace?purchase=${productId}&quantity=1e2`),
+    '/buyer/dashboard',
+  )
   assert.match(createOrderRoute, /identity\.role !== 'buyer'/)
 })

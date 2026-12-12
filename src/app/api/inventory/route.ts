@@ -9,8 +9,13 @@ import { normalizeCropName } from '@/lib/crops'
 import { verifyAssessmentProof } from '@/lib/quality/proof'
 import { getProductImageStoragePath, getUploadedImageExtension, type ProductImageExtension } from '@/lib/inventory/images'
 import { readBoundedFormData } from '@/lib/http/bounded-form-data'
+import {
+  IMAGE_UPLOAD_TOO_LARGE_MESSAGE,
+  isImageUploadTooLarge,
+  MAX_IMAGE_MULTIPART_REQUEST_BYTES,
+  MAX_IMAGE_UPLOAD_BYTES,
+} from '@/lib/http/upload-limits'
 
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 const productInputSchema = z.object({
   action: z.enum(['add', 'update', 'update_availability', 'delete']),
   product_id: z.string().uuid().optional(),
@@ -203,7 +208,11 @@ export async function POST(request: NextRequest) {
   let file: File | null = null
   let assessmentProof: string | null = null
   if (request.headers.get('content-type')?.includes('multipart/form-data')) {
-    const bounded = await readBoundedFormData(request, MAX_IMAGE_BYTES)
+    const bounded = await readBoundedFormData(
+      request,
+      MAX_IMAGE_UPLOAD_BYTES,
+      MAX_IMAGE_MULTIPART_REQUEST_BYTES - MAX_IMAGE_UPLOAD_BYTES,
+    )
     if (!bounded.formData) {
       return NextResponse.json({ error: bounded.error }, { status: bounded.status })
     }
@@ -237,8 +246,8 @@ export async function POST(request: NextRequest) {
   let imageBytes: Uint8Array | null = null
   let extension: ProductImageExtension | null = null
   if (file) {
-    if (file.size > MAX_IMAGE_BYTES) {
-      return NextResponse.json({ error: 'Image upload exceeds the 10 MB limit' }, { status: 413 })
+    if (isImageUploadTooLarge(file.size)) {
+      return NextResponse.json({ error: IMAGE_UPLOAD_TOO_LARGE_MESSAGE }, { status: 413 })
     }
     imageBytes = new Uint8Array(await file.arrayBuffer())
     extension = getUploadedImageExtension(file.type, imageBytes)

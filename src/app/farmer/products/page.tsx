@@ -13,6 +13,10 @@ import { QualityAssessment } from '@/components/quality/quality-assessment'
 import { normalizeCropName, mapDetectedVegetableToCrop, assessmentCropMatches } from '@/lib/crops'
 import { takeQualityHandoff, type QualityHandoff } from '@/lib/quality/handoff'
 import type { QualityAssessmentResult } from '@/types/quality'
+import {
+  IMAGE_UPLOAD_TOO_LARGE_MESSAGE,
+  isImageUploadTooLarge,
+} from '@/lib/http/upload-limits'
 import { TraceabilityPanel } from '@/components/traceability/traceability-panel'
 import { useAuth } from '@/hooks/useAuth'
 import { clearUserDraft, loadUserDraft, saveUserDraft } from '@/lib/storage/user-drafts'
@@ -143,8 +147,13 @@ export default function FarmerProductsPage() {
     if (new URLSearchParams(window.location.search).get('create') !== '1') return
     void takeQualityHandoff().then((handoff) => {
       if (!handoff) return
+      const file = new File([handoff.file], handoff.fileName, { type: handoff.mimeType })
+      if (isImageUploadTooLarge(file.size)) {
+        setError(IMAGE_UPLOAD_TOO_LARGE_MESSAGE)
+        return
+      }
       setInitialHandoff(handoff)
-      setProduceImage(new File([handoff.file], handoff.fileName, { type: handoff.mimeType }))
+      setProduceImage(file)
       setAssessment({ result: handoff.assessment, proof: handoff.proof })
       const vegetables = handoff.assessment.detected_vegetables
       setDetectedVegetables(vegetables)
@@ -293,6 +302,10 @@ export default function FarmerProductsPage() {
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault()
     if (saving) return
+    if (produceImage && isImageUploadTooLarge(produceImage.size)) {
+      setError(IMAGE_UPLOAD_TOO_LARGE_MESSAGE)
+      return
+    }
     if (!newCropName || !newQuantity || !newPrice || (newCropName === CUSTOM_CROP && !customCropName.trim())) {
       setError('Please provide crop name, quantity, and unit price')
       return
@@ -649,6 +662,12 @@ export default function FarmerProductsPage() {
                     initialHandoff={initialHandoff}
                     declaredVegetable={selectedCropName}
                     onFileChange={(file) => {
+                      if (file && isImageUploadTooLarge(file.size)) {
+                        setProduceImage(null)
+                        setAssessment(null)
+                        setError(IMAGE_UPLOAD_TOO_LARGE_MESSAGE)
+                        return
+                      }
                       setProduceImage(file)
                       if (!file) {
                         setAssessment(null)

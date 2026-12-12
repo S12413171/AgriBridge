@@ -10,6 +10,10 @@ import { createClient } from '@/lib/supabase/server'
 import { yoloQualityAssessmentSchema } from '@/types/quality'
 import { getUploadedImageExtension } from '@/lib/inventory/images'
 import {
+  IMAGE_UPLOAD_TOO_LARGE_MESSAGE,
+  MAX_IMAGE_UPLOAD_BYTES,
+} from '@/lib/http/upload-limits'
+import {
   AssistantImageValidationError,
   validateAndNormalizeAssistantImage,
   type ValidatedAssistantImage,
@@ -22,6 +26,7 @@ import {
 import { getAdminFaceAuthorization } from '@/lib/face-auth/server'
 
 export const runtime = 'nodejs'
+export const maxDuration = 180
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -39,7 +44,7 @@ export async function POST(request: NextRequest) {
     formData = await readBoundedMultipartFormData(request)
   } catch (error) {
     if (error instanceof UploadBodyTooLargeError) {
-      return NextResponse.json({ error: 'Image upload exceeds the 10 MB limit' }, { status: 413 })
+      return NextResponse.json({ error: error.message }, { status: 413 })
     }
     return NextResponse.json({ error: 'A valid multipart image upload is required.' }, { status: 400 })
   }
@@ -79,7 +84,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'A non-empty inspection image is required.' }, { status: 400 })
   }
   if (isQualityUploadTooLarge(image.size)) {
-    return NextResponse.json({ error: 'Image upload exceeds the 10 MB limit' }, { status: 413 })
+    return NextResponse.json({ error: IMAGE_UPLOAD_TOO_LARGE_MESSAGE }, { status: 413 })
   }
   const bytes = new Uint8Array(await image.arrayBuffer())
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(image.type)
@@ -88,10 +93,13 @@ export async function POST(request: NextRequest) {
   }
   let normalizedImage: ValidatedAssistantImage
   try {
-    normalizedImage = await validateAndNormalizeAssistantImage(image, 10 * 1024 * 1024)
+    normalizedImage = await validateAndNormalizeAssistantImage(image, MAX_IMAGE_UPLOAD_BYTES)
   } catch (error) {
     if (!(error instanceof AssistantImageValidationError)) throw error
-    return NextResponse.json({ error: error.message }, { status: error.reason === 'too_large' ? 413 : 400 })
+    return NextResponse.json(
+      { error: error.reason === 'too_large' ? IMAGE_UPLOAD_TOO_LARGE_MESSAGE : error.message },
+      { status: error.reason === 'too_large' ? 413 : 400 },
+    )
   }
   const declaredVegetable = allocation.product_name
 

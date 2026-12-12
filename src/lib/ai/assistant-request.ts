@@ -1,10 +1,11 @@
 import { z } from 'zod'
 import { readBoundedFormData } from '@/lib/http/bounded-form-data'
+import { MULTIPART_OVERHEAD_BYTES } from '@/lib/http/upload-limits'
 import { assistantPageIds, type AssistantLanguage } from './assistant-page-context'
 
 export const maxAssistantBodyBytes = 12 * 1024
 export const maxAssistantImageBytes = 5 * 1024 * 1024
-export const maxAssistantMultipartOverheadBytes = 64 * 1024
+export const maxAssistantMultipartOverheadBytes = MULTIPART_OVERHEAD_BYTES
 
 const pageContextSchema = z.object({
   id: z.enum(assistantPageIds),
