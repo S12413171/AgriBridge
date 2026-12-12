@@ -12,7 +12,7 @@ from urllib.request import urlopen
 import zipfile
 
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "models" / "buffalo_l" / "model_manifest.json").is_file())
 EXPECTED_FILENAMES = {
     "det_10g.onnx",
     "2d106det.onnx",
