@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { faceAuthEnabled } from '@/lib/face-auth/config'
 import {
-  assertFaceServiceAvailable,
   createFaceChallenge,
   getFaceTemplate,
   requireAuthenticatedSession,
@@ -86,12 +85,13 @@ export async function POST(request: NextRequest) {
         )
       }
 
+      let faceLoginStage = 'session_validation'
       try {
-        await assertFaceServiceAvailable()
         const { identity, fingerprint, sessionId } = await requireAuthenticatedSession()
         if (identity.userId !== authData.user.id || identity.role !== 'admin') {
           throw new Error('INVALID_ADMIN_SESSION')
         }
+        faceLoginStage = 'challenge_creation'
         const challenge = await createFaceChallenge(identity.userId, fingerprint, 'verify', sessionId)
         return NextResponse.json({
           message: 'Credentials verified. Facial authentication is required.',
@@ -118,6 +118,14 @@ export async function POST(request: NextRequest) {
             { status: 429 },
           )
         }
+        console.error('Admin facial login setup failed:', {
+          stage: faceLoginStage,
+          errorName: error instanceof Error ? error.name : 'UnknownError',
+          errorCode: error && typeof error === 'object' && 'code' in error
+            && typeof error.code === 'string'
+            ? error.code
+            : undefined,
+        })
         return NextResponse.json(
           { error: 'Mandatory facial authentication is temporarily unavailable.' },
           { status: 503 },

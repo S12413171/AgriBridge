@@ -210,6 +210,9 @@ test('valid sign-in uses the server client and returns the verified application 
       { data: { user: { id: 'user-1', email: 'admin@example.test' }, session: { access_token: 'test-token' } }, error: null },
       { data: { role: 'admin', is_verified: true }, error: null },
       {
+        assertFaceServiceAvailable: async () => {
+          throw new Error('A transient health-check failure must not block challenge issuance')
+        },
         requireAuthenticatedSession: async () => ({
           identity: { userId: 'user-1', role: 'admin' },
           fingerprint: 'session-hash',
