@@ -128,6 +128,7 @@ export function MarketPriceIntelligence() {
   const [researchSeriesError, setResearchSeriesError] = useState('')
   const [researchDistrict, setResearchDistrict] = useState('')
   const [researchMarketKey, setResearchMarketKey] = useState('')
+  const [researchControlsAvailable, setResearchControlsAvailable] = useState(false)
   const [historyRange, setHistoryRange] = useState<'7' | '30' | '90' | '365'>('365')
   const [replaySeriesState, setReplaySeriesState] = useState<'loading' | 'ready' | 'empty' | 'error'>('loading')
   const [replaySeriesError, setReplaySeriesError] = useState('')
@@ -136,6 +137,10 @@ export function MarketPriceIntelligence() {
 
   const markResearchAccessRestricted = useCallback((message: string) => {
     setResearchAccessRestricted(true)
+    setResearchControlsAvailable(false)
+    setReplay(false)
+    setMethod('persistence')
+    setForecasts([])
     setReplaySeries([])
     setReplaySeriesError(message)
     setReplaySeriesState('error')
@@ -250,6 +255,10 @@ export function MarketPriceIntelligence() {
     const controller = new AbortController()
     Promise.resolve().then(() => {
       if (controller.signal.aborted) return undefined
+      setResearchControlsAvailable(false)
+      setReplay(false)
+      setMethod('persistence')
+      setForecasts([])
       setResearchSeries([])
       setResearchHistory([])
       setResearchSeriesState('loading')
@@ -279,10 +288,12 @@ export function MarketPriceIntelligence() {
       setResearchSeries(series)
       setResearchSeriesCommodity(commodity)
       setResearchSeriesState(series.length ? 'ready' : 'empty')
+      setResearchControlsAvailable(series.length > 0)
       setResearchDistrict(series[0]?.district ?? '')
       setResearchMarketKey(series[0]?.market_key ?? '')
     }).catch(error => {
       if (!controller.signal.aborted) {
+        setResearchControlsAvailable(false)
         setResearchSeries([])
         setResearchSeriesCommodity(commodity)
         setResearchSeriesError(error instanceof Error ? error.message : t('insights.price.research_unavailable'))
@@ -656,7 +667,7 @@ export function MarketPriceIntelligence() {
                       : <div className="mt-2 h-[260px]"><HistoricalChart rows={history} /></div>}
                   </>}
               </section>}
-              <section className="border-t border-border pt-4">
+              {researchControlsAvailable && <section className="border-t border-border pt-4">
                 <p className="text-xs font-semibold text-foreground">{t('insights.research_history_title')}</p>
                 <p className="mt-1 text-[11px] text-neutral-500">{t('insights.research_history_limit')}</p>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -689,7 +700,7 @@ export function MarketPriceIntelligence() {
                         ? <div className="mt-2"><HistoricalPointChart row={researchHistory[0]} includeRange={false} /><p className="mt-2 text-xs text-neutral-500">{t('insights.price.one_research_observation')}</p></div>
                         : <div className="mt-2 h-[280px]"><ResearchHistoryChart rows={researchHistory} /></div>}
                     </>}
-              </section>
+              </section>}
             </div>
           </Card>
 
@@ -708,13 +719,20 @@ export function MarketPriceIntelligence() {
       {latest && (
         <Card className="border border-border bg-card-bg p-5 sm:p-6 shadow-xs">
           <div className="flex flex-col gap-3 border-b border-border pb-5 md:flex-row md:items-end md:justify-between">
-            <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-forest-700 dark:text-[#8FBF2E]">{t('insights.price.price_forecast')}</p><h3 className="mt-1 text-xl font-bold text-foreground">{t('insights.price.estimate_replay')}</h3></div>
+            <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-forest-700 dark:text-[#8FBF2E]">{t('insights.price.price_forecast')}</p><h3 className="mt-1 text-xl font-bold text-foreground">{replay ? t('insights.historical_replay') : t('insights.persistence')}</h3></div>
             {replay && <span className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">{t('insights.price.historical_demo_only')}</span>}
           </div>
           <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto]">
-            <label className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">{t('insights.forecast_method')}<select className="mt-1 w-full rounded-custom border border-border bg-background px-3 py-2.5 text-sm text-foreground" value={method} onChange={event => { setMethod(event.target.value); setForecasts([]); setForecastError('') }}>            <option value="persistence">{t('insights.persistence')}</option><option value="experimental_ml">{t('insights.price.experimental_ml')}</option></select></label>
-            <label className="flex items-end pb-1 text-xs font-semibold text-neutral-600 dark:text-neutral-400"><span className="flex items-center gap-2 rounded-custom border border-border px-3 py-2.5"><input type="checkbox" checked={replay} onChange={event => { setReplay(event.target.checked); setMethod(event.target.checked ? 'experimental_ml' : 'persistence'); setForecasts([]); setForecastError(''); setReplayHistoryError('') }} /><span>{t('insights.historical_replay')}</span></span></label>
-            {replay ? (
+            {researchControlsAvailable ? (
+              <label className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">{t('insights.forecast_method')}<select className="mt-1 w-full rounded-custom border border-border bg-background px-3 py-2.5 text-sm text-foreground" value={method} onChange={event => { setMethod(event.target.value); setForecasts([]); setForecastError('') }}><option value="persistence">{t('insights.persistence')}</option><option value="experimental_ml">{t('insights.price.experimental_ml')}</option></select></label>
+            ) : (
+              <div className="rounded-custom border border-border px-3 py-2.5 text-xs">
+                <p className="font-semibold text-neutral-600 dark:text-neutral-400">{t('insights.forecast_method')}</p>
+                <p className="mt-1 text-sm font-semibold text-foreground">{t('insights.persistence')}</p>
+              </div>
+            )}
+            {researchControlsAvailable && replaySeriesState === 'ready' && replaySeries.length > 0 && <label className="flex items-end pb-1 text-xs font-semibold text-neutral-600 dark:text-neutral-400"><span className="flex items-center gap-2 rounded-custom border border-border px-3 py-2.5"><input type="checkbox" checked={replay} onChange={event => { setReplay(event.target.checked); setMethod(event.target.checked ? 'experimental_ml' : 'persistence'); setForecasts([]); setForecastError(''); setReplayHistoryError('') }} /><span>{t('insights.historical_replay')}</span></span></label>}
+            {replay && researchControlsAvailable ? (
               <div className="grid gap-3 md:grid-cols-2 xl:col-span-2">
                 <label className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">{t('insights.price.replay_district')}
                   <select disabled={researchAccessRestricted || replaySeriesState !== 'ready'} className="mt-1 w-full rounded-custom border border-border bg-background px-3 py-2.5 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60" value={replayDistrict} onChange={event => {
@@ -754,7 +772,7 @@ export function MarketPriceIntelligence() {
               {forecastLoading ? t('insights.price.generating') : replay ? t('insights.price.run_replay') : t('insights.price.generate_forecast')}
             </button>
           </div>
-          {replay && researchAccessRestricted && <p role="status" className="mt-3 rounded-custom border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">{t('insights.price.research_restricted_description')}</p>}
+          {!researchControlsAvailable && (researchAccessRestricted || (researchSeriesCommodity === commodity && researchSeriesState !== 'loading')) && <p role="status" className="mt-3 rounded-custom border border-border bg-neutral-50/70 p-3 text-sm text-secondary-foreground dark:bg-card-hover/60">{t('insights.price.persistence_only_notice')}</p>}
           {replayState === 'error' && replay && !researchAccessRestricted && <p role="alert" className="mt-3 text-xs text-amber-700">{replayError} <button onClick={() => setReplayRetry(value => value + 1)} className="underline">{t('insights.price.retry')}</button></p>}
           {replay && replaySeriesState === 'error' && !researchAccessRestricted && <p role="alert" className="mt-3 text-xs text-amber-700">{replaySeriesError} <button onClick={() => setReplayRetry(value => value + 1)} className="underline">{t('insights.price.retry')}</button></p>}
           {replay && replaySeriesState === 'empty' && <p role="status" className="mt-3 text-xs text-neutral-500">{t('insights.price.replay_series_unavailable')}</p>}
