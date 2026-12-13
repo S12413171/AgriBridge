@@ -85,17 +85,54 @@ Send this to `POST /readiness` with `Authorization: Bearer <PRICE_FORECAST_SERVI
 ## Configuration
 
 - `PRICE_FORECAST_SERVICE_TOKEN` — required secret for protected endpoints.
-- `PRICE_FORECAST_HISTORICAL_PATH` — read-only V2 `market_daily_prices.parquet`; defaults to the research workspace path above.
+- `PRICE_FORECAST_HISTORICAL_PATH` — read-only V2 `market_daily_prices.parquet`; defaults to `data/market_daily_prices.parquet` in the repository root.
 - `PRICE_FORECAST_MODEL_DIR` — trusted local model artifact directory; defaults to repository `models/price-forecast`.
 - `PRICE_FORECAST_MAX_STALENESS_DAYS` — provisional current observation age bound, default `3`, allowed `0..14`.
 - `PRICE_FORECAST_PERSISTENCE_MIN_DAYS` — provisional distinct reporting-day minimum, default `1`, allowed `1..30`.
 - `PRICE_FORECAST_EXPERIMENTAL_MIN_DAYS` — provisional distinct reporting-day minimum, default `21`, allowed `7..90`.
 - `HISTORICAL_RESEARCH_LOCAL_DEMO` — set to `true` only for local Next.js development bound to loopback; ignored unless `NODE_ENV=development`.
 - `HISTORICAL_RESEARCH_PUBLIC_ACCESS` — existing public-display authorization gate; do not enable without the required authorization.
+- `PRICE_FORECAST_HISTORICAL_OPTIONAL` — set to `true` only for an explicitly approved model-only/persistence deployment. It permits startup and the `/forecast` persistence method without a historical parquet, while historical replay remains disabled and experimental ML remains unsupported. It is false by default and is not evidence of dataset authorization.
+- `PRICE_FORECAST_PERSISTENCE_ONLY` — set to `true` for the simplest persistence-only deployment. It disables model loading and historical replay; only carry-forward persistence is served and no model or historical dataset upload is required.
 
 These are conservative operational gates, not scientifically validated thresholds. The default experimental threshold plus the current unit guard blocks today's single-report live series from ML inference.
 
 The local historical graph uses recorded modal prices from the external V2 parquet only. It does not derive or fill missing minimum/maximum prices. Its unit remains unverified. Historical XGBoost inference is replay-only, uses the selected origin and earlier rows, and must not be presented as a current forecast. Current persistence behavior remains unchanged.
+
+## Render deployment
+
+Create a Render Web Service using **Docker**, leave **Root Directory** blank, set **Dockerfile Path** to `python-services/price-forecast/Dockerfile`, leave build and start commands empty, and set **Health Check Path** to `/health`. The image pins the current joblib/scikit-learn/XGBoost/Pandas/NumPy/PyArrow versions, runs one Uvicorn worker, and sets numerical-library thread limits to one.
+
+The XGBoost models and research parquet are not committed. The three model files are ignored by Git; the parquet is outside this repository. The tracked manifest pins all four artifact sizes and SHA-256 values. The dataset redistribution status remains unresolved. Do not upload or deploy the historical dataset until its redistribution rights are confirmed.
+
+After authorization is confirmed, from the repository root run:
+
+```powershell
+.\python-services\price-forecast\scripts\New-PriceForecastArtifactSecret.ps1 -ConfirmHistoricalDatasetRedistributionAuthorized
+```
+
+The helper verifies each local artifact against the tracked manifest, packages them, uploads the bundle to the existing private `model-artifacts` bucket, and writes a temporary signed-download URL without printing it. It requires the private Supabase settings in the ignored local `.env.local`; the service-role key is used only by the local helper and is not placed in the image. Uploading the parquet redistributes it and therefore requires explicit authorization. Signed URLs expire; refresh the secret immediately before any uncached Render build.
+
+In Render **Secret Files**, add a file named exactly `price-forecast-artifact-url` containing the helper-generated URL. This file is passed to the Docker build as a BuildKit secret; the Dockerfile downloads the archive and verifies exact contents, sizes, and hashes before the artifacts enter the image. Never put the URL in Git, build arguments, normal environment variables, or application logs. Keep the bucket private.
+
+Set these Render environment variables:
+
+| Variable | Value |
+| --- | --- |
+| `PRICE_FORECAST_MODEL_DIR` | `/app/models/price-forecast` |
+| `PRICE_FORECAST_HISTORICAL_PATH` | `/app/data/market_daily_prices.parquet` |
+| `PRICE_FORECAST_SERVICE_TOKEN` | A high-entropy secret, also set in Vercel |
+| `PORT` | Supplied by Render; do not set manually |
+
+Set Vercel's server-only `PRICE_FORECAST_SERVICE_URL` to the Render service URL and `PRICE_FORECAST_SERVICE_TOKEN` to the same secret. Never expose the token through a `NEXT_PUBLIC_*` variable.
+
+Check service readiness:
+
+```powershell
+curl.exe -fsS https://<price-forecast-service>.onrender.com/health
+```
+
+Expect HTTP 200 and `"status":"ready"` only when all three models, nonempty historical data, and service-token configuration are present. Historical endpoints remain service-token protected and retain their existing research-authorization behavior. Free-tier memory use has not been measured.
 
 ## Local tests
 

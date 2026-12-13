@@ -8,7 +8,7 @@ import os
 from typing import Literal
 
 import pandas as pd
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from starlette.concurrency import run_in_threadpool
 
@@ -54,8 +54,15 @@ class ReadinessRequest(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.models = load_models()
-    app.state.historical = load_historical()
+    persistence_only = os.getenv("PRICE_FORECAST_PERSISTENCE_ONLY", "false").strip().lower() in {"1", "true", "yes"}
+    app.state.models = {} if persistence_only else load_models()
+    try:
+        app.state.historical = load_historical()
+    except (FileNotFoundError, OSError, RuntimeError):
+        optional_history = os.getenv("PRICE_FORECAST_HISTORICAL_OPTIONAL", "false").strip().lower() in {"1", "true", "yes"}
+        if not optional_history:
+            raise
+        app.state.historical = pd.DataFrame(columns=["district", "market_key", "commodity", "arrival_date", "modal_price"])
     historical = app.state.historical
     series_cache: dict[str, list[dict[str, object]]] = {}
     replay_cache: dict[tuple[str, str, str], dict[str, object]] = {}
@@ -144,13 +151,27 @@ async def require_service_token(authorization: str | None = Header(default=None)
 
 
 @app.get("/health")
-async def health(request: Request):
-    ready = (
-        bool(getattr(request.app.state, "models", None))
-        and isinstance(getattr(request.app.state, "historical", None), pd.DataFrame)
-        and bool(os.getenv("PRICE_FORECAST_SERVICE_TOKEN"))
+async def health(request: Request, response: Response):
+    models = getattr(request.app.state, "models", None)
+    historical = getattr(request.app.state, "historical", None)
+    persistence_only = os.getenv("PRICE_FORECAST_PERSISTENCE_ONLY", "false").strip().lower() in {"1", "true", "yes"}
+    optional_history = os.getenv("PRICE_FORECAST_HISTORICAL_OPTIONAL", "false").strip().lower() in {"1", "true", "yes"}
+    models_ready = isinstance(models, dict) and (
+        persistence_only or set(models) == set(SUPPORTED_HORIZONS)
     )
-    return {"status": "ready" if ready else "not_ready", "model_readiness": ready, "model_version": "v2"}
+    historical_ready = (
+        isinstance(historical, pd.DataFrame)
+        and not historical.empty
+        and {"district", "market_key", "commodity", "arrival_date", "modal_price"}.issubset(historical.columns)
+    ) or (optional_history and isinstance(historical, pd.DataFrame))
+    ready = models_ready and historical_ready and bool(os.getenv("PRICE_FORECAST_SERVICE_TOKEN"))
+    response.status_code = 200 if ready else 503
+    return {
+        "status": "ready" if ready else "not_ready",
+        "model_readiness": models_ready,
+        "historical_readiness": historical_ready,
+        "model_version": "v2",
+    }
 
 
 @app.get("/capabilities", dependencies=[Depends(require_service_token)])
@@ -301,7 +322,7 @@ async def forecast(body: ForecastRequest, request: Request):
         raise HTTPException(status_code=503, detail="forecast_execution_timeout") from exc
     except ValueError as exc:
         safe_code = str(exc)
-        if safe_code in {"unsupported_commodity", "unsupported_market_series", "ambiguous_market_identity", "invalid_observation_count", "observation_identity_mismatch", "invalid_observation_schema", "invalid_observation_values", "invalid_price_ordering", "mixed_price_units", "conflicting_observations", "invalid_replay_origin", "replay_origin_cannot_be_future", "historical_origin_not_observed", "replay_origin_pre_validation_period", "unsupported_method"}:
+        if safe_code in {"unsupported_commodity", "unsupported_market_series", "ambiguous_market_identity", "invalid_observation_count", "observation_identity_mismatch", "invalid_observation_schema", "invalid_observation_values", "invalid_price_ordering", "mixed_price_units", "conflicting_observations", "invalid_replay_origin", "replay_origin_cannot_be_future", "historical_origin_not_observed", "replay_origin_pre_validation_period", "historical_history_disabled", "unsupported_method"}:
             raise HTTPException(status_code=422, detail=safe_code) from exc
         raise HTTPException(status_code=422, detail="invalid_forecast_request") from exc
     return result

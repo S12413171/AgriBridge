@@ -10,7 +10,7 @@ import pandas as pd
 
 from feature_engineering import KEYS
 
-DEFAULT_HISTORICAL_PATH = Path(r"D:\AgriBridge-ML\data\features_v2\market_daily_prices.parquet")
+DEFAULT_HISTORICAL_PATH = Path(__file__).resolve().parents[2] / "data" / "market_daily_prices.parquet"
 DISTRICT_ALIASES = {
     "sholapur": "Solapur", "solapur": "Solapur", "nasik": "Nashik", "nashik": "Nashik",
     "ahmednagar": "Ahilyanagar", "ahilyanagar": "Ahilyanagar", "amarawati": "Amravati",
@@ -57,6 +57,9 @@ def historical_path() -> Path:
 
 def load_historical(path: Path | None = None) -> pd.DataFrame:
     source = path or historical_path()
+    if os.getenv("PRICE_FORECAST_HISTORICAL_OPTIONAL", "false").strip().lower() in {"1", "true", "yes"}:
+        if not source.is_file():
+            return pd.DataFrame(columns=KEYS + ["arrival_date", "modal_price"])
     df = pd.read_parquet(source)
     required = set(KEYS + ["arrival_date", "modal_price"])
     if not required.issubset(df.columns):

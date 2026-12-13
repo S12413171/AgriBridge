@@ -31,6 +31,8 @@ def model_dir() -> Path:
 
 
 def load_models() -> dict[int, dict[str, Any]]:
+    if os.getenv("PRICE_FORECAST_PERSISTENCE_ONLY", "false").strip().lower() in {"1", "true", "yes"}:
+        return {}
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     loaded: dict[int, dict[str, Any]] = {}
     for raw_horizon, expected in manifest["models"].items():

@@ -45,6 +45,10 @@ def validate_identity(district: str, market_key: str, commodity: str, historical
     identity = (normalize_district(district), normalize_market_key(market_key), normalize_commodity(commodity))
     if identity[2] not in SUPPORTED_COMMODITIES:
         raise ValueError("unsupported_commodity")
+    if historical.empty and os.getenv("PRICE_FORECAST_HISTORICAL_OPTIONAL", "false").strip().lower() in {"1", "true", "yes"}:
+        if not identity[0] or not identity[1]:
+            raise ValueError("observation_identity_mismatch")
+        return identity
     key_rows = historical[historical["district"].eq(identity[0]) & historical["market_key"].map(normalize_market_key).eq(identity[1]) & historical["commodity"].eq(identity[2])]
     if key_rows.empty:
         raise ValueError("unsupported_market_series")
@@ -184,6 +188,8 @@ def current_forecast(
 
 
 def historical_replay(request: dict[str, Any], historical: pd.DataFrame, models: dict[int, dict[str, Any]]) -> dict[str, Any]:
+    if os.getenv("PRICE_FORECAST_HISTORICAL_OPTIONAL", "false").strip().lower() in {"1", "true", "yes"}:
+        raise ValueError("historical_history_disabled")
     horizon, method = request["horizon_days"], request["method"]
     identity = validate_identity(request["district"], request["market_key"], request["commodity"], historical)
     try:

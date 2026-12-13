@@ -19,4 +19,5 @@ models/price-forecast/
 models/buffalo_l/*.onnx
 face-auth-model-artifact-url
 face-auth-model-artifact-urls
+price-forecast-artifact-url
 *.zip

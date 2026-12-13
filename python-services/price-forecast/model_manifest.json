@@ -13,9 +13,16 @@
     "test_origin_from": "2025-01-01",
     "production_selection_metric": "validation MAE"
   },
+  "historical_dataset": {
+    "artifact": "market_daily_prices.parquet",
+    "size_bytes": 523169,
+    "sha256": "cc5e12b4790a633a046ca03bb8efc9f7e886da7e2c90a9b23bb6872a98468c6b",
+    "redistribution_status": "unresolved"
+  },
   "models": {
     "1": {
       "artifact": "xgboost_1d.joblib",
+      "size_bytes": 590204,
       "sha256": "01f133eb5bd7726ee6997d2cb4969ed10073172fe6e095e62a51ac3380da247d",
       "horizon_days": 1,
       "model_name": "XGBoost",
@@ -26,6 +33,7 @@
     },
     "3": {
       "artifact": "xgboost_3d.joblib",
+      "size_bytes": 608129,
       "sha256": "d6755434363b38df3daeb7704e414b26de822f70bbcc79ffb26e56121ea30fc1",
       "horizon_days": 3,
       "model_name": "XGBoost",
@@ -36,6 +44,7 @@
     },
     "7": {
       "artifact": "xgboost_regularized_7d.joblib",
+      "size_bytes": 129490,
       "sha256": "1f968b509e0eaab5533655629c7310913a05e01662c08cc18172ce60f77c23ba",
       "horizon_days": 7,
       "model_name": "XGBoost Regularized",

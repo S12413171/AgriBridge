@@ -5,16 +5,24 @@ import json
 import os
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 from urllib.parse import urlencode
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
+from fastapi import Response
+from starlette.requests import Request
 
 SERVICE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SERVICE))
 ML_ROOT = Path(os.getenv("PRICE_FORECAST_TEST_ML_ROOT", r"D:\AgriBridge-ML"))
 os.environ.setdefault("PRICE_FORECAST_MODEL_DIR", str(SERVICE.parents[1] / "models" / "price-forecast"))
+os.environ.setdefault(
+    "PRICE_FORECAST_HISTORICAL_PATH",
+    str(ML_ROOT / "data" / "features_v2" / "market_daily_prices.parquet"),
+)
 
 from data_provider import load_historical, normalize_district, normalize_market_key, series_frame
 from feature_engineering import FEATURE_COLUMNS, build_feature_frame
@@ -28,7 +36,7 @@ from forecasting import (
 from model_registry import MANIFEST_PATH, load_models, sha256
 from readiness import current_readiness_report
 from security import token_is_authorized
-from main import app
+from main import app, health
 
 
 async def asgi_request(application, method, path, params=None, headers=None, payload=None):
@@ -90,6 +98,37 @@ class ForecastTests(unittest.TestCase):
             self.assertEqual(sha256(path), model["artifact_sha256"])
             self.assertEqual(model["feature_columns"], FEATURE_COLUMNS)
             self.assertEqual(model["selection_role"], "experimental_ml_candidate")
+
+    def test_health_requires_loaded_models_nonempty_history_and_service_token(self):
+        state = SimpleNamespace(models=self.models, historical=self.historical)
+        request = Request({"type": "http", "app": SimpleNamespace(state=state)})
+        with patch.dict(os.environ, {"PRICE_FORECAST_SERVICE_TOKEN": "test-token"}):
+            ready_response = Response()
+            ready = asyncio.run(health(request, ready_response))
+            self.assertEqual(ready["status"], "ready")
+            self.assertEqual(ready_response.status_code, 200)
+            self.assertTrue(ready["model_readiness"])
+            self.assertTrue(ready["historical_readiness"])
+
+            state.historical = self.historical.iloc[0:0]
+            not_ready_response = Response()
+            not_ready = asyncio.run(health(request, not_ready_response))
+            self.assertEqual(not_ready["status"], "not_ready")
+            self.assertEqual(not_ready_response.status_code, 503)
+            self.assertFalse(not_ready["historical_readiness"])
+
+            state.historical = self.historical
+            state.models = {1: self.models[1]}
+            not_ready_response = Response()
+            not_ready = asyncio.run(health(request, not_ready_response))
+            self.assertFalse(not_ready["model_readiness"])
+            self.assertEqual(not_ready_response.status_code, 503)
+
+        with patch.dict(os.environ, {"PRICE_FORECAST_SERVICE_TOKEN": ""}):
+            state.models = self.models
+            not_ready_response = Response()
+            self.assertEqual(asyncio.run(health(request, not_ready_response))["status"], "not_ready")
+            self.assertEqual(not_ready_response.status_code, 503)
 
     def test_feature_parity_against_saved_v2_parquet_and_no_target_leakage(self):
         expected = pd.read_parquet(ML_ROOT / "data" / "features_v2" / "forecast_features_all.parquet")
@@ -237,6 +276,44 @@ class ForecastTests(unittest.TestCase):
             validate_identity("Ahilyanagar", "ahmednagar", "Capsicum", self.historical)
         with self.assertRaisesRegex(ValueError, "unsupported_market_series"):
             validate_identity("Ahilyanagar", "not-a-market", "Onion", self.historical)
+
+    def test_model_only_mode_requires_no_historical_identity_and_disables_replay(self):
+        empty = pd.DataFrame(columns=["district", "market_key", "commodity", "arrival_date", "modal_price"])
+        with patch.dict(os.environ, {"PRICE_FORECAST_HISTORICAL_OPTIONAL": "true"}):
+            identity = validate_identity("Pune", "pune", "Tomato", empty)
+            self.assertEqual(identity, ("Pune", "pune", "Tomato"))
+            request = {
+                "district": "Pune",
+                "market_key": "pune",
+                "commodity": "Tomato",
+                "horizon_days": 1,
+                "method": "persistence",
+                "forecast_origin": "2026-12-06",
+            }
+            with self.assertRaisesRegex(ValueError, "historical_history_disabled"):
+                historical_replay(request, empty, self.models)
+
+    def test_persistence_only_mode_loads_no_models_and_carries_current_price_forward(self):
+        empty = pd.DataFrame(columns=["district", "market_key", "commodity", "arrival_date", "modal_price"])
+        request = {
+            "district": "Pune",
+            "market_key": "pune",
+            "commodity": "Tomato",
+            "horizon_days": 1,
+            "method": "persistence",
+            "observations": [self._live_row("Pune", "pune", "Tomato")],
+        }
+        with patch.dict(os.environ, {
+            "PRICE_FORECAST_HISTORICAL_OPTIONAL": "true",
+            "PRICE_FORECAST_PERSISTENCE_ONLY": "true",
+        }):
+            from model_registry import load_models
+            models = load_models()
+            self.assertEqual(models, {})
+            result = current_forecast(request, empty, models, today=pd.Timestamp("2026-12-06").date())
+            self.assertEqual(result["status"], "available")
+            self.assertEqual(result["predicted_price"], 110.0)
+            self.assertEqual(result["selection_role"], "validation_selected")
 
     def test_source_alias_normalization_preserves_distinct_branches(self):
         self.assertEqual(normalize_district(" Sholapur "), "Solapur")
